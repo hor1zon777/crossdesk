@@ -187,6 +187,10 @@ int ConfigCenter::Load() {
   } else {
     signal_server_port_ = 0;
   }
+  // 旧版本可在保留自建地址的同时切回公共服务器。公共服务器已移除，
+  // 因此只要存在有效地址就使用它。
+  enable_self_hosted_ = !signal_server_host_.empty() &&
+                        signal_server_port_ >= 1 && signal_server_port_ <= 65535;
   enable_autostart_ =
       ini_->GetBoolValue(section_, "enable_autostart", enable_autostart_);
   enable_daemon_ = ini_->GetBoolValue(section_, "enable_daemon", enable_daemon_);
@@ -290,13 +294,9 @@ int ConfigCenter::Save() {
                     turn_mode_ != TURN_MODE::DISABLED);
   ini_->SetBoolValue(section_, "enable_srtp", true);
   ini_->SetBoolValue(section_, "enable_self_hosted", enable_self_hosted_);
-
-  // only save when self hosted
-  if (enable_self_hosted_) {
-    ini_->SetValue(section_, "signal_server_host", signal_server_host_.c_str());
-    ini_->SetLongValue(section_, "signal_server_port",
-                      static_cast<long>(signal_server_port_));
-  }
+  ini_->SetValue(section_, "signal_server_host", signal_server_host_.c_str());
+  ini_->SetLongValue(section_, "signal_server_port",
+                    static_cast<long>(signal_server_port_));
 
   ini_->SetBoolValue(section_, "enable_autostart", enable_autostart_);
   ini_->SetBoolValue(section_, "enable_daemon", enable_daemon_);
@@ -354,8 +354,8 @@ int ConfigCenter::ApplySharedHostConfig(const std::string& contents) {
   host.SetUnicode(true);
   if (host.LoadData(contents.c_str(), contents.size()) < 0 ||
       host.GetLongValue(section_, "shared_identity_config_version", 0) != 1) return -1;
-  const bool self_hosted = host.GetBoolValue(section_, "enable_self_hosted", false);
   const std::string server = host.GetValue(section_, "signal_server_host", "");
+  const bool self_hosted = !server.empty();
   const long port = host.GetLongValue(section_, "signal_server_port", 0);
   const long turn = host.GetLongValue(section_, "turn_mode", static_cast<long>(turn_mode_));
   const long codec = host.GetLongValue(section_, "video_encode_format", static_cast<long>(video_encode_format_));
@@ -472,9 +472,11 @@ int ConfigCenter::SetServerEndpoint(const std::string& host, int port) {
   if (port < 1 || port > 65535) return -1;
   const auto normalized = std::string(address.host) + address.target;
   if (StoreValues({{"signal_server_host", normalized},
-                   {"signal_server_port", std::to_string(port)}}) != 0) return -1;
+                   {"signal_server_port", std::to_string(port)},
+                   {"enable_self_hosted", "true"}}) != 0) return -1;
   signal_server_host_ = normalized;
   signal_server_port_ = port;
+  enable_self_hosted_ = true;
   return 0;
 }
 
@@ -485,9 +487,18 @@ int ConfigCenter::SetServerPort(int port) {
 }
 
 int ConfigCenter::SetSelfHosted(bool enabled) {
-  if (enabled && (signal_server_host_.empty() || signal_server_port_ < 1 || signal_server_port_ > 65535)) return -1;
-  if (StoreValues({{"enable_self_hosted", enabled ? "true" : "false"}}) != 0) return -1;
-  enable_self_hosted_ = enabled;
+  if (enabled) {
+    if (signal_server_host_.empty() || signal_server_port_ < 1 || signal_server_port_ > 65535) return -1;
+    if (StoreValues({{"enable_self_hosted", "true"}}) != 0) return -1;
+    enable_self_hosted_ = true;
+    return 0;
+  }
+  // 没有公共服务器可回退，关闭即清除服务器地址。
+  if (StoreValues({{"enable_self_hosted", "false"}, {"signal_server_host", ""},
+                   {"signal_server_port", "0"}}) != 0) return -1;
+  enable_self_hosted_ = false;
+  signal_server_host_.clear();
+  signal_server_port_ = 0;
   return 0;
 }
 
@@ -706,7 +717,10 @@ int ConfigCenter::GetDefaultSignalServerPort() const {
   return server_port_default_;
 }
 
-bool ConfigCenter::IsSelfHosted() const { return enable_self_hosted_; }
+bool ConfigCenter::IsSelfHosted() const {
+  return !signal_server_host_.empty() && signal_server_port_ >= 1 &&
+         signal_server_port_ <= 65535;
+}
 
 bool ConfigCenter::IsEnableAutostart() const {
 #ifdef _WIN32

@@ -23,13 +23,16 @@ class ConnectionAuthState {
     int retry_after = 0;
   };
 
-  bool Begin(std::string_view password, Clock::time_point now = Clock::now()) {
+  // same_account 为 true 时允许空密码加入：服务端按账号授权，
+  // 若不再属于同一账号会返回 PASSWORD_REQUIRED 并转入密码输入。
+  bool Begin(std::string_view password, bool same_account = false,
+             Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
     if (retry_at_ > now) return false;
     state_ = {};
     retry_at_ = {};
-    state_.password_required = password.empty();
-    state_.validating = !password.empty();
+    state_.password_required = password.empty() && !same_account;
+    state_.validating = !state_.password_required;
     return state_.validating;
   }
 

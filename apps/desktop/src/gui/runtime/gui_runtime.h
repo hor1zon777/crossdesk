@@ -28,6 +28,7 @@
 #include "runtime/gui_state.h"
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_resolution_restoration.h"
+#include "runtime/account_client.h"
 #include "runtime/announcement_inbox.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
@@ -259,6 +260,9 @@ class GuiRuntime : protected gui_detail::GuiState {
 #endif
   }
   AnnouncementInbox announcements_;
+  AccountClient account_;
+  // 在线状态订阅的附加设备：设备墙与账号下的其他设备。
+  std::vector<std::string> PresenceExtraIds() const;
   PrivacySessionPolicy privacy_sessions_;
   DisconnectLockPolicy disconnect_lock_;
   std::mutex privacy_commands_mutex_;

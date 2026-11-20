@@ -89,6 +89,7 @@ private:
   void SyncAudioPlayback();
   void SaveGalleryWindowState();
   void SyncAnnouncements();
+  void SyncAccount();
   void SyncConnectionDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindow();

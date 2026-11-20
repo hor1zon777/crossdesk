@@ -146,8 +146,9 @@ inline int ApplyMainWindowStrings(
   strings.set_pause_video_when_minimized_hint(
       Text(localization::pause_video_when_minimized_hint[language]));
   strings.set_force_relay(Text(localization::force_relay[language]));
+  // 已移除公共服务器，“自建服务器”统一称为“服务器”。
   strings.set_self_hosted(
-      Text(localization::self_hosted_server_config[language]));
+      Text(localization::server_settings_label[language]));
   strings.set_autostart(Text(localization::enable_autostart[language]));
   strings.set_daemon(Text(localization::enable_daemon[language]));
   strings.set_save_remote_previews(Text(localization::save_remote_previews[language]));
@@ -239,7 +240,40 @@ inline int ApplyMainWindowStrings(
   strings.set_codec_h264(Text(localization::h264[language]));
   strings.set_codec_av1(Text(localization::av1[language]));
   strings.set_self_hosted_settings(
-      Text(localization::self_hosted_server_settings[language]));
+      Text(localization::server_settings_title[language]));
+  strings.set_server_not_configured(
+      Text(localization::server_not_configured[language]));
+  strings.set_configure_server(Text(localization::server_configure[language]));
+  auto& account = window->global<ui::AccountStrings>();
+  account.set_title(Text(localization::account_title[language]));
+  account.set_sign_in(Text(localization::account_sign_in[language]));
+  account.set_sign_up(Text(localization::account_sign_up[language]));
+  account.set_sign_out(Text(localization::account_sign_out[language]));
+  account.set_username(Text(localization::account_username[language]));
+  account.set_password(Text(localization::account_password[language]));
+  account.set_confirm_password(Text(localization::account_confirm_password[language]));
+  account.set_username_hint(Text(localization::account_username_hint[language]));
+  account.set_password_hint(Text(localization::account_password_hint[language]));
+  account.set_to_sign_up(Text(localization::account_to_sign_up[language]));
+  account.set_to_sign_in(Text(localization::account_to_sign_in[language]));
+  account.set_intro(Text(localization::account_intro[language]));
+  account.set_my_devices(Text(localization::account_my_devices[language]));
+  account.set_this_device(Text(localization::account_this_device[language]));
+  account.set_online(Text(localization::online[language]));
+  account.set_offline(Text(localization::offline[language]));
+  account.set_connect(Text(localization::account_connect[language]));
+  account.set_remove(Text(localization::account_remove[language]));
+  account.set_remove_title(Text(localization::account_remove_title[language]));
+  account.set_remove_confirm(Text(localization::account_remove_confirm[language]));
+  account.set_no_devices(Text(localization::account_no_devices[language]));
+  account.set_refresh(Text(localization::account_refresh[language]));
+  account.set_close(Text(localization::account_close[language]));
+  account.set_cancel(Text(localization::account_cancel[language]));
+  account.set_loading(Text(localization::account_loading[language]));
+  account.set_processing(Text(localization::account_processing[language]));
+  account.set_offline_notice(Text(localization::account_offline[language]));
+  account.set_server_required(Text(localization::account_server_required[language]));
+  account.set_configure_server(Text(localization::server_configure[language]));
   strings.set_access_website(Text(localization::access_website[language]));
   strings.set_release_date_label(Text(localization::release_date[language]));
   strings.set_later(Text(localization::cancel[language]));

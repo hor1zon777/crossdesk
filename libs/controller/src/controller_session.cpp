@@ -119,7 +119,9 @@ void ControllerSession::Connect(SessionOptions options, std::string device,
     throw std::invalid_argument("device ID must contain 9 digits");
   if (password.size() > 256 || password.find('\0') != std::string::npos)
     throw std::invalid_argument("invalid password length or encoding");
-  if (options.host.empty() || options.host.size() >= 256 || options.port < 1 ||
+  if (options.host.empty())
+    throw std::invalid_argument("signal server is required (--server host)");
+  if (options.host.size() >= 256 || options.port < 1 ||
       options.port > 65535 || options.log_directory.empty() ||
       options.log_directory.size() >= 256 || options.display < 0 ||
       options.display > 63)

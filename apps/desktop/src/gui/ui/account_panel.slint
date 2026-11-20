@@ -1,0 +1,383 @@
+import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
+import { UiRadius } from "ui_radius.slint";
+import { ScrollView } from "std-widgets.slint";
+import { IconButton, FontAwesomeIcons, ControlStyle } from "common.slint";
+import { SettingsDialog, SettingsButton } from "settings_controls.slint";
+import { WorkbenchStyle } from "workbench_controls.slint";
+import { RoundedLineEdit } from "rounded_line_edit.slint";
+
+// 账号下的设备。detail 由 C++ 组合设备 ID 与平台。
+export struct AccountDeviceItem {
+    id: string,
+    name: string,
+    detail: string,
+    online: bool,
+    is-self: bool,
+}
+
+export global AccountStrings {
+    in-out property <string> title: "Account";
+    in-out property <string> sign-in: "Sign in";
+    in-out property <string> sign-up: "Sign up";
+    in-out property <string> sign-out: "Sign out";
+    in-out property <string> username: "Username";
+    in-out property <string> password: "Password";
+    in-out property <string> confirm-password: "Confirm password";
+    in-out property <string> username-hint: "3–32 letters, digits or _ - . @";
+    in-out property <string> password-hint: "At least 8 characters";
+    in-out property <string> to-sign-up: "No account? Sign up";
+    in-out property <string> to-sign-in: "Have an account? Sign in";
+    in-out property <string> intro: "Devices signed in to the same account appear in My Devices and connect to each other without a password.";
+    in-out property <string> my-devices: "My Devices";
+    in-out property <string> this-device: "This device";
+    in-out property <string> online: "Online";
+    in-out property <string> offline: "Offline";
+    in-out property <string> connect: "Connect";
+    in-out property <string> remove: "Remove";
+    in-out property <string> remove-title: "Remove device";
+    in-out property <string> remove-confirm: "Remove this device from the account?";
+    in-out property <string> no-devices: "No other devices yet.";
+    in-out property <string> refresh: "Refresh";
+    in-out property <string> close: "Close";
+    in-out property <string> cancel: "Cancel";
+    in-out property <string> loading: "Loading…";
+    in-out property <string> processing: "Working…";
+    in-out property <string> offline-notice: "Not connected to the server.";
+    in-out property <string> server-required: "Configure a server before signing in.";
+    in-out property <string> configure-server: "Configure server";
+}
+
+export component AccountPanel inherits SettingsDialog {
+    in property <bool> server-configured;
+    in property <bool> connected;
+    in property <bool> signed-in;
+    in property <bool> busy;
+    in property <bool> devices-loading;
+    in property <string> username;
+    in property <string> error-text;
+    in property <[AccountDeviceItem]> devices;
+    in-out property <bool> register-mode: false;
+    callback sign-in(string, string);
+    callback sign-up(string, string, string);
+    callback sign-out;
+    callback refresh;
+    callback connect-device(string);
+    callback remove-device(string);
+    callback configure-server;
+    callback clear-error;
+
+    private property <string> username-input;
+    private property <string> password-input;
+    private property <string> confirm-input;
+    private property <string> pending-remove-id;
+    private property <string> pending-remove-name;
+    private property <bool> form-enabled: root.server-configured && root.connected && !root.busy;
+    private property <int> other-devices: root.devices.length - (root.devices.length > 0 && root.devices[0].is-self ? 1 : 0);
+
+    changed signed-in => {
+        root.password-input = "";
+        root.confirm-input = "";
+        root.pending-remove-id = "";
+    }
+
+    function submit() {
+        if !root.form-enabled { return; }
+        if root.register-mode {
+            root.sign-up(root.username-input, root.password-input, root.confirm-input);
+        } else {
+            root.sign-in(root.username-input, root.password-input);
+        }
+    }
+
+    title: root.signed-in ? AccountStrings.my-devices
+        : root.register-mode ? AccountStrings.sign-up : AccountStrings.sign-in;
+    close-label: AccountStrings.close;
+    header-status: root.busy ? AccountStrings.processing
+        : root.signed-in && root.devices-loading ? AccountStrings.loading : "";
+    action-text: root.signed-in ? AccountStrings.refresh : "";
+    action-enabled: root.connected && !root.devices-loading;
+    action => { root.refresh(); }
+
+    keys := FocusScope {
+        width: 0px; height: 0px;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                if root.pending-remove-id != "" { root.pending-remove-id = ""; }
+                else { root.close(); }
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    // 未登录：登录 / 注册表单。
+    if !root.signed-in: Rectangle {
+        x: 24px; y: root.content-top;
+        width: parent.width - 48px; height: parent.height - self.y - 20px;
+        form := VerticalLayout {
+            x: (parent.width - self.width) / 2;
+            width: min(320px, parent.width);
+            height: self.preferred-height;
+            padding: 0px; spacing: 8px; alignment: start;
+            Text {
+                text: AccountStrings.intro; wrap: word-wrap;
+                font-size: 12px; color: WorkbenchStyle.muted;
+            }
+            if !root.server-configured || !root.connected: Rectangle {
+                height: notice-layout.preferred-height + 20px;
+                border-radius: UiRadius.control; background: #fff7e6;
+                notice-layout := HorizontalLayout {
+                    x: 10px; y: 10px; width: parent.width - 20px; height: parent.height - 20px;
+                    spacing: 8px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.server-configured ? AccountStrings.offline-notice : AccountStrings.server-required;
+                        wrap: word-wrap; font-size: 12px; color: #8a5a00;
+                        vertical-alignment: center;
+                    }
+                    if !root.server-configured: SettingsButton {
+                        width: self.label-width; height: 28px;
+                        text: AccountStrings.configure-server;
+                        clicked => { root.configure-server(); }
+                    }
+                }
+            }
+            Rectangle { height: 4px; }
+            Text { text: AccountStrings.username; font-size: 12px; color: #34445a; }
+            username-edit := RoundedLineEdit {
+                height: 32px;
+                surrounding-background: #f8fafc;
+                placeholder-text: AccountStrings.username-hint;
+                enabled: root.form-enabled;
+                text <=> root.username-input;
+                edited => { root.clear-error(); }
+                accepted => { password-edit.focus(); }
+            }
+            Text { text: AccountStrings.password; font-size: 12px; color: #34445a; }
+            password-edit := RoundedLineEdit {
+                height: 32px;
+                surrounding-background: #f8fafc;
+                placeholder-text: AccountStrings.password-hint;
+                input-type: InputType.password;
+                enabled: root.form-enabled;
+                text <=> root.password-input;
+                edited => { root.clear-error(); }
+                accepted => {
+                    if root.register-mode { confirm-edit.focus(); } else { root.submit(); }
+                }
+            }
+            if root.register-mode: Text { text: AccountStrings.confirm-password; font-size: 12px; color: #34445a; }
+            confirm-edit := RoundedLineEdit {
+                visible: root.register-mode;
+                height: root.register-mode ? 32px : 0px;
+                surrounding-background: #f8fafc;
+                input-type: InputType.password;
+                enabled: root.form-enabled && root.register-mode;
+                text <=> root.confirm-input;
+                edited => { root.clear-error(); }
+                accepted => { root.submit(); }
+            }
+            if root.error-text != "": Text {
+                text: root.error-text; wrap: word-wrap;
+                font-size: 12px; color: #c53e3e;
+            }
+            Rectangle { height: 4px; }
+            submit-button := SettingsButton {
+                height: 34px; primary: true;
+                text: root.busy ? AccountStrings.processing
+                    : root.register-mode ? AccountStrings.sign-up : AccountStrings.sign-in;
+                enabled: root.form-enabled && root.username-input != "" && root.password-input != ""
+                    && (!root.register-mode || root.confirm-input != "");
+                clicked => { root.submit(); }
+            }
+            switch-mode := Rectangle {
+                height: 28px;
+                accessible-role: button;
+                accessible-label: switch-label.text;
+                accessible-action-default => { switch-touch.clicked(); }
+                switch-label := Text {
+                    text: root.register-mode ? AccountStrings.to-sign-in : AccountStrings.to-sign-up;
+                    font-size: 12px;
+                    color: switch-touch.has-hover ? #254cc0 : WorkbenchStyle.accent;
+                    horizontal-alignment: center; vertical-alignment: center;
+                    accessible-role: none;
+                }
+                switch-touch := TouchArea {
+                    enabled: !root.busy;
+                    mouse-cursor: pointer;
+                    clicked => {
+                        root.register-mode = !root.register-mode;
+                        root.confirm-input = "";
+                        root.clear-error();
+                    }
+                }
+            }
+        }
+    }
+
+    // 已登录：账号信息与设备列表。
+    if root.signed-in: Rectangle {
+        x: 24px; y: root.content-top;
+        width: parent.width - 48px; height: parent.height - self.y - 20px;
+        profile := Rectangle {
+            x: 0px; y: 0px; width: parent.width; height: 44px;
+            Rectangle {
+                x: 0px; y: 4px; width: 36px; height: 36px; border-radius: 18px;
+                background: #dce7ff;
+                Text {
+                    text: FontAwesomeIcons.user;
+                    font-family: "Font Awesome 6 Free"; font-weight: 900;
+                    font-size: 15px; color: WorkbenchStyle.accent;
+                    horizontal-alignment: center; vertical-alignment: center;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                x: 48px; y: 4px; width: parent.width - self.x - sign-out-button.width - 12px; height: 20px;
+                text: root.username; font-size: 14px; font-weight: 600;
+                color: WorkbenchStyle.text; overflow: elide; vertical-alignment: center;
+            }
+            Text {
+                x: 48px; y: 24px; width: parent.width - self.x - sign-out-button.width - 12px; height: 16px;
+                text: AccountStrings.intro; font-size: 11px;
+                color: WorkbenchStyle.muted; overflow: elide; vertical-alignment: center;
+            }
+            sign-out-button := SettingsButton {
+                x: parent.width - self.width; y: 8px;
+                width: max(80px, self.label-width); height: 28px;
+                text: AccountStrings.sign-out; destructive: true;
+                enabled: root.connected && !root.busy;
+                clicked => { root.sign-out(); }
+            }
+        }
+        if root.error-text != "": Text {
+            x: 0px; y: profile.height + 4px; width: parent.width; height: 18px;
+            text: root.error-text; font-size: 12px; color: #c53e3e; overflow: elide;
+        }
+        device-list := FlatSurface {
+            x: 0px; y: profile.height + (root.error-text != "" ? 26px : 10px);
+            width: parent.width; height: parent.height - self.y;
+            background: WorkbenchStyle.surface;
+            border-radius: UiRadius.surface; outline-color: UiSurface.edge;
+            devices-scroll := ScrollView {
+                x: 8px; y: 8px; width: parent.width - 16px; height: parent.height - 16px;
+                viewport-width: self.width - 10px;
+                viewport-height: device-entries.preferred-height;
+                horizontal-scrollbar-policy: always-off;
+                vertical-scrollbar-policy: as-needed;
+                device-entries := VerticalLayout {
+                    width: devices-scroll.viewport-width; spacing: 8px; padding: 0px;
+                    alignment: start;
+                    for device in root.devices: FlatSurface {
+                        height: 56px;
+                        background: device.is-self ? WorkbenchStyle.field-surface : WorkbenchStyle.surface;
+                        border-radius: UiRadius.control;
+                        outline-color: UiSurface.edge;
+                        accessible-role: list-item;
+                        accessible-label: (device.name != "" ? device.name : device.id) + " · "
+                            + (device.is-self ? AccountStrings.this-device
+                               : device.online ? AccountStrings.online : AccountStrings.offline);
+                        Text {
+                            x: 12px; y: 0px; width: 24px; height: parent.height;
+                            text: FontAwesomeIcons.display;
+                            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 16px;
+                            color: device.online || device.is-self ? WorkbenchStyle.accent : #9aa6b8;
+                            horizontal-alignment: center; vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                        Text {
+                            x: 46px; y: 9px; width: parent.width - self.x - actions.width - 16px; height: 20px;
+                            text: device.name != "" ? device.name : device.id;
+                            font-size: 13px; font-weight: 600; color: WorkbenchStyle.text;
+                            overflow: elide; vertical-alignment: center;
+                        }
+                        Rectangle {
+                            x: 46px; y: 33px; width: 6px; height: 6px; border-radius: 3px;
+                            background: device.online || device.is-self ? WorkbenchStyle.success : #b7c0cc;
+                        }
+                        Text {
+                            x: 58px; y: 28px; width: parent.width - self.x - actions.width - 16px; height: 16px;
+                            text: (device.is-self ? AccountStrings.this-device
+                                   : device.online ? AccountStrings.online : AccountStrings.offline)
+                                + " · " + device.detail;
+                            font-size: 11px; color: WorkbenchStyle.muted;
+                            overflow: elide; vertical-alignment: center;
+                        }
+                        actions := HorizontalLayout {
+                            x: parent.width - self.width - 10px; y: (parent.height - 28px) / 2;
+                            width: self.preferred-width; height: 28px;
+                            spacing: 6px;
+                            if !device.is-self: SettingsButton {
+                                width: max(64px, self.label-width); height: 28px;
+                                text: AccountStrings.connect; primary: true;
+                                enabled: device.online;
+                                clicked => { root.connect-device(device.id); }
+                            }
+                            if !device.is-self: IconButton {
+                                width: 28px; height: 28px;
+                                icon: FontAwesomeIcons.trash-can; icon-size: 12px;
+                                icon-color: WorkbenchStyle.muted; danger: true;
+                                normal-background: ControlStyle.surface;
+                                tooltip: AccountStrings.remove;
+                                accessible-role: button;
+                                accessible-label: AccountStrings.remove + " " + (device.name != "" ? device.name : device.id);
+                                accessible-action-default => {
+                                    root.pending-remove-id = device.id;
+                                    root.pending-remove-name = device.name != "" ? device.name : device.id;
+                                }
+                                clicked => {
+                                    root.pending-remove-id = device.id;
+                                    root.pending-remove-name = device.name != "" ? device.name : device.id;
+                                    keys.focus();
+                                }
+                            }
+                        }
+                    }
+                    if root.other-devices <= 0 && !root.devices-loading: Text {
+                        height: 64px;
+                        text: AccountStrings.no-devices; wrap: word-wrap;
+                        font-size: 12px; color: WorkbenchStyle.muted;
+                        horizontal-alignment: center; vertical-alignment: center;
+                    }
+                }
+            }
+        }
+    }
+
+    if root.pending-remove-id != "": Rectangle {
+        background: #15223850; border-radius: root.border-radius; z: 30;
+        TouchArea { clicked => { keys.focus(); } }
+        SettingsDialog {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(360px, root.width - 48px);
+            height: self.content-top + confirmation.preferred-height + 24px;
+            title: AccountStrings.remove-title;
+            close-label: AccountStrings.cancel;
+            close => { root.pending-remove-id = ""; }
+            confirmation := VerticalLayout {
+                x: 24px; y: parent.content-top; width: parent.width - 48px;
+                height: self.preferred-height;
+                padding: 0px; spacing: 24px;
+                Text {
+                    text: root.pending-remove-name + "\n" + AccountStrings.remove-confirm;
+                    font-size: 13px; color: WorkbenchStyle.text; wrap: word-wrap;
+                }
+                HorizontalLayout {
+                    alignment: end; spacing: 8px;
+                    SettingsButton {
+                        width: max(88px, self.label-width); text: AccountStrings.cancel;
+                        clicked => { root.pending-remove-id = ""; }
+                    }
+                    SettingsButton {
+                        width: max(88px, self.label-width); text: AccountStrings.remove; primary: true;
+                        clicked => {
+                            root.remove-device(root.pending-remove-id);
+                            root.pending-remove-id = "";
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

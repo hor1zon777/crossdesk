@@ -122,7 +122,8 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
 #ifdef _WIN32
   if (runtime->unattended_host_ && runtime->local_host_ &&
       (type == "presence" || type == "presence_update" ||
-       type == "announcements" || type == "announcements_changed"))
+       type == "announcements" || type == "announcements_changed" ||
+       type == "account" || type == "account_changed"))
     runtime->local_host_->Send({{"op", "signal"}, {"message", s}});
 #endif
   if (type == "user_join_transmission" && j.contains("status") &&
@@ -130,6 +131,8 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
       j["transmission_id"].is_string()) {
     const auto props = runtime->FindRemoteSession(j["transmission_id"].get<std::string>());
     if (props && !props->closing_) props->connection_auth_.Rejected(j);
+  } else if (type == "account" || type == "account_changed") {
+    runtime->account_.Receive(j);
   } else if (type == "announcements_changed") {
     runtime->announcements_.Refresh();
   } else if (type == "announcements") {
@@ -227,6 +230,7 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
   std::string client_id(user_id, user_id_size);
   if (client_id == runtime->client_id_) {
     runtime->announcements_.SetConnected(status == MiniRtcSignalStatus::MiniRtcSignalConnected);
+    runtime->account_.SetConnected(status == MiniRtcSignalStatus::MiniRtcSignalConnected);
     runtime->signal_status_ = status;
     runtime->device_presence_cache_.SetSignalConnected(
         status == MiniRtcSignalStatus::MiniRtcSignalConnected);

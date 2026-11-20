@@ -76,6 +76,7 @@ class ConfigCenter {
   int GetSignalServerPort() const;
   std::string GetDefaultServerHost() const;
   int GetDefaultSignalServerPort() const;
+  // 已配置有效的信令服务器地址和端口。未配置时不连接任何服务器。
   bool IsSelfHosted() const;
   bool IsEnableAutostart() const;
   bool IsEnableDaemon() const;
@@ -116,7 +117,8 @@ class ConfigCenter {
   static constexpr bool kDefaultDisableReceiverPaddingProbing = true;
   bool disable_receiver_padding_probing_ = kDefaultDisableReceiverPaddingProbing;
   std::string signal_server_host_ = "";
-  std::string signal_server_host_default_ = "api.crossdesk.cn";
+  // 不再内置公共服务器，必须由用户配置信令服务器后才能使用 ID 连接。
+  std::string signal_server_host_default_ = "";
   int signal_server_port_ = 0;
   int server_port_default_ = 9099;
   bool enable_self_hosted_ = false;

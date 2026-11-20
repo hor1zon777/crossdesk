@@ -379,6 +379,32 @@ slint::SharedString UiText(std::string_view value) {
   return slint::SharedString(value);
 }
 
+std::string TrimAccountInput(std::string value) {
+  const auto first = value.find_first_not_of(" \t\r\n");
+  if (first == std::string::npos) return {};
+  const auto last = value.find_last_not_of(" \t\r\n");
+  return value.substr(first, last - first + 1);
+}
+
+// 将服务端或本地校验的错误码转换为界面文案；BUSY 只表示重复点击，不提示。
+std::string AccountErrorText(const std::string& code, int language) {
+  if (code.empty() || code == "BUSY") return {};
+  if (code == "AUTHENTICATION_FAILED") return localization::account_error_failed[language];
+  if (code == "USERNAME_TAKEN") return localization::account_error_taken[language];
+  if (code == "INVALID_USERNAME") return localization::account_error_username[language];
+  if (code == "INVALID_PASSWORD") return localization::account_error_password[language];
+  if (code == "PASSWORD_MISMATCH") return localization::account_error_mismatch[language];
+  if (code == "AUTHENTICATION_THROTTLED" || code == "CREDENTIAL_RATE_LIMITED" ||
+      code == "CREDENTIAL_SERVICE_BUSY")
+    return localization::account_error_throttled[language];
+  if (code == "REGISTRATION_DISABLED")
+    return localization::account_error_registration_disabled[language];
+  if (code == "ACCOUNT_DEVICE_LIMIT") return localization::account_error_device_limit[language];
+  if (code == "TIMEOUT") return localization::account_error_timeout[language];
+  if (code == "NOT_CONNECTED") return localization::account_error_network[language];
+  return localization::account_error_generic[language];
+}
+
 slint::SharedString TrustFingerprint(std::string fingerprint) {
   for (size_t i = 8; i < fingerprint.size(); i += 9) fingerprint.insert(i, " ");
   return UiText(fingerprint);
@@ -1056,6 +1082,12 @@ struct GuiApplication::SlintUi {
   std::set<int> pressed_mouse_buttons;
   uint64_t announcement_version = UINT64_MAX;
   std::string announcement_selected_id, announcement_selected_revision;
+  // 账号界面同步：状态版本、语言与在线状态任一变化时重建列表。
+  uint64_t account_version = UINT64_MAX;
+  int account_language = -1;
+  std::string account_presence;
+  std::vector<std::string> account_device_ids;
+  std::chrono::steady_clock::time_point account_presence_checked{};
   // Share the window shell and dialogs, but keep each component's UI state and
   // native window independent. Only the wall instance ever uses gallery mode.
   slint::ComponentHandle<ui::MainWindow> main = ui::MainWindow::create();
@@ -1766,6 +1798,45 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     SyncAnnouncements();
   });
   main->on_refresh_announcements([this] { announcements_.Refresh(); });
+  main->on_account_opened([this] {
+    account_.RefreshDevices();
+    SyncAccount();
+  });
+  main->on_account_sign_in([this](slint::SharedString username,
+                                  slint::SharedString password) {
+    account_.Login(TrimAccountInput(std::string(username)), std::string(password),
+                   GetHostName());
+    SyncAccount();
+  });
+  main->on_account_sign_up([this](slint::SharedString username,
+                                  slint::SharedString password,
+                                  slint::SharedString confirm) {
+    if (std::string_view(password) != std::string_view(confirm))
+      account_.SetError("PASSWORD_MISMATCH");
+    else
+      account_.Register(TrimAccountInput(std::string(username)),
+                        std::string(password), GetHostName());
+    SyncAccount();
+  });
+  main->on_account_sign_out([this] {
+    account_.Logout();
+    SyncAccount();
+  });
+  main->on_account_refresh([this] {
+    account_.RefreshDevices();
+    SyncAccount();
+  });
+  main->on_account_connect([this](slint::SharedString id) {
+    ConnectFromUi(std::string(id));
+  });
+  main->on_account_remove([this](slint::SharedString id) {
+    account_.RemoveDevice(std::string(id));
+    SyncAccount();
+  });
+  main->on_account_clear_error([this] {
+    account_.ClearError();
+    SyncAccount();
+  });
   main->on_read_all_announcements([this] {
     announcements_.ReadAll();
     SyncAnnouncements();
@@ -3439,11 +3510,76 @@ void GuiApplication::SyncAnnouncements() {
   }
 }
 
+void GuiApplication::SyncAccount() {
+  const auto request = account_.TakePendingRequest();
+  if (!request.is_null()) {
+    const auto payload = request.dump();
+    if (!peer_ || PeerSendSignalMessage(peer_, payload.data(), payload.size()) != 0)
+      account_.Failed(request["request_id"].get<std::string>());
+  }
+  const bool configured = config_center_->IsSelfHosted();
+  for (const auto& main : {ui_->main, ui_->wall})
+    if (main->get_server_configured() != configured) main->set_server_configured(configured);
+
+  // 在线状态来自在线订阅，变化时不会改变账号版本，因此定期比较。
+  const auto now = std::chrono::steady_clock::now();
+  const bool presence_due = now - ui_->account_presence_checked >= std::chrono::milliseconds(500);
+  if (ui_->account_version == account_.Version() &&
+      ui_->account_language == localization_language_index_ && !presence_due)
+    return;
+  ui_->account_presence_checked = now;
+  const auto state = account_.Get();
+  std::string presence;
+  std::vector<std::string> ids;
+  std::vector<ui::AccountDeviceItem> rows;
+  for (const auto& device : state.devices) {
+    bool online = device.online;
+    if (!device.self) {
+      ids.push_back(device.id);
+      if (const auto cached = device_presence_cache_.GetOnline(device.id)) online = *cached;
+    }
+    presence += online ? '1' : '0';
+    ui::AccountDeviceItem row;
+    row.id = UiText(device.id);
+    row.name = UiText(device.name);
+    std::string detail = device.id;
+    if (!device.platform.empty())
+      detail += std::string(" · ") + HostPlatformName(ParseHostPlatform(device.platform));
+    row.detail = UiText(detail);
+    row.online = online;
+    row.is_self = device.self;
+    rows.push_back(std::move(row));
+  }
+  if (ui_->account_version == state.version &&
+      ui_->account_language == localization_language_index_ &&
+      ui_->account_presence == presence)
+    return;
+  if (ids != ui_->account_device_ids) {
+    // 账号设备加入在线状态订阅，以便列表实时显示上下线。
+    ui_->account_device_ids = ids;
+    need_to_send_recent_connections_ = true;
+  }
+  ui_->account_version = state.version;
+  ui_->account_language = localization_language_index_;
+  ui_->account_presence = presence;
+  const auto error = AccountErrorText(state.error_code, localization_language_index_);
+  auto model = std::make_shared<slint::VectorModel<ui::AccountDeviceItem>>(std::move(rows));
+  for (const auto& main : {ui_->main, ui_->wall}) {
+    main->set_account_signed_in(state.signed_in);
+    main->set_account_busy(state.busy);
+    main->set_account_devices_loading(state.devices_loading);
+    main->set_account_username(UiText(state.username));
+    main->set_account_error(UiText(error));
+    main->set_account_devices(model);
+  }
+}
+
 void GuiApplication::SyncMainWindow() {
   if (!ui_) {
     return;
   }
   SyncAnnouncements();
+  SyncAccount();
 #if _WIN32
   ConfigureWindowsWindowIcons(ui_->main->window().win32_hwnd());
 #endif
@@ -5209,7 +5345,11 @@ bool GuiApplication::ValidateSelfHostedSettingsFromUi(bool gallery_window) {
         localization::self_hosted_address_invalid[localization_language_index_]));
     return false;
   }
-  const auto port = address.port ? std::optional<int>(address.port) : ParsePort(main->get_server_port());
+  // 端口留空时使用服务端 Compose 部署的默认端口。
+  const auto port_text = std::string(main->get_server_port());
+  const auto port = address.port ? std::optional<int>(address.port)
+                    : port_text.empty() ? std::optional<int>(config_center_->GetDefaultSignalServerPort())
+                                        : ParsePort(main->get_server_port());
   if (!port) {
     main->set_self_host_settings_error(UiText(
         localization::self_hosted_port_invalid[localization_language_index_]));
@@ -5238,8 +5378,8 @@ bool GuiApplication::SaveSettingsFromUi(bool gallery_window) {
         "无法读取设备身份或可信列表，请修复后再启用。", localization_language_index_)));
     return false;
   }
-  const bool has_endpoint = main->get_self_hosted_enabled() ||
-      !std::string(main->get_server_host()).empty() ||
+  // 没有公共服务器：填写了地址即启用该服务器，清空地址即不连接任何服务器。
+  const bool has_endpoint = !std::string(main->get_server_host()).empty() ||
       !std::string(main->get_server_port()).empty();
   if (has_endpoint && !ValidateSelfHostedSettingsFromUi(gallery_window)) {
     main->set_settings_tab(0);
@@ -5265,7 +5405,7 @@ bool GuiApplication::SaveSettingsFromUi(bool gallery_window) {
   }
   if ((has_endpoint && config_center_->SetServerEndpoint(
           std::string(main->get_server_host()), *ParsePort(main->get_server_port())) != 0) ||
-      config_center_->SetSelfHosted(main->get_self_hosted_enabled()) != 0) {
+      config_center_->SetSelfHosted(has_endpoint) != 0) {
     if (wall_changed && !ui_->gallery.Save(ui_->gallery_path))
       LOG_ERROR("Failed to restore DeskHub settings after common save failure");
     main->set_self_host_settings_error(UiText(
@@ -5332,7 +5472,7 @@ bool GuiApplication::SaveSettingsFromUi(bool gallery_window) {
   language_button_value_ =
       std::clamp(main->get_language_index(), 0, localization::kSystemLanguage);
   video_encode_format_button_value_ = std::clamp(main->get_codec_index(), 0, 1);
-  enable_self_hosted_ = main->get_self_hosted_enabled();
+  enable_self_hosted_ = config_center_->IsSelfHosted();
 #if !defined(__OHOS__)
   enable_autostart_ = main->get_autostart_enabled();
 #endif

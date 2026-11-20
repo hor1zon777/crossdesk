@@ -562,6 +562,42 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"文件粘贴暂不可用", {"文件粘贴暂不可用", "File paste unavailable", "Вставка файлов недоступна", "檔案貼上暫不可用", "ファイルを貼り付けられません", "파일 붙여넣기를 사용할 수 없습니다", "Dateien einfügen nicht verfügbar", "Collage de fichiers indisponible", "Pegado de archivos no disponible", "Colagem de arquivos indisponível"}},
   {"请检查 FUSE 安装和挂载权限。", {"请检查 FUSE 安装和挂载权限。", "Check the FUSE installation and mount permissions.", "Проверьте установку FUSE и права на монтирование.", "請檢查 FUSE 安裝和掛載權限。", "FUSE のインストールとマウント権限を確認してください。", "FUSE 설치 및 마운트 권한을 확인하세요.", "Prüfen Sie die FUSE-Installation und die Einhängerechte.", "Vérifiez FUSE et les autorisations de montage.", "Comprueba la instalación de FUSE y los permisos de montaje.", "Verifique a instalação do FUSE e as permissões de montagem."}},
   {"可使用文件传输窗口发送文件。", {"可使用文件传输窗口发送文件。", "You can send files using the file transfer window.", "Файлы можно отправить через окно передачи файлов.", "可使用檔案傳輸視窗傳送檔案。", "ファイル転送ウィンドウから送信できます。", "파일 전송 창에서 파일을 보낼 수 있습니다.", "Senden Sie Dateien über das Dateiübertragungsfenster.", "Vous pouvez envoyer les fichiers via la fenêtre de transfert.", "Puedes enviar archivos desde la ventana de transferencia.", "Você pode enviar arquivos pela janela de transferência."}},
+  {"账号", {"账号", "Account", "Аккаунт", "帳號", "アカウント", "계정", "Konto", "Compte", "Cuenta", "Conta"}},
+  {"登录", {"登录", "Sign in", "Войти", "登入", "ログイン", "로그인", "Anmelden", "Se connecter", "Iniciar sesión", "Entrar"}},
+  {"注册", {"注册", "Sign up", "Регистрация", "註冊", "登録", "가입", "Registrieren", "S'inscrire", "Registrarse", "Cadastrar"}},
+  {"退出登录", {"退出登录", "Sign out", "Выйти", "登出", "ログアウト", "로그아웃", "Abmelden", "Se déconnecter", "Cerrar sesión", "Sair"}},
+  {"用户名", {"用户名", "Username", "Имя пользователя", "使用者名稱", "ユーザー名", "사용자 이름", "Benutzername", "Nom d'utilisateur", "Nombre de usuario", "Nome de usuário"}},
+  {"确认密码", {"确认密码", "Confirm password", "Подтвердите пароль", "確認密碼", "パスワードの確認", "비밀번호 확인", "Passwort bestätigen", "Confirmer le mot de passe", "Confirmar contraseña", "Confirmar senha"}},
+  {"3–32 位字母、数字或 _ - . @", {"3–32 位字母、数字或 _ - . @", "3–32 letters, digits or _ - . @", "3–32 букв, цифр или _ - . @", "3–32 位字母、數字或 _ - . @", "3～32 文字の英数字または _ - . @", "3–32자의 영문, 숫자 또는 _ - . @", "3–32 Buchstaben, Ziffern oder _ - . @", "3 à 32 lettres, chiffres ou _ - . @", "3–32 letras, dígitos o _ - . @", "3–32 letras, dígitos ou _ - . @"}},
+  {"至少 8 位", {"至少 8 位", "At least 8 characters", "Не менее 8 символов", "至少 8 位", "8 文字以上", "8자 이상", "Mindestens 8 Zeichen", "Au moins 8 caractères", "Al menos 8 caracteres", "Pelo menos 8 caracteres"}},
+  {"没有账号？立即注册", {"没有账号？立即注册", "No account? Sign up", "Нет аккаунта? Зарегистрируйтесь", "沒有帳號？立即註冊", "アカウントをお持ちでない場合は登録", "계정이 없으신가요? 가입하기", "Kein Konto? Registrieren", "Pas de compte ? S'inscrire", "¿No tienes cuenta? Regístrate", "Não tem conta? Cadastre-se"}},
+  {"已有账号？去登录", {"已有账号？去登录", "Have an account? Sign in", "Уже есть аккаунт? Войдите", "已有帳號？前往登入", "アカウントをお持ちの場合はログイン", "계정이 있으신가요? 로그인", "Bereits ein Konto? Anmelden", "Déjà un compte ? Se connecter", "¿Ya tienes cuenta? Inicia sesión", "Já tem conta? Entrar"}},
+  {"登录同一账号的设备会出现在“我的设备”中，互相连接无需输入密码。", {"登录同一账号的设备会出现在“我的设备”中，互相连接无需输入密码。", "Devices signed in to the same account appear in My Devices and connect to each other without a password.", "Устройства с одним аккаунтом отображаются в разделе «Мои устройства» и подключаются друг к другу без пароля.", "登入同一帳號的裝置會出現在「我的裝置」中，互相連線無需輸入密碼。", "同じアカウントでログインしたデバイスは「マイデバイス」に表示され、パスワードなしで相互に接続できます。", "같은 계정으로 로그인한 기기는 '내 기기'에 표시되며 비밀번호 없이 서로 연결할 수 있습니다.", "Mit demselben Konto angemeldete Geräte erscheinen unter „Meine Geräte“ und verbinden sich ohne Passwort.", "Les appareils connectés au même compte apparaissent dans Mes appareils et se connectent entre eux sans mot de passe.", "Los dispositivos con la misma cuenta aparecen en Mis dispositivos y se conectan entre sí sin contraseña.", "Dispositivos conectados à mesma conta aparecem em Meus dispositivos e se conectam entre si sem senha."}},
+  {"我的设备", {"我的设备", "My Devices", "Мои устройства", "我的裝置", "マイデバイス", "내 기기", "Meine Geräte", "Mes appareils", "Mis dispositivos", "Meus dispositivos"}},
+  {"本机", {"本机", "This device", "Это устройство", "本機", "このデバイス", "이 기기", "Dieses Gerät", "Cet appareil", "Este dispositivo", "Este dispositivo"}},
+  {"移除", {"移除", "Remove", "Убрать", "移除", "取り除く", "제거", "Entfernen", "Retirer", "Quitar", "Remover"}},
+  {"移除设备", {"移除设备", "Remove device", "Удалить устройство", "移除裝置", "デバイスを削除", "기기 제거", "Gerät entfernen", "Retirer l'appareil", "Quitar dispositivo", "Remover dispositivo"}},
+  {"将此设备从账号中移除？该设备需要重新登录才能再次加入。", {"将此设备从账号中移除？该设备需要重新登录才能再次加入。", "Remove this device from the account? It must sign in again to rejoin.", "Удалить это устройство из аккаунта? Чтобы вернуть его, потребуется снова войти.", "將此裝置從帳號中移除？該裝置需要重新登入才能再次加入。", "このデバイスをアカウントから削除しますか？再度追加するにはログインし直す必要があります。", "이 기기를 계정에서 제거할까요? 다시 추가하려면 해당 기기에서 다시 로그인해야 합니다.", "Dieses Gerät aus dem Konto entfernen? Es muss sich erneut anmelden, um wieder beizutreten.", "Retirer cet appareil du compte ? Il devra se reconnecter pour le rejoindre.", "¿Quitar este dispositivo de la cuenta? Deberá iniciar sesión de nuevo para volver.", "Remover este dispositivo da conta? Ele precisará entrar novamente para voltar."}},
+  {"暂无其他设备。在其他设备上登录同一账号后会显示在这里。", {"暂无其他设备。在其他设备上登录同一账号后会显示在这里。", "No other devices yet. Sign in with this account on another device to see it here.", "Других устройств пока нет. Войдите в этот аккаунт на другом устройстве, чтобы увидеть его здесь.", "暫無其他裝置。在其他裝置上登入同一帳號後會顯示在這裡。", "他のデバイスはまだありません。別のデバイスで同じアカウントにログインするとここに表示されます。", "아직 다른 기기가 없습니다. 다른 기기에서 이 계정으로 로그인하면 여기에 표시됩니다.", "Noch keine weiteren Geräte. Melden Sie sich auf einem anderen Gerät mit diesem Konto an.", "Aucun autre appareil. Connectez-vous à ce compte sur un autre appareil pour le voir ici.", "Aún no hay otros dispositivos. Inicia sesión con esta cuenta en otro dispositivo para verlo aquí.", "Nenhum outro dispositivo. Entre com esta conta em outro dispositivo para vê-lo aqui."}},
+  {"刷新", {"刷新", "Refresh", "Обновить", "重新整理", "更新", "새로 고침", "Aktualisieren", "Actualiser", "Actualizar", "Atualizar"}},
+  {"正在处理…", {"正在处理…", "Working…", "Выполняется…", "正在處理…", "処理中…", "처리 중…", "Wird bearbeitet…", "Traitement…", "Procesando…", "Processando…"}},
+  {"未连接到服务器，暂时无法登录。", {"未连接到服务器，暂时无法登录。", "Not connected to the server. Signing in is unavailable.", "Нет подключения к серверу. Вход недоступен.", "未連線到伺服器，暫時無法登入。", "サーバーに接続されていないため、ログインできません。", "서버에 연결되지 않아 로그인할 수 없습니다.", "Keine Verbindung zum Server. Anmelden ist nicht möglich.", "Non connecté au serveur. Connexion impossible.", "Sin conexión con el servidor. No se puede iniciar sesión.", "Sem conexão com o servidor. Não é possível entrar."}},
+  {"请先配置服务器后再登录账号。", {"请先配置服务器后再登录账号。", "Configure a server before signing in.", "Перед входом настройте сервер.", "請先設定伺服器後再登入帳號。", "ログインする前にサーバーを設定してください。", "로그인하기 전에 서버를 설정하세요.", "Konfigurieren Sie vor der Anmeldung einen Server.", "Configurez un serveur avant de vous connecter.", "Configura un servidor antes de iniciar sesión.", "Configure um servidor antes de entrar."}},
+  {"配置服务器", {"配置服务器", "Configure server", "Настроить сервер", "設定伺服器", "サーバーを設定", "서버 설정", "Server konfigurieren", "Configurer le serveur", "Configurar servidor", "Configurar servidor"}},
+  {"未配置服务器，ID 连接不可用", {"未配置服务器，ID 连接不可用", "No server configured. ID connections are unavailable.", "Сервер не настроен. Подключение по ID недоступно.", "未設定伺服器，ID 連線無法使用", "サーバー未設定のため、ID 接続は利用できません", "서버가 설정되지 않아 ID 연결을 사용할 수 없습니다", "Kein Server konfiguriert. ID-Verbindungen sind nicht verfügbar.", "Aucun serveur configuré. Les connexions par ID sont indisponibles.", "No hay servidor configurado. Las conexiones por ID no están disponibles.", "Nenhum servidor configurado. Conexões por ID indisponíveis."}},
+  {"服务器", {"服务器", "Server", "Сервер", "伺服器", "サーバー", "서버", "Server", "Serveur", "Servidor", "Servidor"}},
+  {"服务器设置", {"服务器设置", "Server settings", "Настройки сервера", "伺服器設定", "サーバー設定", "서버 설정", "Servereinstellungen", "Paramètres du serveur", "Configuración del servidor", "Configurações do servidor"}},
+  {"用户名或密码错误", {"用户名或密码错误", "Incorrect username or password", "Неверное имя пользователя или пароль", "使用者名稱或密碼錯誤", "ユーザー名またはパスワードが正しくありません", "사용자 이름 또는 비밀번호가 올바르지 않습니다", "Benutzername oder Passwort falsch", "Nom d'utilisateur ou mot de passe incorrect", "Usuario o contraseña incorrectos", "Usuário ou senha incorretos"}},
+  {"用户名已被注册", {"用户名已被注册", "Username already exists", "Имя пользователя уже занято", "使用者名稱已被註冊", "このユーザー名は既に登録されています", "이미 사용 중인 사용자 이름입니다", "Benutzername bereits vergeben", "Nom d'utilisateur déjà utilisé", "El nombre de usuario ya existe", "Nome de usuário já existe"}},
+  {"用户名需为 3–32 位字母、数字或 _ - . @", {"用户名需为 3–32 位字母、数字或 _ - . @", "Username must be 3–32 letters, digits or _ - . @", "Имя пользователя: 3–32 буквы, цифры или _ - . @", "使用者名稱需為 3–32 位字母、數字或 _ - . @", "ユーザー名は 3～32 文字の英数字または _ - . @ にしてください", "사용자 이름은 3–32자의 영문, 숫자 또는 _ - . @여야 합니다", "Benutzername: 3–32 Buchstaben, Ziffern oder _ - . @", "Le nom d'utilisateur doit comporter 3 à 32 lettres, chiffres ou _ - . @", "El nombre de usuario debe tener 3–32 letras, dígitos o _ - . @", "O nome de usuário deve ter 3–32 letras, dígitos ou _ - . @"}},
+  {"密码长度需为 8–128 位", {"密码长度需为 8–128 位", "Password must be 8–128 characters", "Пароль должен содержать 8–128 символов", "密碼長度需為 8–128 位", "パスワードは 8～128 文字にしてください", "비밀번호는 8–128자여야 합니다", "Passwort muss 8–128 Zeichen lang sein", "Le mot de passe doit comporter 8 à 128 caractères", "La contraseña debe tener 8–128 caracteres", "A senha deve ter 8–128 caracteres"}},
+  {"两次输入的密码不一致", {"两次输入的密码不一致", "Passwords do not match", "Пароли не совпадают", "兩次輸入的密碼不一致", "パスワードが一致しません", "비밀번호가 일치하지 않습니다", "Passwörter stimmen nicht überein", "Les mots de passe ne correspondent pas", "Las contraseñas no coinciden", "As senhas não coincidem"}},
+  {"尝试次数过多，请稍后再试", {"尝试次数过多，请稍后再试", "Too many attempts. Try again later.", "Слишком много попыток. Повторите позже.", "嘗試次數過多，請稍後再試", "試行回数が多すぎます。しばらくしてから再試行してください。", "시도 횟수가 너무 많습니다. 나중에 다시 시도하세요.", "Zu viele Versuche. Bitte später erneut versuchen.", "Trop de tentatives. Réessayez plus tard.", "Demasiados intentos. Inténtalo más tarde.", "Muitas tentativas. Tente novamente mais tarde."}},
+  {"该服务器已关闭注册，请联系管理员", {"该服务器已关闭注册，请联系管理员", "Registration is disabled on this server. Contact the administrator.", "Регистрация на этом сервере отключена. Обратитесь к администратору.", "該伺服器已關閉註冊，請聯絡管理員", "このサーバーでは登録が無効です。管理者に連絡してください。", "이 서버에서는 가입이 비활성화되어 있습니다. 관리자에게 문의하세요.", "Registrierung ist auf diesem Server deaktiviert. Wenden Sie sich an den Administrator.", "L'inscription est désactivée sur ce serveur. Contactez l'administrateur.", "El registro está deshabilitado en este servidor. Contacta al administrador.", "O cadastro está desativado neste servidor. Contate o administrador."}},
+  {"该账号的设备数量已达上限", {"该账号的设备数量已达上限", "This account has reached its device limit", "Достигнут лимит устройств для этого аккаунта", "該帳號的裝置數量已達上限", "このアカウントのデバイス数が上限に達しました", "이 계정의 기기 수가 한도에 도달했습니다", "Die Geräteobergrenze dieses Kontos ist erreicht", "Ce compte a atteint sa limite d'appareils", "Esta cuenta alcanzó el límite de dispositivos", "Esta conta atingiu o limite de dispositivos"}},
+  {"服务器无响应，请确认服务端已升级到支持账号的版本", {"服务器无响应，请确认服务端已升级到支持账号的版本", "No response from the server. Make sure it is updated to a version that supports accounts.", "Сервер не отвечает. Убедитесь, что он обновлён до версии с поддержкой аккаунтов.", "伺服器無回應，請確認服務端已升級到支援帳號的版本", "サーバーから応答がありません。アカウント対応版に更新されているか確認してください。", "서버 응답이 없습니다. 계정을 지원하는 버전으로 업데이트되었는지 확인하세요.", "Keine Antwort vom Server. Stellen Sie sicher, dass er auf eine Version mit Kontounterstützung aktualisiert ist.", "Aucune réponse du serveur. Vérifiez qu'il est à jour avec la prise en charge des comptes.", "Sin respuesta del servidor. Asegúrate de que esté actualizado a una versión con cuentas.", "Sem resposta do servidor. Verifique se ele foi atualizado para uma versão com suporte a contas."}},
+  {"网络异常，请重试", {"网络异常，请重试", "Network error. Please try again.", "Ошибка сети. Повторите попытку.", "網路異常，請重試", "ネットワークエラーです。再試行してください。", "네트워크 오류입니다. 다시 시도하세요.", "Netzwerkfehler. Bitte erneut versuchen.", "Erreur réseau. Veuillez réessayer.", "Error de red. Inténtalo de nuevo.", "Erro de rede. Tente novamente."}},
+  {"操作失败，请重试", {"操作失败，请重试", "Operation failed. Please try again.", "Операция не выполнена. Повторите попытку.", "操作失敗，請重試", "操作に失敗しました。再試行してください。", "작업에 실패했습니다. 다시 시도하세요.", "Vorgang fehlgeschlagen. Bitte erneut versuchen.", "Échec de l'opération. Veuillez réessayer.", "La operación falló. Inténtalo de nuevo.", "A operação falhou. Tente novamente."}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -861,6 +897,47 @@ inline constexpr NamedTranslation kNamedTranslations[] = {
   {"windows_service_repair_success", "服务已修复并启动"},
   {"windows_service_repair_failed", "修复失败，请检查管理员权限和便携版文件后重试"},
   {"remote_service_unavailable_message", "远端 Windows 服务不可用，锁屏时无法操作。请在远端安装或修复 CrossDesk 服务。"},
+  {"account_title", "账号"},
+  {"account_sign_in", "登录"},
+  {"account_sign_up", "注册"},
+  {"account_sign_out", "退出登录"},
+  {"account_username", "用户名"},
+  {"account_password", "密码"},
+  {"account_confirm_password", "确认密码"},
+  {"account_username_hint", "3–32 位字母、数字或 _ - . @"},
+  {"account_password_hint", "至少 8 位"},
+  {"account_to_sign_up", "没有账号？立即注册"},
+  {"account_to_sign_in", "已有账号？去登录"},
+  {"account_intro", "登录同一账号的设备会出现在“我的设备”中，互相连接无需输入密码。"},
+  {"account_my_devices", "我的设备"},
+  {"account_this_device", "本机"},
+  {"account_connect", "连接"},
+  {"account_remove", "移除"},
+  {"account_remove_title", "移除设备"},
+  {"account_remove_confirm", "将此设备从账号中移除？该设备需要重新登录才能再次加入。"},
+  {"account_no_devices", "暂无其他设备。在其他设备上登录同一账号后会显示在这里。"},
+  {"account_refresh", "刷新"},
+  {"account_close", "关闭"},
+  {"account_cancel", "取消"},
+  {"account_loading", "正在加载…"},
+  {"account_processing", "正在处理…"},
+  {"account_offline", "未连接到服务器，暂时无法登录。"},
+  {"account_server_required", "请先配置服务器后再登录账号。"},
+  {"server_configure", "配置服务器"},
+  {"server_not_configured", "未配置服务器，ID 连接不可用"},
+  {"server_settings_label", "服务器"},
+  {"server_settings_title", "服务器设置"},
+  {"account_error_failed", "用户名或密码错误"},
+  {"account_error_taken", "用户名已被注册"},
+  {"account_error_username", "用户名需为 3–32 位字母、数字或 _ - . @"},
+  {"account_error_password", "密码长度需为 8–128 位"},
+  {"account_error_mismatch", "两次输入的密码不一致"},
+  {"account_error_throttled", "尝试次数过多，请稍后再试"},
+  {"account_error_registration_disabled", "该服务器已关闭注册，请联系管理员"},
+  {"account_error_device_limit", "该账号的设备数量已达上限"},
+  {"account_error_timeout", "服务器无响应，请确认服务端已升级到支持账号的版本"},
+  {"account_error_network", "网络异常，请重试"},
+  {"account_error_generic", "操作失败，请重试"},
 };
 inline constexpr const char* kSlintLiterals[] = {
   "此端口已被占用，",
@@ -1371,7 +1448,48 @@ inline constexpr const char* kSlintLiterals[] = {
   X(windows_service_repairing) \
   X(windows_service_repair_success) \
   X(windows_service_repair_failed) \
-  X(remote_service_unavailable_message)
+  X(remote_service_unavailable_message) \
+  X(account_title) \
+  X(account_sign_in) \
+  X(account_sign_up) \
+  X(account_sign_out) \
+  X(account_username) \
+  X(account_password) \
+  X(account_confirm_password) \
+  X(account_username_hint) \
+  X(account_password_hint) \
+  X(account_to_sign_up) \
+  X(account_to_sign_in) \
+  X(account_intro) \
+  X(account_my_devices) \
+  X(account_this_device) \
+  X(account_connect) \
+  X(account_remove) \
+  X(account_remove_title) \
+  X(account_remove_confirm) \
+  X(account_no_devices) \
+  X(account_refresh) \
+  X(account_close) \
+  X(account_cancel) \
+  X(account_loading) \
+  X(account_processing) \
+  X(account_offline) \
+  X(account_server_required) \
+  X(server_configure) \
+  X(server_not_configured) \
+  X(server_settings_label) \
+  X(server_settings_title) \
+  X(account_error_failed) \
+  X(account_error_taken) \
+  X(account_error_username) \
+  X(account_error_password) \
+  X(account_error_mismatch) \
+  X(account_error_throttled) \
+  X(account_error_registration_disabled) \
+  X(account_error_device_limit) \
+  X(account_error_timeout) \
+  X(account_error_network) \
+  X(account_error_generic)
 
 }  // namespace localization
 }  // namespace crossdesk

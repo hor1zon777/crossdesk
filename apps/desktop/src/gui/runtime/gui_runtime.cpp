@@ -195,6 +195,12 @@ bool GuiRuntime::PublishSharedIdentity(bool include_config) {
 int GuiRuntime::CreateConnectionPeer() {
   // Tick retries after the old peer's leave notification and socket shutdown.
   if (connection_peer_cleanup_.valid()) return 0;
+  // 未配置信令服务器时不创建对等端，IP 直连仍可使用。Tick 会在配置保存后重试。
+  if (!config_center_->IsSelfHosted()) {
+    signal_connected_ = false;
+    signal_status_ = MiniRtcSignalStatus::MiniRtcSignalClosed;
+    return -1;
+  }
   {
     std::unique_lock lock(remote_sessions_mutex_);
     peer_events_ = std::make_shared<PeerEventHandler>(*this);

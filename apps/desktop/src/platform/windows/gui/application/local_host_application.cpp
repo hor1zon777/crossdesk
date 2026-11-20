@@ -224,7 +224,11 @@ void GuiApplication::TickLocalHost() {
           const auto type = request.is_object() ? request.value("type", Json{}) : Json{};
           // Authentication, credential changes and connection ownership stay
           // exclusively in the persistent host's own signaling exchange.
-          if (peer_ && (type == "recent_connections_presence" || type == "announcements_list"))
+          // 账号操作绑定的是本机设备身份，由前台界面发起、经持久主机转发。
+          const bool account = type.is_string() &&
+              type.get<std::string>().rfind("account_", 0) == 0;
+          if (peer_ && (type == "recent_connections_presence" || type == "announcements_list" ||
+                        account))
             MiniRtcSendSignalMessage(peer_, text.data(), text.size());
         } else if (op == "password") {
           if (!RequestPasswordChange(message.at("password").get<std::string>()))
@@ -281,6 +285,7 @@ void GuiApplication::TickLocalHost() {
         SharedDxgiCursorState().SetExternalCursorHidden(false);
         signal_connected_ = false;
         device_presence_cache_.SetSignalConnected(false);
+        account_.SetConnected(false);
         signal_status_ = MiniRtcSignalReconnecting;
         std::vector<std::string> ids;
         {
@@ -301,6 +306,7 @@ void GuiApplication::TickLocalHost() {
         if (online && !signal_connected_) need_to_send_recent_connections_ = true;
         signal_connected_ = online;
         device_presence_cache_.SetSignalConnected(online);
+        account_.SetConnected(online);
         signal_status_ = online ? MiniRtcSignalConnected : MiniRtcSignalReconnecting;
         if (pending_local_config_.is_null()) {
           if (local_host_status_.config_dirty) {

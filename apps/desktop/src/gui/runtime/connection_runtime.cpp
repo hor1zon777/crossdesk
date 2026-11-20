@@ -79,7 +79,7 @@ void GuiRuntime::HandleConnectionStatusChange() {
   last_presence_request_attempt_at_ = now;
   const auto message =
       BuildDevicePresenceRequest(client_id_, recent_connection_ids_, true, {},
-                                 gallery_presence_ids_).dump();
+                                 PresenceExtraIds()).dump();
   if (PeerSendSignalMessage(peer_, message.data(), message.size()) == 0) {
     next_presence_refresh_at_ = now + kPresenceRefreshInterval;
   } else {
@@ -303,7 +303,7 @@ int GuiRuntime::RequestSingleDevicePresence(const std::string& remote_id,
 
   const auto s = BuildDevicePresenceRequest(
                      client_id_, recent_connection_ids_, false, remote_id,
-                     gallery_presence_ids_)
+                     PresenceExtraIds())
                      .dump();
 
   int ret = PeerSendSignalMessage(peer_, s.data(), s.size());
@@ -445,9 +445,16 @@ void GuiRuntime::CloseServerController(const std::string& remote_id) {
       });
 }
 
+std::vector<std::string> GuiRuntime::PresenceExtraIds() const {
+  auto ids = gallery_presence_ids_;
+  for (auto& id : account_.DeviceIds()) ids.push_back(std::move(id));
+  return ids;
+}
+
 void GuiRuntime::CloseConnectionPeer() {
   if (!peer_) {
     announcements_.Reset();
+    account_.Reset();
     return;
   }
   {
@@ -459,6 +466,7 @@ void GuiRuntime::CloseConnectionPeer() {
   peer_events_->StopAccepting();
   transfers_.Cancel(peer_events_.get());
   announcements_.Reset();
+  account_.Reset();
   std::vector<std::string> controllers;
   {
     std::shared_lock lock(connection_status_mutex_);
@@ -789,7 +797,8 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     }
 
     // Ask locally before Join; an empty-password round trip is no longer needed.
-    if (!props->connection_auth_.Begin(props->remote_password_)) {
+    if (!props->connection_auth_.Begin(props->remote_password_,
+                                       account_.HasDevice(remote_id))) {
       props->rejoin_ = false;
       return 0;
     }

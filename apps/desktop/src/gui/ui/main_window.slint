@@ -17,6 +17,7 @@ import { GroupFilter } from "group_filter.slint";
 import { ScrollView } from "std-widgets.slint";
 import { RoundedLineEdit } from "rounded_line_edit.slint";
 import { AnnouncementItem, MessagePanel, MessageStrings } from "message_panel.slint";
+import { AccountPanel, AccountDeviceItem, AccountStrings } from "account_panel.slint";
 import { FontAwesomeIcons, IconButton, CompactComboBox, ImGuiCheckBox, CompactButton, PrimaryButton, SecondaryButton, ToggleSwitch, SectionTitle, DialogSurface, ImGuiFontStyle, ControlStyle } from "common.slint";
 import "../assets/fonts/message_spacing.ttf";
 
@@ -145,6 +146,8 @@ export global UiStrings {
     in-out property <string> codec-h264: "H.264";
     in-out property <string> codec-av1: "AV1";
     in-out property <string> self-hosted-settings: "Self-hosted server settings";
+    in-out property <string> server-not-configured: "No server configured. ID connections are unavailable.";
+    in-out property <string> configure-server: "Configure server";
     in-out property <string> access-website: "Website: ";
     in-out property <string> release-date-label: "Release Date: ";
 }
@@ -674,6 +677,30 @@ export component MainWindow inherits Window {
     in property <bool> announcement-delete-failed;
     in property <bool> announcement-loaded;
     in-out property <bool> messages-open: false;
+    // 账号：登录状态、我的设备列表与操作回调。
+    in property <bool> server-configured: true;
+    in-out property <bool> account-open: false;
+    in property <bool> account-signed-in: false;
+    in property <bool> account-busy: false;
+    in property <bool> account-devices-loading: false;
+    in property <string> account-username;
+    in property <string> account-error;
+    in property <[AccountDeviceItem]> account-devices;
+    in-out property <bool> account-register-mode: false;
+    callback account-opened;
+    callback account-sign-in(string, string);
+    callback account-sign-up(string, string, string);
+    callback account-sign-out;
+    callback account-refresh;
+    callback account-connect(string);
+    callback account-remove(string);
+    callback account-clear-error;
+    function open-server-settings() {
+        root.account-open = false;
+        root.menu-open = false;
+        root.settings-open = true;
+        root.self-host-settings-open = true;
+    }
     in property <string> announcement-selected-id;
     in property <string> announcement-selected-revision;
     in property <string> announcement-selected-title;
@@ -868,6 +895,7 @@ export component MainWindow inherits Window {
         && !root.menu-open && !root.settings-open
         && !root.self-host-settings-open && !root.about-open && !root.feedback-open
         && !(root.update-open && root.update-available) && !root.messages-open
+        && !root.account-open
         && !root.update-confirm-open
         && !root.reset-password-open && !root.alias-open && !root.delete-open
         && !root.disconnect-open
@@ -930,7 +958,8 @@ export component MainWindow inherits Window {
         triggered => {
             root.dialog-focus-pending = false;
             if root.settings-open || root.autostart-guide-open
-                || root.wayland-notice-open || root.messages-open || root.about-open || root.feedback-open
+                || root.wayland-notice-open || root.messages-open || root.account-open
+                || root.about-open || root.feedback-open
                 || (root.sponsorship-open && root.sponsorship-unobstructed) {
                 focus-sink.focus();
             }
@@ -966,6 +995,14 @@ export component MainWindow inherits Window {
 
     changed messages-open => {
         if root.messages-open { root.dialog-focus-pending = true; }
+    }
+
+    changed account-open => {
+        if root.account-open {
+            root.gallery-action("release", "");
+            root.account-clear-error();
+            root.dialog-focus-pending = true;
+        }
     }
 
     changed feedback-open => {
@@ -1232,6 +1269,10 @@ export component MainWindow inherits Window {
                     if event.text == Key.Escape { root.messages-open = false; }
                     return accept;
                 }
+                if root.account-open {
+                    if event.text == Key.Escape { root.account-open = false; }
+                    return accept;
+                }
                 if root.settings-open && !root.self-host-settings-open && !root.trusted-devices-open {
                     if event.text == Key.Escape { root.cancel-settings(); root.settings-open = false; }
                     return accept;
@@ -1319,6 +1360,30 @@ export component MainWindow inherits Window {
             tooltip: GalleryStrings.texts[68];
             z: 8;
             clicked => { root.gallery-action("release", ""); root.menu-open = !root.menu-open; }
+        }
+        account-button-metrics := Text {
+            visible: false; accessible-role: none;
+            text: root.account-signed-in ? root.account-username : AccountStrings.sign-in;
+            font-size: 12px; font-weight: 500;
+        }
+        // 账号入口：未登录显示“登录”，登录后显示用户名。
+        account-button := WorkbenchButton {
+            visible: !root.gallery-mode;
+            x: menu-button.x - self.width - 8px; y: menu-button.y;
+            width: min(168px, account-button-metrics.preferred-width + 46px); height: 28px;
+            normal-background: white;
+            icon: FontAwesomeIcons.user;
+            text: account-button-metrics.text;
+            text-size: 12px;
+            text-color: root.account-signed-in ? WorkbenchStyle.text : WorkbenchStyle.accent;
+            tooltip: AccountStrings.title;
+            z: 8;
+            clicked => {
+                root.gallery-action("release", "");
+                root.menu-open = false;
+                root.account-open = true;
+                root.account-opened();
+            }
         }
         // Unread messages take precedence so the menu has only one indicator.
         if !root.gallery-mode && root.update-available && root.announcement-unread <= 0: FlatSurface {
@@ -2055,6 +2120,7 @@ export component MainWindow inherits Window {
                     width: parent.width - 160px;
                     overflow: elide;
                     text: root.lan-mode ? (root.lan-message != "" ? LanStrings.error-message(root.lan-message) : root.lan-listener-error != "" ? (root.lan-listener-address == "" ? "" : root.lan-listener-address + " · ") + LanStrings.error-message(root.lan-listener-error) : root.lan-listening ? GalleryStrings.texts[97] : root.lan-password-pending ? GalleryStrings.texts[98] : GalleryStrings.texts[99])
+                          : !root.server-configured ? UiStrings.server-not-configured
                           : root.signal-tls-error ? UiStrings.tls-error
                           : root.signal-connected ? UiStrings.signal-connected
                           : root.signal-reconnecting ? UiStrings.signal-reconnecting
@@ -2068,7 +2134,21 @@ export component MainWindow inherits Window {
                 text: root.current-version;
                 font-size: 11px; color: WorkbenchStyle.muted; vertical-alignment: center;
             }
-            if !root.lan-mode && !root.signal-connected: WorkbenchButton {
+            if !root.lan-mode && !root.server-configured: WorkbenchButton {
+                x: parent.width - self.width - 20px;
+                y: (parent.height - self.height) / 2;
+                width: max(64px, configure-server-metrics.preferred-width + 22px);
+                height: 22px;
+                text: UiStrings.configure-server;
+                text-size: 11px;
+                text-color: WorkbenchStyle.accent;
+                clicked => { root.open-server-settings(); }
+                configure-server-metrics := Text {
+                    visible: false; accessible-role: none;
+                    text: UiStrings.configure-server; font-size: 11px;
+                }
+            }
+            if !root.lan-mode && root.server-configured && !root.signal-connected: WorkbenchButton {
                 x: parent.width - self.width - 20px;
                 y: (parent.height - self.height) / 2;
                 width: max(64px, reconnect-label-metrics.preferred-width + 22px);
@@ -2422,6 +2502,36 @@ export component MainWindow inherits Window {
             load-more => { root.load-more-announcements(); }
             read-all => { root.read-all-announcements(); }
             close => { root.messages-open = false; }
+        }
+    }
+
+    if root.account-open: Rectangle {
+        background: #15223850;
+        z: 40;
+        TouchArea { clicked => { focus-sink.focus(); } }
+        AccountPanel {
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: min(520px, parent.width - 32px);
+            height: min(460px, parent.height - 24px);
+            server-configured: root.server-configured;
+            connected: root.signal-connected;
+            signed-in: root.account-signed-in;
+            busy: root.account-busy;
+            devices-loading: root.account-devices-loading;
+            username: root.account-username;
+            error-text: root.account-error;
+            devices: root.account-devices;
+            register-mode <=> root.account-register-mode;
+            sign-in(username, password) => { root.account-sign-in(username, password); }
+            sign-up(username, password, confirm) => { root.account-sign-up(username, password, confirm); }
+            sign-out => { root.account-sign-out(); }
+            refresh => { root.account-refresh(); }
+            connect-device(id) => { root.account-open = false; root.account-connect(id); }
+            remove-device(id) => { root.account-remove(id); }
+            configure-server => { root.open-server-settings(); }
+            clear-error => { root.account-clear-error(); }
+            close => { root.account-open = false; }
         }
     }
 
@@ -2975,12 +3085,22 @@ export component MainWindow inherits Window {
                                 enabled: root.ip-direct-enabled-draft;
                             }
                             SettingsToggleRow { label: UiStrings.force-relay; checked <=> root.force-relay-enabled; enabled: !root.settings-session-active; }
-                            SettingsToggleRow {
+                            // 不再内置公共服务器：此处显示当前服务器地址并提供编辑入口。
+                            SettingsRow {
                                 label: UiStrings.self-hosted;
-                                label-reserve: self-host-edit.width + 84px;
-                                checked <=> root.self-hosted-enabled; enabled: !root.settings-session-active; divider: false;
+                                label-reserve: self-host-edit.width + server-summary.width + 40px;
+                                enabled: !root.settings-session-active; divider: false;
+                                server-summary := Text {
+                                    x: self-host-edit.x - self.width - 10px;
+                                    width: min(180px, self.preferred-width); height: parent.height;
+                                    text: root.server-host == "" ? "—"
+                                        : root.server-host + (root.server-port == "" ? "" : ":" + root.server-port);
+                                    color: root.server-host == "" ? #c53e3e : #65758b;
+                                    font-size: 12px; overflow: elide; vertical-alignment: center;
+                                    horizontal-alignment: right;
+                                }
                                 self-host-edit := SettingsButton {
-                                    x: parent.width - self.width - 60px; y: 4px;
+                                    x: parent.width - self.width - 12px; y: 4px;
                                     width: self-host-edit-metrics.preferred-width + 24px; height: 28px;
                                     text: GalleryStrings.texts[118];
                                     enabled: !root.settings-session-active;
