@@ -76,6 +76,35 @@ inline int ApplyMainWindowStrings(
   trust.set_trust(Text(localization::Literal("信任此设备", language)));
   trust.set_remove(Text(localization::Literal("移除信任", language)));
   trust.set_close(Text(localization::message_close[language]));
+  auto& account = window->global<ui::AccountStrings>();
+  account.set_title(Text(localization::Literal("我的账号", language)));
+  account.set_login_title(Text(localization::Literal("登录账号", language)));
+  account.set_register_title(Text(localization::Literal("注册账号", language)));
+  account.set_hint(Text(localization::Literal(
+      "同一账号下的设备可以互相查看并直接控制，无需输入设备 ID 和密码。", language)));
+  account.set_username(Text(localization::Literal("用户名", language)));
+  account.set_username_placeholder(Text(localization::Literal("3–32 位字母、数字或 _ . @ -", language)));
+  account.set_password(Text(localization::Literal("密码", language)));
+  account.set_password_placeholder(Text(localization::Literal("至少 8 位", language)));
+  account.set_confirm_password(Text(localization::Literal("确认密码", language)));
+  account.set_login(Text(localization::Literal("登录", language)));
+  account.set_register(Text(localization::Literal("注册", language)));
+  account.set_to_register(Text(localization::Literal("没有账号？立即注册", language)));
+  account.set_to_login(Text(localization::Literal("已有账号？去登录", language)));
+  account.set_logout(Text(localization::Literal("退出登录", language)));
+  account.set_refresh(Text(localization::Literal("刷新", language)));
+  account.set_processing(Text(localization::Literal("请稍候…", language)));
+  account.set_signed_in_as(Text(localization::Literal("已登录", language)));
+  account.set_devices(Text(localization::Literal("账号下的设备", language)));
+  account.set_this_device(Text(localization::Literal("本机", language)));
+  account.set_online(Text(localization::Literal("在线", language)));
+  account.set_offline(Text(localization::Literal("离线", language)));
+  account.set_connected(Text(localization::Literal("已连接", language)));
+  account.set_connect(Text(localization::Literal("连接", language)));
+  account.set_open(Text(localization::Literal("打开", language)));
+  account.set_empty(Text(localization::Literal(
+      "在其他设备上登录同一账号后，它们会显示在这里。", language)));
+  account.set_signal_offline(Text(localization::Literal("未连接到信令服务器。", language)));
   auto& feedback = window->global<ui::FeedbackStrings>();
   feedback.set_title(Text(localization::Literal("反馈与建议", language)));
   feedback.set_github(Text(localization::Literal("前往 GitHub 反馈", language)));

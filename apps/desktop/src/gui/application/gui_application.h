@@ -98,6 +98,10 @@ private:
   void SyncAudioPlayback();
   void SaveGalleryWindowState();
   void SyncAnnouncements();
+  // 账号：发送刷新请求并把账号状态同步到主窗口。
+  void SyncAccount();
+  void SendAccountRequest(const nlohmann::json& request);
+  std::string AccountErrorText(const std::string& code) const;
   void SyncConnectionDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindows();

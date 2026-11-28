@@ -28,6 +28,7 @@
 #include "runtime/gui_state.h"
 #include "runtime/disconnect_lock_policy.h"
 #include "runtime/display_resolution_restoration.h"
+#include "runtime/account_state.h"
 #include "runtime/announcement_inbox.h"
 #include "runtime/peer_event_handler.h"
 #include "runtime/peer_transport.h"
@@ -263,6 +264,9 @@ class GuiRuntime : protected gui_detail::GuiState {
 #endif
   }
   AnnouncementInbox announcements_;
+  // 账号状态；信令连接成功或登录状态变化后置位，UI 线程据此刷新设备列表。
+  AccountState account_;
+  std::atomic<bool> account_refresh_needed_{false};
   PrivacySessionPolicy privacy_sessions_;
   DisconnectLockPolicy disconnect_lock_;
   std::mutex privacy_commands_mutex_;

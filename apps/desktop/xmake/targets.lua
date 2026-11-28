@@ -205,6 +205,13 @@ function setup_targets()
         set_default(false)
         add_files("apps/desktop/tests/repository_structure_test.cpp")
 
+    target("account_state_test")
+        set_kind("binary")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_includedirs("apps/desktop/src/gui/runtime")
+        add_files("apps/desktop/tests/account_state_test.cpp")
+
     target("connection_status_protocol_test")
         set_kind("binary")
         set_default(false)

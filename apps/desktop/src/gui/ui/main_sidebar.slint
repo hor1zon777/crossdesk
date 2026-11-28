@@ -16,6 +16,7 @@ export enum MainPage {
     messages,
     about,
     feedback,
+    account,
 }
 
 // Collapsible 240px UU Fluent Left Sidebar with device tree, dynamic Controlled/Offline banner,
@@ -38,6 +39,9 @@ export component MainSidebar inherits Rectangle {
     in property <bool> controller-panel-open: false;
     in property <int> announcement-unread: 0;
     in property <bool> update-available: false;
+    // 账号入口：已登录时显示用户名，否则显示“我的账号”。
+    in property <string> account-label;
+    in property <bool> account-logged-in: false;
 
     callback navigate(MainPage);
     callback select-device(string);
@@ -491,10 +495,25 @@ export component MainSidebar inherits Rectangle {
             }
         }
 
-        // Bottom-pinned Settings footer
+        // Bottom-pinned Account + Settings footer
         SurfaceSeparator {
             height: 1px;
             outline-color: UuTheme.divider-solid;
+        }
+        Rectangle {
+            height: 40px;
+            background: transparent;
+            UuSidebarItem {
+                y: 4px;
+                width: parent.width;
+                label: root.account-label;
+                icon-image: root.active-page == MainPage.account
+                    ? UuIcons.nav-account-active : UuIcons.nav-account;
+                active: root.active-page == MainPage.account;
+                online: root.account-logged-in;
+                show-online-dot: root.account-logged-in;
+                clicked => { root.navigate(MainPage.account); }
+            }
         }
         Rectangle {
             height: 44px;

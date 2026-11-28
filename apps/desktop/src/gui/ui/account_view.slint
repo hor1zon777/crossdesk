@@ -1,0 +1,421 @@
+// 账号页面：登录/注册账号，并列出同一账号下的设备，点击即可免密码连接。
+import { ScrollView } from "std-widgets.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { FlatSurface } from "ui_surface.slint";
+import { RoundedLineEdit } from "rounded_line_edit.slint";
+import { PrimaryButton, SecondaryButton } from "common.slint";
+
+export struct AccountDevice {
+    id: string,
+    display-id: string,
+    name: string,
+    platform: string,
+    online: bool,
+    self: bool,
+    connected: bool,
+}
+
+export global AccountStrings {
+    in-out property <string> title: "My account";
+    in-out property <string> login-title: "Sign in";
+    in-out property <string> register-title: "Create account";
+    in-out property <string> hint: "Devices signed in to the same account can view and control each other without entering an ID or password.";
+    in-out property <string> username: "Username";
+    in-out property <string> username-placeholder: "3–32 letters, digits or _ . @ -";
+    in-out property <string> password: "Password";
+    in-out property <string> password-placeholder: "At least 8 characters";
+    in-out property <string> confirm-password: "Confirm password";
+    in-out property <string> login: "Sign in";
+    in-out property <string> register: "Register";
+    in-out property <string> to-register: "No account? Create one";
+    in-out property <string> to-login: "Already have an account? Sign in";
+    in-out property <string> logout: "Sign out";
+    in-out property <string> refresh: "Refresh";
+    in-out property <string> processing: "Please wait…";
+    in-out property <string> signed-in-as: "Signed in";
+    in-out property <string> devices: "Devices in this account";
+    in-out property <string> this-device: "This device";
+    in-out property <string> online: "Online";
+    in-out property <string> offline: "Offline";
+    in-out property <string> connected: "Connected";
+    in-out property <string> connect: "Connect";
+    in-out property <string> open: "Open";
+    in-out property <string> empty: "Sign in with the same account on other devices and they will appear here.";
+    in-out property <string> signal-offline: "Not connected to the signaling server.";
+}
+
+export component AccountPage inherits Rectangle {
+    in property <bool> signal-connected: false;
+    in property <bool> logged-in: false;
+    in property <bool> busy: false;
+    in property <string> username;
+    in property <string> error-text;
+    in property <[AccountDevice]> devices;
+    in-out property <bool> register-mode: false;
+    in-out property <string> username-input;
+    in-out property <string> password-input;
+    in-out property <string> confirm-input;
+    callback submit(bool, string, string, string);
+    callback logout();
+    callback refresh();
+    callback connect-device(string);
+    callback clear-error();
+
+    private property <length> side-margin: max(20px, (root.width - UuTheme.column-width) / 2);
+    private property <bool> can-submit: !root.busy && root.signal-connected
+        && root.username-input != "" && root.password-input != ""
+        && (!root.register-mode || root.confirm-input != "");
+
+    function toggle-mode() {
+        if root.busy { return; }
+        root.register-mode = !root.register-mode;
+        root.confirm-input = "";
+        root.clear-error();
+    }
+
+    function do-submit() {
+        if root.can-submit {
+            root.submit(root.register-mode, root.username-input, root.password-input, root.confirm-input);
+        }
+    }
+
+    background: UuTheme.window-canvas;
+
+    // 顶部标题
+    HorizontalLayout {
+        x: root.side-margin;
+        y: 16px;
+        width: max(0px, root.width - 2 * root.side-margin);
+        height: 32px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 20px; height: 20px;
+                source: UuIcons.nav-account-active;
+                image-fit: contain;
+                accessible-role: none;
+            }
+        }
+        Text {
+            text: AccountStrings.title;
+            font-size: UuTheme.font-title;
+            font-weight: 700;
+            color: UuTheme.text-heading;
+            vertical-alignment: center;
+            overflow: elide;
+            horizontal-stretch: 1;
+        }
+    }
+
+    ScrollView {
+        x: root.side-margin;
+        y: 64px;
+        width: max(0px, root.width - 2 * root.side-margin + 18px);
+        height: max(0px, root.height - self.y - 20px);
+        viewport-width: self.visible-width;
+        viewport-height: content.preferred-height;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        content := VerticalLayout {
+            width: parent.width;
+            height: self.preferred-height;
+            padding: 0px;
+            padding-right: 18px;
+            padding-bottom: 4px;
+            spacing: 12px;
+
+            // ── 未登录：登录 / 注册表单 ──
+            if !root.logged-in: FlatSurface {
+                height: form.preferred-height + 40px;
+                background: UuTheme.surface;
+                border-radius: UuTheme.radius-control;
+                outline-color: UuTheme.border;
+
+                form := VerticalLayout {
+                    x: 20px; y: 20px;
+                    width: max(0px, parent.width - 40px);
+                    height: self.preferred-height;
+                    spacing: 10px;
+
+                    Text {
+                        text: root.register-mode ? AccountStrings.register-title : AccountStrings.login-title;
+                        font-size: UuTheme.font-title;
+                        font-weight: 700;
+                        color: UuTheme.text-heading;
+                    }
+                    Text {
+                        text: AccountStrings.hint;
+                        font-size: UuTheme.font-caption;
+                        color: UuTheme.text-secondary;
+                        wrap: word-wrap;
+                    }
+                    Rectangle { height: 2px; }
+
+                    Text {
+                        text: AccountStrings.username;
+                        font-size: UuTheme.font-caption;
+                        font-weight: 600;
+                        color: UuTheme.text-secondary;
+                    }
+                    username-edit := RoundedLineEdit {
+                        text <=> root.username-input;
+                        placeholder-text: AccountStrings.username-placeholder;
+                        enabled: !root.busy;
+                        edited => { root.clear-error(); }
+                        accepted => { password-edit.focus(); }
+                    }
+                    Text {
+                        text: AccountStrings.password;
+                        font-size: UuTheme.font-caption;
+                        font-weight: 600;
+                        color: UuTheme.text-secondary;
+                    }
+                    password-edit := RoundedLineEdit {
+                        text <=> root.password-input;
+                        placeholder-text: AccountStrings.password-placeholder;
+                        input-type: InputType.password;
+                        enabled: !root.busy;
+                        edited => { root.clear-error(); }
+                        accepted => {
+                            if root.register-mode { confirm-edit.focus(); } else { root.do-submit(); }
+                        }
+                    }
+                    if root.register-mode: Text {
+                        text: AccountStrings.confirm-password;
+                        font-size: UuTheme.font-caption;
+                        font-weight: 600;
+                        color: UuTheme.text-secondary;
+                    }
+                    confirm-edit := RoundedLineEdit {
+                        visible: root.register-mode;
+                        height: root.register-mode ? 32px : 0px;
+                        text <=> root.confirm-input;
+                        input-type: InputType.password;
+                        enabled: !root.busy && root.register-mode;
+                        edited => { root.clear-error(); }
+                        accepted => { root.do-submit(); }
+                    }
+
+                    if root.error-text != "": Text {
+                        text: root.error-text;
+                        font-size: UuTheme.font-caption;
+                        color: UuTheme.danger;
+                        wrap: word-wrap;
+                    }
+                    if !root.signal-connected: Text {
+                        text: AccountStrings.signal-offline;
+                        font-size: UuTheme.font-caption;
+                        color: UuTheme.text-muted;
+                        wrap: word-wrap;
+                    }
+
+                    HorizontalLayout {
+                        spacing: 12px;
+                        alignment: start;
+                        PrimaryButton {
+                            min-width: 120px;
+                            height: 32px;
+                            text: root.busy ? AccountStrings.processing
+                                : root.register-mode ? AccountStrings.register : AccountStrings.login;
+                            enabled: root.can-submit;
+                            clicked => { root.do-submit(); }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: switch-text.preferred-width;
+                                height: switch-text.preferred-height;
+                                accessible-role: button;
+                                accessible-label: switch-text.text;
+                                accessible-action-default => { root.toggle-mode(); }
+                                switch-text := Text {
+                                    text: root.register-mode ? AccountStrings.to-login : AccountStrings.to-register;
+                                    font-size: UuTheme.font-caption;
+                                    color: switch-touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand;
+                                    accessible-role: none;
+                                }
+                                switch-touch := TouchArea {
+                                    enabled: !root.busy;
+                                    mouse-cursor: pointer;
+                                    clicked => { root.toggle-mode(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // ── 已登录：账号信息 ──
+            if root.logged-in: FlatSurface {
+                height: 76px;
+                background: UuTheme.surface;
+                border-radius: UuTheme.radius-control;
+                outline-color: UuTheme.border;
+
+                HorizontalLayout {
+                    x: 16px;
+                    width: max(0px, parent.width - 32px);
+                    height: parent.height;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 40px; height: 40px;
+                            border-radius: 20px;
+                            background: UuTheme.brand-light;
+                            Image {
+                                width: 22px; height: 22px;
+                                source: UuIcons.nav-account-active;
+                                image-fit: contain;
+                                accessible-role: none;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: root.username;
+                            font-size: UuTheme.font-body;
+                            font-weight: 700;
+                            color: UuTheme.text-heading;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: AccountStrings.signed-in-as + " · " + root.devices.length;
+                            font-size: UuTheme.font-caption;
+                            color: UuTheme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        HorizontalLayout {
+                            spacing: 8px;
+                            SecondaryButton {
+                                height: 30px;
+                                min-width: 72px;
+                                text: AccountStrings.refresh;
+                                enabled: root.signal-connected && !root.busy;
+                                clicked => { root.refresh(); }
+                            }
+                            SecondaryButton {
+                                height: 30px;
+                                min-width: 72px;
+                                text: root.busy ? AccountStrings.processing : AccountStrings.logout;
+                                destructive: true;
+                                enabled: root.signal-connected && !root.busy;
+                                clicked => { root.logout(); }
+                            }
+                        }
+                    }
+                }
+            }
+
+            if root.logged-in && root.error-text != "": Text {
+                text: root.error-text;
+                font-size: UuTheme.font-caption;
+                color: UuTheme.danger;
+                wrap: word-wrap;
+            }
+
+            if root.logged-in: Text {
+                text: AccountStrings.devices;
+                font-size: UuTheme.font-caption;
+                font-weight: 600;
+                color: UuTheme.text-secondary;
+            }
+
+            // ── 同账号设备列表 ──
+            if root.logged-in: VerticalLayout {
+                spacing: UuTheme.card-gap;
+
+                for device in root.devices: FlatSurface {
+                    private property <bool> connectable: !device.self && (device.online || device.connected);
+                    height: 60px;
+                    background: row-touch.has-hover && self.connectable ? UuTheme.card-hover : UuTheme.surface;
+                    border-radius: UuTheme.radius-control;
+                    outline-color: row-touch.has-hover && self.connectable ? UuTheme.brand-light-hover : UuTheme.border;
+                    animate background, outline-color { duration: 140ms; easing: ease-out-quad; }
+                    accessible-role: button;
+                    accessible-label: (device.name != "" ? device.name : device.display-id);
+
+                    row-touch := TouchArea {
+                        mouse-cursor: parent.connectable ? pointer : default;
+                        double-clicked => { if parent.connectable { root.connect-device(device.id); } }
+                    }
+
+                    HorizontalLayout {
+                        x: 16px;
+                        width: max(0px, parent.width - 32px);
+                        height: parent.height;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                width: 32px; height: 32px;
+                                source: UuIcons.os-icon-32(device.platform, device.online || device.self);
+                                image-fit: contain;
+                                accessible-role: none;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text {
+                                text: device.name != "" ? device.name : device.display-id;
+                                font-size: UuTheme.font-body;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                Rectangle {
+                                    width: 7px;
+                                    Rectangle {
+                                        width: 7px; height: 7px;
+                                        border-radius: 3.5px;
+                                        background: device.self || device.online ? #22c55e : UuTheme.text-muted;
+                                    }
+                                }
+                                Text {
+                                    text: device.display-id + " · "
+                                        + (device.self ? AccountStrings.this-device
+                                            : device.connected ? AccountStrings.connected
+                                            : device.online ? AccountStrings.online : AccountStrings.offline);
+                                    font-size: UuTheme.font-caption;
+                                    color: UuTheme.text-secondary;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+                        if !device.self: VerticalLayout {
+                            alignment: center;
+                            PrimaryButton {
+                                height: 30px;
+                                min-width: 80px;
+                                text: device.connected ? AccountStrings.open : AccountStrings.connect;
+                                enabled: device.online || device.connected;
+                                clicked => { root.connect-device(device.id); }
+                            }
+                        }
+                    }
+                }
+
+                if root.devices.length <= 1: Text {
+                    text: AccountStrings.empty;
+                    font-size: UuTheme.font-caption;
+                    color: UuTheme.text-muted;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+}

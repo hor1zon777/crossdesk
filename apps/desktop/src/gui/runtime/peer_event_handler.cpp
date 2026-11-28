@@ -125,6 +125,16 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
        type == "announcements" || type == "announcements_changed"))
     runtime->local_host_->Send({{"op", "signal"}, {"message", s}});
 #endif
+  if (type.rfind("account_", 0) == 0) {
+    const auto previous_ids = runtime->account_.DeviceIds();
+    bool account_changed = false;
+    runtime->account_.Receive(j, &account_changed);
+    if (account_changed) runtime->account_refresh_needed_ = true;
+    // 账号设备集合变化后重新订阅在线状态。
+    if (previous_ids != runtime->account_.DeviceIds())
+      runtime->need_to_send_recent_connections_ = true;
+    return;
+  }
   if (type == "join_delivery") {
     const auto props = runtime->FindRemoteSession(j.value("transmission_id", ""));
     if (props && !props->closing_) props->connection_auth_.Delivery(j.value("status", "") == "received");
@@ -154,6 +164,7 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
         std::string id = dev["id"].get<std::string>();
         bool online = dev["online"].get<bool>();
         runtime->device_presence_cache_.SetOnline(id, online);
+        runtime->account_.SetOnline(id, online);
         {
           std::lock_guard<std::mutex> lock(
               runtime->pending_presence_probe_mutex_);
@@ -172,6 +183,7 @@ void PeerEventHandler::OnSignalMessage(const char* message, size_t size,
       bool online = j["online"].get<bool>();
       if (!id.empty()) {
         runtime->device_presence_cache_.SetOnline(id, online);
+        runtime->account_.SetOnline(id, online);
         {
           std::lock_guard<std::mutex> lock(
               runtime->pending_presence_probe_mutex_);
@@ -235,11 +247,14 @@ void PeerEventHandler::OnSignalStatus(MiniRtcSignalStatus status, const char* us
     runtime->signal_status_ = status;
     runtime->device_presence_cache_.SetSignalConnected(
         status == MiniRtcSignalStatus::MiniRtcSignalConnected);
+    if (MiniRtcSignalStatus::MiniRtcSignalConnected != status)
+      runtime->account_.Disconnected();
     if (MiniRtcSignalStatus::MiniRtcSignalConnecting == status) {
       runtime->signal_connected_ = false;
     } else if (MiniRtcSignalStatus::MiniRtcSignalConnected == status) {
       runtime->signal_connected_ = true;
       runtime->need_to_send_recent_connections_ = true;
+      runtime->account_refresh_needed_ = true;
       LOG_INFO("Connected to signal server");
       SendClientInfo(runtime->peer_, client_id);
       std::lock_guard<std::mutex> lock(runtime->password_change_mutex_);

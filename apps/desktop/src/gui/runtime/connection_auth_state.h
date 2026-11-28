@@ -24,13 +24,15 @@ class ConnectionAuthState {
     int retry_after = 0;
   };
 
-  bool Begin(std::string_view password, Clock::time_point now = Clock::now()) {
+  // account=true 表示目标与本机在同一账号下，由服务器按账号授权，无需密码。
+  bool Begin(std::string_view password, bool account = false,
+             Clock::time_point now = Clock::now()) {
     std::lock_guard lock(mutex_);
     if (retry_at_ > now) return false;
     state_ = {};
     retry_at_ = {};
-    state_.password_required = password.empty();
-    state_.validating = !password.empty();
+    state_.password_required = password.empty() && !account;
+    state_.validating = !password.empty() || account;
     return state_.validating;
   }
 

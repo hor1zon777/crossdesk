@@ -1168,6 +1168,13 @@ struct GuiApplication::SlintUi {
   PointerMotion pointer_motion;
   uint64_t announcement_version = UINT64_MAX;
   std::string announcement_selected_id, announcement_selected_revision;
+  // 账号页面同步状态
+  uint64_t account_version = UINT64_MAX;
+  int account_language = -1;
+  bool account_signal_online = false;
+  bool account_was_logged_in = false;
+  std::string account_local_error, account_connected;
+  std::chrono::steady_clock::time_point account_next_refresh{};
   // Share the window shell and dialogs, but keep each component's UI state and
   // native window independent. Only the wall instance ever uses gallery mode.
   slint::ComponentHandle<ui::MainWindow> main = ui::MainWindow::create();
@@ -1945,6 +1952,41 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
     SyncAnnouncements();
   });
   main->on_refresh_announcements([this] { announcements_.Refresh(); });
+  main->on_account_submit([this](bool registration, slint::SharedString name,
+                                 slint::SharedString password,
+                                 slint::SharedString confirm) {
+    const std::string username = Trim(std::string(name));
+    const std::string secret(password);
+    const auto local_error = [this](const char* code) {
+      ui_->account_local_error = code;
+      ui_->account_version = UINT64_MAX;
+      SyncAccount();
+    };
+    const bool valid_name =
+        username.size() >= 3 && username.size() <= 32 &&
+        std::all_of(username.begin(), username.end(), [](unsigned char c) {
+          return std::isalnum(c) || c == '_' || c == '.' || c == '@' || c == '-';
+        });
+    if (!valid_name) return local_error("INVALID_USERNAME");
+    if (secret.size() < 8 || secret.size() > 128) return local_error("INVALID_PASSWORD");
+    if (registration && secret != std::string(confirm)) return local_error("PASSWORD_MISMATCH");
+    ui_->account_local_error.clear();
+    SendAccountRequest(account_.Login(username, secret, registration, GetHostName()));
+  });
+  main->on_account_logout([this] {
+    ui_->account_local_error.clear();
+    SendAccountRequest(account_.Logout());
+  });
+  main->on_account_refresh([this] {
+    account_refresh_needed_ = true;
+    SyncAccount();
+  });
+  main->on_account_clear_error([this] {
+    if (ui_->account_local_error.empty() && account_.Get().error.empty()) return;
+    ui_->account_local_error.clear();
+    account_.ClearError();
+    SyncAccount();
+  });
   main->on_read_all_announcements([this] {
     announcements_.ReadAll();
     SyncAnnouncements();
@@ -3634,11 +3676,104 @@ void GuiApplication::SyncAnnouncements() {
   }
 }
 
+void GuiApplication::SendAccountRequest(const nlohmann::json& request) {
+  if (request.is_null()) return;  // 已有请求进行中
+  const auto payload = request.dump();
+  if (!signal_connected_ || !peer_ ||
+      PeerSendSignalMessage(peer_, payload.data(), payload.size()) != 0)
+    account_.SendFailed();
+  SyncAccount();
+}
+
+std::string GuiApplication::AccountErrorText(const std::string& code) const {
+  if (code.empty()) return {};
+  const char* text = "操作失败，请稍后重试。";
+  if (code == "INVALID_USERNAME") text = "用户名须为 3–32 位字母、数字或 _ . @ -。";
+  else if (code == "INVALID_PASSWORD") text = "密码长度须为 8–128 位。";
+  else if (code == "PASSWORD_MISMATCH") text = "两次输入的密码不一致。";
+  else if (code == "ACCOUNT_EXISTS") text = "该用户名已被注册。";
+  else if (code == "AUTHENTICATION_FAILED") text = "用户名或密码错误。";
+  else if (code == "AUTHENTICATION_THROTTLED" || code == "CREDENTIAL_RATE_LIMITED")
+    text = "验证尝试过于频繁，请稍后重试。";
+  else if (code == "CREDENTIAL_SERVICE_BUSY") text = "服务器繁忙，请稍后重试。";
+  else if (code == "REGISTRATION_DISABLED") text = "服务器已关闭账号注册。";
+  else if (code == "DEVICE_LIMIT") text = "该账号的设备数量已达上限。";
+  else if (code == "DEVICE_KEY_REQUIRED") text = "当前服务器或设备身份不支持账号功能。";
+  else if (code == "TIMEOUT") text = "服务器无响应，可能尚不支持账号功能。";
+  else if (code == "SIGNAL_DISCONNECTED") text = "未连接到信令服务器。";
+  return localization::Literal(text, localization_language_index_);
+}
+
+void GuiApplication::SyncAccount() {
+  if (!ui_) return;
+  const auto now = std::chrono::steady_clock::now();
+  const bool online = signal_connected_.load() && peer_ != nullptr;
+  // 连接成功、登录状态变化时立即刷新，平时每 60 秒刷新一次；在线状态由 presence 推送实时更新。
+  if (online && (account_refresh_needed_.exchange(false) || now >= ui_->account_next_refresh)) {
+    const auto payload = account_.Refresh(GetHostName()).dump();
+    if (PeerSendSignalMessage(peer_, payload.data(), payload.size()) == 0) {
+      ui_->account_next_refresh = now + std::chrono::seconds(60);
+    } else {
+      account_refresh_needed_ = true;
+      ui_->account_next_refresh = now + std::chrono::seconds(5);
+    }
+  }
+
+  const auto state = account_.Get(now);
+  std::string connected;
+  for (const auto& device : state.devices) {
+    if (device.self) continue;
+    const auto session = FindRemoteSession(device.id);
+    if (session && session->connection_established_ && !session->closing_)
+      connected += device.id + ",";
+  }
+  const int language = localization_language_index_;
+  if (state.version == ui_->account_version && language == ui_->account_language &&
+      online == ui_->account_signal_online && connected == ui_->account_connected)
+    return;
+  ui_->account_version = state.version;
+  ui_->account_language = language;
+  ui_->account_signal_online = online;
+  ui_->account_connected = connected;
+
+  auto& main = ui_->main;
+  if (state.logged_in && !ui_->account_was_logged_in) {
+    // 登录成功后清除输入框中的密码。
+    main->set_account_password_input("");
+    main->set_account_confirm_input("");
+    main->set_account_register_mode(false);
+  }
+  ui_->account_was_logged_in = state.logged_in;
+  main->set_account_logged_in(state.logged_in);
+  main->set_account_busy(state.busy);
+  main->set_account_username(UiText(state.username));
+  main->set_account_error(UiText(AccountErrorText(
+      ui_->account_local_error.empty() ? state.error : ui_->account_local_error)));
+  std::vector<ui::AccountDevice> rows;
+  for (const auto& device : state.devices) {
+    ui::AccountDevice row;
+    row.id = UiText(device.id);
+    row.display_id = UiText(FormatPeerId(device.id.c_str()));
+    row.name = UiText(device.self && device.name.empty() ? GetHostName() : device.name);
+    row.platform = UiText(device.platform);
+    row.online = device.online;
+    row.self = device.self;
+    row.connected = connected.find(device.id + ",") != std::string::npos;
+    rows.push_back(std::move(row));
+  }
+  // 本机排在最前，其余保持服务器顺序（在线优先）。
+  std::stable_partition(rows.begin(), rows.end(),
+                        [](const ui::AccountDevice& row) { return row.self; });
+  main->set_account_devices(
+      std::make_shared<slint::VectorModel<ui::AccountDevice>>(std::move(rows)));
+}
+
 void GuiApplication::SyncMainWindow() {
   if (!ui_) {
     return;
   }
   SyncAnnouncements();
+  SyncAccount();
 #if _WIN32
   ConfigureWindowsWindowIcons(ui_->main->window().win32_hwnd());
 #endif
@@ -5539,6 +5674,11 @@ void GuiApplication::ConnectFromUi(const std::string& input) {
     return;
   }
 
+  // 同一账号下的设备不使用保存的密码，由服务器按账号授权。
+  if (account_.Authorizes(remote_id)) {
+    ConnectTo(remote_id, "", false);
+    return;
+  }
   for (const auto& [_, connection] : recent_connections_) {
     if (connection.remote_id == remote_id) {
       ConnectTo(remote_id, connection.password.c_str(),

@@ -81,9 +81,11 @@ void GuiRuntime::HandleConnectionStatusChange() {
     return;
   }
   last_presence_request_attempt_at_ = now;
+  auto additional_ids = gallery_presence_ids_;
+  for (auto& id : account_.DeviceIds()) additional_ids.push_back(std::move(id));
   const auto message =
       BuildDevicePresenceRequest(client_id_, recent_connection_ids_, true, {},
-                                 gallery_presence_ids_).dump();
+                                 additional_ids).dump();
   if (PeerSendSignalMessage(peer_, message.data(), message.size()) == 0) {
     next_presence_refresh_at_ = now + kPresenceRefreshInterval;
   } else {
@@ -784,13 +786,19 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
       props->remote_password_[sizeof(props->remote_password_) - 1] = '\0';
     }
 
+    // 同一账号下的设备：未显式输入密码时发送空密码，由服务器按账号授权。
+    // 授权失败时服务器返回 PASSWORD_REQUIRED，随后用户输入的密码走原有流程。
+    const bool via_account =
+        (!password || !*password) && account_.Authorizes(remote_id);
+    const char* join_password = via_account ? "" : props->remote_password_;
     // Ask locally before Join; an empty-password round trip is no longer needed.
-    if (!props->connection_auth_.Begin(props->remote_password_)) {
+    if (!props->connection_auth_.Begin(join_password, via_account)) {
       props->rejoin_ = false;
       return 0;
     }
+    if (via_account) LOG_INFO("Connecting through account authorization");
     props->connection_status_.store(MiniRtcConnectionStatus::MiniRtcConnectionConnecting);
-    std::string remote_id_with_pwd = remote_id + "@" + props->remote_password_;
+    std::string remote_id_with_pwd = remote_id + "@" + join_password;
     if (props->peer_) {
       ret = MiniRtcJoinConnection(props->peer_, remote_id_with_pwd.c_str());
       if (0 == ret) {

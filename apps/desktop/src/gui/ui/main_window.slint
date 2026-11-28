@@ -24,6 +24,7 @@ import { FontAwesomeIcons, ImGuiFontStyle } from "common.slint";
 import { SettingsView } from "settings_view.slint";
 import { MainDialogs } from "main_dialogs.slint";
 import { MainSidebar, MainPage } from "main_sidebar.slint";
+import { AccountPage, AccountDevice, AccountStrings } from "account_view.slint";
 import {
     RemoteAssistPage,
     DeviceDetailPage,
@@ -395,6 +396,20 @@ export component MainWindow inherits Window {
 
     // ── Recent Connections & Hero Preview Sizing (600 × 292) ──
     in property <[RecentConnection]> recent-connections;
+    // 账号
+    in property <bool> account-logged-in: false;
+    in property <bool> account-busy: false;
+    in property <string> account-username;
+    in property <string> account-error;
+    in property <[AccountDevice]> account-devices;
+    in-out property <bool> account-register-mode: false;
+    in-out property <string> account-username-input;
+    in-out property <string> account-password-input;
+    in-out property <string> account-confirm-input;
+    callback account-submit(bool, string, string, string);
+    callback account-logout();
+    callback account-refresh();
+    callback account-clear-error();
     out property <length> recent-preview-width: 600px;
     out property <length> recent-preview-height: 292px;
     in property <[string]> recent-groups: [GalleryStrings.texts[57], GalleryStrings.texts[31]];
@@ -761,6 +776,7 @@ export component MainWindow inherits Window {
         }
         if target == MainPage.about && !root.about-open { root.about-open = true; }
         if target == MainPage.feedback && !root.feedback-open { root.feedback-open = true; }
+        if target == MainPage.account { root.account-refresh(); }
     }
 
     Timer {
@@ -1430,6 +1446,8 @@ export component MainWindow inherits Window {
                         controller-panel-open: root.controller-panel-open;
                         announcement-unread: root.announcement-unread;
                         update-available: root.update-available;
+                        account-label: root.account-logged-in ? root.account-username : AccountStrings.title;
+                        account-logged-in: root.account-logged-in;
                         navigate(page) => { root.navigate-to(page); }
                         select-device(id) => {
                             root.selected-device-id = id;
@@ -1717,6 +1735,32 @@ export component MainWindow inherits Window {
                         }
 
                         // Page 5: Inline Message Center (synced with root.messages-open)
+                        // Page: 账号与同账号设备
+                        if root.active-page == MainPage.account: AccountPage {
+                            width: parent.width;
+                            height: parent.height;
+                            signal-connected: root.signal-connected;
+                            logged-in: root.account-logged-in;
+                            busy: root.account-busy;
+                            username: root.account-username;
+                            error-text: root.account-error;
+                            devices: root.account-devices;
+                            register-mode <=> root.account-register-mode;
+                            username-input <=> root.account-username-input;
+                            password-input <=> root.account-password-input;
+                            confirm-input <=> root.account-confirm-input;
+                            submit(registration, name, password, confirm) => {
+                                root.account-submit(registration, name, password, confirm);
+                            }
+                            logout => { root.account-logout(); }
+                            refresh => { root.account-refresh(); }
+                            clear-error => { root.account-clear-error(); }
+                            connect-device(id) => {
+                                root.copy-feedback = CopyFeedback.idle;
+                                root.recent-connect(id);
+                            }
+                        }
+
                         if root.active-page == MainPage.messages: MessagePanel {
                             width: parent.width;
                             height: parent.height;
