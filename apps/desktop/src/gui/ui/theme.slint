@@ -37,10 +37,11 @@ export global UuTheme {
 
     // ── Text Hierarchy ──
     out property <color> text-heading: #040b18;          // Deep navy-black headings & icons
-    out property <color> text-primary: #000000e6;        // 90% black standard UI text
-    out property <color> text-secondary: #606266;        // Descriptions, headers, captions
-    out property <color> text-tertiary: #00000073;       // 45% subtle captions / chevrons
-    out property <color> text-muted: #8a8d91;            // Placeholders, disabled, offline
+    // 小字号文字在 125%/150% 缩放下没有 hinting，颜色过浅会显得发虚，因此提高对比度。
+    out property <color> text-primary: #1a1d22;          // Solid near-black standard UI text
+    out property <color> text-secondary: #45484d;        // Descriptions, headers, captions
+    out property <color> text-tertiary: #0000009e;       // 62% subtle captions / chevrons
+    out property <color> text-muted: #6c7075;            // Placeholders, disabled, offline (WCAG AA)
     out property <color> text-disabled: #b0b3b8;
     out property <color> text-inverse: #ffffff;
     out property <color> text-inverse-muted: #ffffffcc;
