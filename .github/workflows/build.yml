@@ -230,7 +230,8 @@ jobs:
       VERSION_NUM: ${{ needs.prepare-version.outputs.version }}
       MACOSX_DEPLOYMENT_TARGET: "14.0"
       EXPECTED_MACOS_SDK: "26.5"
-      MACOS_SIGNING_REQUIRED: ${{ startsWith(github.ref, 'refs/tags/v') || (github.event_name == 'workflow_dispatch' && inputs.sign_macos) }}
+      # fork 没有 Apple 证书：标签发布只在上游仓库强制签名公证，fork 产出未签名安装包。
+      MACOS_SIGNING_REQUIRED: ${{ (startsWith(github.ref, 'refs/tags/v') && github.repository == 'kunkundi/crossdesk') || (github.event_name == 'workflow_dispatch' && inputs.sign_macos) }}
     strategy:
       fail-fast: false
       matrix:
@@ -607,7 +608,8 @@ jobs:
   sign-android:
     name: Sign Android release
     needs: build-android
-    if: startsWith(github.ref, 'refs/tags/v')
+    # 正式签名密钥只存在于上游仓库；fork 发布附带可直接安装的 debug APK。
+    if: startsWith(github.ref, 'refs/tags/v') && github.repository == 'kunkundi/crossdesk'
     uses: ./.github/workflows/sign-android.yml
     with:
       version: ${{ needs.build-android.outputs.version }}
@@ -619,7 +621,8 @@ jobs:
 
   release:
     name: Publish Release
-    if: startsWith(github.ref, 'refs/tags/v')
+    # sign-android 在 fork 上被跳过，仍需继续发布。
+    if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v') }}
     needs: [prepare-version, build-linux, build-macos, build-ios, build-android, sign-android, build-windows-x64]
     runs-on: ubuntu-latest
     concurrency:
@@ -676,7 +679,12 @@ jobs:
             done
           done
           cp artifacts/crossdesk-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}/* release/crossdesk-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}.zip
-          cp artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}/*.apk release/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}.apk
+          if [ -d "artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}" ]; then
+            cp artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}/*.apk release/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}.apk
+          else
+            # 未正式签名（fork）：发布 debug 签名 APK，可直接安装。
+            cp artifacts/crossdesk-android-arm64-debug-${{ needs.build-android.outputs.version }}/*.apk release/crossdesk-android-arm64-debug-${{ needs.build-android.outputs.version }}.apk
+          fi
           cp artifacts/crossdesk-win-x64-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-win-x64-${{ needs.prepare-version.outputs.version }}.exe
           cp artifacts/crossdesk-win-x64-portable-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-win-x64-portable-${{ needs.prepare-version.outputs.version }}.zip
 
@@ -715,6 +723,7 @@ jobs:
           body_path: ${{ runner.temp }}/release-notes.md
 
       - name: Upload artifacts to server
+        if: github.repository == 'kunkundi/crossdesk'
         uses: burnett01/rsync-deployments@5.2
         with:
           switches: -avzr --progress
@@ -725,12 +734,14 @@ jobs:
           remote_key: ${{ secrets.SERVER_KEY }}
 
       - name: Download current version.json
+        if: github.repository == 'kunkundi/crossdesk'
         run: |
           curl --fail --silent --show-error --retry 3 --max-time 30 \
             -H 'Cache-Control: no-cache' \
             https://version.crossdesk.cn/version.json -o current-version.json
 
       - name: Generate version.json for all platforms
+        if: github.repository == 'kunkundi/crossdesk'
         env:
           RELEASE_TAG: ${{ needs.prepare-version.outputs.version }}
           CROSSDESK_UPDATE_PRIVATE_KEY: ${{ secrets.CROSSDESK_UPDATE_PRIVATE_KEY }}
@@ -741,6 +752,7 @@ jobs:
             --notes "${RUNNER_TEMP}/release-notes.md"
 
       - name: Upload version.json to server
+        if: github.repository == 'kunkundi/crossdesk'
         uses: burnett01/rsync-deployments@5.2
         with:
           switches: -avzr

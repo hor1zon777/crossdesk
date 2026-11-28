@@ -1,62 +1,62 @@
 {
   "zh-CN": [
-    "每台远程设备都有独立的控制窗口，再次连接时会恢复上次的窗口大小。",
-    "macOS 和 Windows 的隐私屏幕新增纯黑模式，可在设置中开启。",
-    "远程控制悬浮按钮在空闲三秒后自动淡出并收起，减少对远程画面的遮挡。"
+    "新增账号登录：在电脑、Android、iOS、鸿蒙和命令行客户端登录同一账号后，可直接查看并控制账号下的电脑，无需再输入设备 ID 和密码。",
+    "“我的账号”页面支持注册、修改密码、移除账号下的设备和退出登录；设备在线状态实时显示。",
+    "设备密钥改为可选，使用密码登录的设备同样可以加入账号。"
   ],
   "en-US": [
-    "Each remote device opens in its own control window. Reconnecting restores the window size last used for that device.",
-    "On macOS and Windows, you can now choose a solid black privacy screen in Settings.",
-    "The floating remote control button fades and retracts after three seconds of inactivity."
+    "New account sign-in: sign in to the same account on desktop, Android, iOS, HarmonyOS or the CLI to see and control the account's computers without entering a device ID or password.",
+    "The My account page lets you register, change your password, remove devices from the account and sign out, with live device status.",
+    "Device keys are now optional, so devices signed in with a password can join an account too."
   ],
   "zh-Hant": [
-    "每部遠端裝置都有獨立的控制視窗，再次連線時會還原上次的視窗大小。",
-    "macOS 和 Windows 的隱私畫面新增全黑模式，可在設定中開啟。",
-    "遠端控制浮動按鈕會在閒置三秒後自動淡出並收起，減少對遠端畫面的遮擋。"
+    "新增帳號登入：在電腦、Android、iOS、鴻蒙與命令列用戶端登入同一帳號後，可直接查看並控制帳號下的電腦，無需再輸入裝置 ID 和密碼。",
+    "「我的帳號」頁面支援註冊、修改密碼、移除帳號下的裝置與登出；裝置上線狀態即時顯示。",
+    "裝置金鑰改為選用，使用密碼登入的裝置同樣可以加入帳號。"
   ],
   "ru-RU": [
-    "Для каждого устройства открывается отдельное окно управления. При повторном подключении восстанавливается его прежний размер.",
-    "В настройках macOS и Windows теперь можно выбрать полностью чёрный экран конфиденциальности.",
-    "Плавающая кнопка управления плавно исчезает и сворачивается после трёх секунд бездействия."
+    "Вход в учётную запись: войдите в одну учётную запись на компьютере, Android, iOS, HarmonyOS или в CLI, чтобы видеть компьютеры учётной записи и управлять ими без ввода ID и пароля.",
+    "На странице «Моя учётная запись» можно зарегистрироваться, сменить пароль, удалить устройства и выйти; статус устройств обновляется в реальном времени.",
+    "Ключи устройств теперь необязательны: устройства, вошедшие по паролю, тоже могут присоединиться к учётной записи."
   ],
   "ja": [
-    "リモートデバイスごとに個別の操作ウィンドウが開きます。再接続すると前回のウィンドウサイズに戻ります。",
-    "macOS と Windows で、プライバシースクリーンを黒一色に設定できるようになりました。",
-    "操作がない状態が 3 秒続くと、フローティング操作ボタンがフェードアウトして折りたたまれます。"
+    "アカウントサインインを追加しました。デスクトップ、Android、iOS、HarmonyOS、CLI で同じアカウントにサインインすると、デバイス ID やパスワードを入力せずにアカウント内のコンピューターを表示・操作できます。",
+    "「マイアカウント」ページで登録、パスワード変更、デバイスの削除、サインアウトができ、デバイスのオンライン状態をリアルタイムに表示します。",
+    "デバイスキーは任意になり、パスワードでサインインしたデバイスもアカウントに参加できます。"
   ],
   "ko": [
-    "원격 기기마다 별도의 제어 창이 열립니다. 다시 연결하면 해당 기기에서 마지막으로 사용한 창 크기가 복원됩니다.",
-    "macOS와 Windows 설정에서 개인 정보 보호 화면을 검은색 단색으로 표시할 수 있습니다.",
-    "3초 동안 조작하지 않으면 플로팅 제어 버튼이 서서히 흐려지면서 접힙니다."
+    "계정 로그인 추가: 데스크톱, Android, iOS, HarmonyOS, CLI에서 같은 계정으로 로그인하면 기기 ID와 비밀번호 없이 계정의 컴퓨터를 보고 제어할 수 있습니다.",
+    "'내 계정' 페이지에서 가입, 비밀번호 변경, 기기 제거, 로그아웃을 할 수 있으며 기기 온라인 상태가 실시간으로 표시됩니다.",
+    "기기 키는 이제 선택 사항이며, 비밀번호로 로그인한 기기도 계정에 추가할 수 있습니다."
   ],
   "de": [
-    "Jedes entfernte Gerät öffnet sich in einem eigenen Steuerungsfenster. Beim erneuten Verbinden wird die letzte Fenstergröße wiederhergestellt.",
-    "Unter macOS und Windows lässt sich in den Einstellungen ein vollständig schwarzer Sichtschutz wählen.",
-    "Die schwebende Schaltfläche zur Fernsteuerung wird nach drei Sekunden Inaktivität ausgeblendet und eingeklappt."
+    "Neue Kontoanmeldung: Melden Sie sich am Desktop, unter Android, iOS, HarmonyOS oder in der CLI mit demselben Konto an, um die Computer des Kontos ohne Geräte-ID und Passwort zu sehen und zu steuern.",
+    "Auf der Seite „Mein Konto“ können Sie sich registrieren, das Passwort ändern, Geräte entfernen und sich abmelden; der Gerätestatus wird live angezeigt.",
+    "Geräteschlüssel sind jetzt optional, auch per Passwort angemeldete Geräte können einem Konto beitreten."
   ],
   "fr": [
-    "Chaque appareil distant dispose de sa propre fenêtre de contrôle. À la reconnexion, elle retrouve sa taille précédente.",
-    "Sous macOS et Windows, les réglages permettent désormais de choisir un écran de confidentialité entièrement noir.",
-    "Le bouton de contrôle flottant s’estompe et se replie après trois secondes d’inactivité."
+    "Nouvelle connexion par compte : connectez-vous au même compte sur ordinateur, Android, iOS, HarmonyOS ou en CLI pour voir et contrôler les ordinateurs du compte sans saisir d’ID ni de mot de passe.",
+    "La page Mon compte permet de s’inscrire, de changer de mot de passe, de retirer des appareils et de se déconnecter, avec l’état des appareils en direct.",
+    "Les clés d’appareil sont désormais facultatives : les appareils connectés par mot de passe peuvent aussi rejoindre un compte."
   ],
   "es": [
-    "Cada dispositivo remoto se abre en su propia ventana de control. Al volver a conectarte, se recupera el tamaño anterior de esa ventana.",
-    "En macOS y Windows puedes elegir una pantalla de privacidad completamente negra en los ajustes.",
-    "El botón flotante de control remoto se atenúa y se repliega tras tres segundos de inactividad."
+    "Nuevo inicio de sesión con cuenta: inicia sesión con la misma cuenta en escritorio, Android, iOS, HarmonyOS o la CLI para ver y controlar los equipos de la cuenta sin introducir ID ni contraseña.",
+    "La página Mi cuenta permite registrarse, cambiar la contraseña, quitar dispositivos y cerrar sesión, con el estado de los dispositivos en tiempo real.",
+    "Las claves de dispositivo ahora son opcionales; los dispositivos que inician sesión con contraseña también pueden unirse a una cuenta."
   ],
   "pt-BR": [
-    "Cada dispositivo remoto abre em sua própria janela de controle. Ao reconectar, a janela volta ao tamanho usado anteriormente.",
-    "No macOS e no Windows, agora é possível escolher uma tela de privacidade totalmente preta nas configurações.",
-    "O botão flutuante de controle remoto esmaece e se recolhe após três segundos de inatividade."
+    "Novo login por conta: entre com a mesma conta no desktop, Android, iOS, HarmonyOS ou na CLI para ver e controlar os computadores da conta sem digitar ID ou senha.",
+    "A página Minha conta permite cadastrar, alterar a senha, remover dispositivos e sair, com o status dos dispositivos em tempo real.",
+    "As chaves de dispositivo agora são opcionais; dispositivos conectados por senha também podem entrar em uma conta."
   ],
   "tr": [
-    "Her uzak cihaz ayrı bir denetim penceresinde açılır. Yeniden bağlandığınızda pencere o cihazda en son kullandığınız boyuta döner.",
-    "macOS ve Windows’ta Ayarlar’dan gizlilik ekranını tamamen siyah gösterebilirsiniz.",
-    "Üç saniye boyunca işlem yapılmadığında yüzer denetim düğmesi soluklaşarak küçülür."
+    "Yeni hesap girişi: masaüstü, Android, iOS, HarmonyOS veya CLI üzerinde aynı hesapla oturum açarak hesaptaki bilgisayarları cihaz kimliği ya da parola girmeden görün ve kontrol edin.",
+    "Hesabım sayfasında kaydolabilir, parolanızı değiştirebilir, cihazları kaldırabilir ve oturumu kapatabilirsiniz; cihaz durumu canlı gösterilir.",
+    "Cihaz anahtarları artık isteğe bağlı; parola ile oturum açan cihazlar da bir hesaba katılabilir."
   ],
   "he": [
-    "כל מכשיר מרוחק נפתח בחלון שליטה משלו. בהתחברות מחדש החלון חוזר לגודל האחרון שהיה לו באותו מכשיר.",
-    "ב-macOS וב-Windows אפשר עכשיו לבחור בהגדרות מסך פרטיות שחור לגמרי.",
-    "כפתור השליטה הצף מתעמעם ומתכווץ אחרי שלוש שניות בלי פעילות, כדי שלא יסתיר את המסך המרוחק."
+    "התחברות לחשבון: התחברו לאותו חשבון במחשב, ב-Android, ב-iOS, ב-HarmonyOS או ב-CLI כדי לראות ולשלוט במחשבי החשבון ללא הזנת מזהה או סיסמה.",
+    "בדף \"החשבון שלי\" אפשר להירשם, לשנות סיסמה, להסיר מכשירים ולהתנתק, עם מצב מכשירים בזמן אמת.",
+    "מפתחות מכשיר הם כעת אופציונליים, וגם מכשירים שהתחברו בסיסמה יכולים להצטרף לחשבון."
   ]
 }
