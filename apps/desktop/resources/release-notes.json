@@ -1,62 +1,62 @@
 {
   "zh-CN": [
-    "新增账号登录：在电脑、Android、iOS、鸿蒙和命令行客户端登录同一账号后，可直接查看并控制账号下的电脑，无需再输入设备 ID 和密码。",
-    "“我的账号”页面支持注册、修改密码、移除账号下的设备和退出登录；设备在线状态实时显示。",
-    "设备密钥改为可选，使用密码登录的设备同样可以加入账号。"
+    "提高说明文字、标题和占位提示的对比度，缓解高分屏缩放（125%/150%）下文字发虚的问题。",
+    "iOS 安装包改为未签名 IPA，可用侧载工具或自己的证书重新签名后安装。",
+    "账号登录：在各平台登录同一账号后，可直接查看并控制账号下的电脑，无需输入设备 ID 和密码。"
   ],
   "en-US": [
-    "New account sign-in: sign in to the same account on desktop, Android, iOS, HarmonyOS or the CLI to see and control the account's computers without entering a device ID or password.",
-    "The My account page lets you register, change your password, remove devices from the account and sign out, with live device status.",
-    "Device keys are now optional, so devices signed in with a password can join an account too."
+    "Higher contrast for descriptions, headings and hints reduces blurry-looking text at 125% and 150% display scaling.",
+    "The iOS package is now an unsigned IPA that you can re-sign with your own certificate or a sideloading tool.",
+    "Account sign-in: sign in to the same account on any platform to see and control the account's computers without entering a device ID or password."
   ],
   "zh-Hant": [
-    "新增帳號登入：在電腦、Android、iOS、鴻蒙與命令列用戶端登入同一帳號後，可直接查看並控制帳號下的電腦，無需再輸入裝置 ID 和密碼。",
-    "「我的帳號」頁面支援註冊、修改密碼、移除帳號下的裝置與登出；裝置上線狀態即時顯示。",
-    "裝置金鑰改為選用，使用密碼登入的裝置同樣可以加入帳號。"
+    "提高說明文字、標題與提示的對比度，改善高解析度縮放（125%/150%）下文字發虛的問題。",
+    "iOS 安裝包改為未簽署的 IPA，可使用側載工具或自己的憑證重新簽署後安裝。",
+    "帳號登入：在各平台登入同一帳號後，可直接查看並控制帳號下的電腦，無需輸入裝置 ID 和密碼。"
   ],
   "ru-RU": [
-    "Вход в учётную запись: войдите в одну учётную запись на компьютере, Android, iOS, HarmonyOS или в CLI, чтобы видеть компьютеры учётной записи и управлять ими без ввода ID и пароля.",
-    "На странице «Моя учётная запись» можно зарегистрироваться, сменить пароль, удалить устройства и выйти; статус устройств обновляется в реальном времени.",
-    "Ключи устройств теперь необязательны: устройства, вошедшие по паролю, тоже могут присоединиться к учётной записи."
+    "Повышена контрастность описаний, заголовков и подсказок: текст выглядит чётче при масштабе 125% и 150%.",
+    "Пакет для iOS теперь неподписанный IPA: подпишите его своим сертификатом или установите через инструмент sideload.",
+    "Вход в учётную запись: войдите в одну учётную запись на любой платформе, чтобы видеть компьютеры учётной записи и управлять ими без ввода ID и пароля."
   ],
   "ja": [
-    "アカウントサインインを追加しました。デスクトップ、Android、iOS、HarmonyOS、CLI で同じアカウントにサインインすると、デバイス ID やパスワードを入力せずにアカウント内のコンピューターを表示・操作できます。",
-    "「マイアカウント」ページで登録、パスワード変更、デバイスの削除、サインアウトができ、デバイスのオンライン状態をリアルタイムに表示します。",
-    "デバイスキーは任意になり、パスワードでサインインしたデバイスもアカウントに参加できます。"
+    "説明文、見出し、ヒントのコントラストを高め、125%・150% の拡大表示で文字がぼやけて見える問題を軽減しました。",
+    "iOS パッケージは未署名の IPA になりました。自分の証明書やサイドロードツールで再署名してインストールできます。",
+    "アカウントサインイン：どのプラットフォームでも同じアカウントにサインインすると、デバイス ID やパスワードなしでアカウント内のコンピューターを表示・操作できます。"
   ],
   "ko": [
-    "계정 로그인 추가: 데스크톱, Android, iOS, HarmonyOS, CLI에서 같은 계정으로 로그인하면 기기 ID와 비밀번호 없이 계정의 컴퓨터를 보고 제어할 수 있습니다.",
-    "'내 계정' 페이지에서 가입, 비밀번호 변경, 기기 제거, 로그아웃을 할 수 있으며 기기 온라인 상태가 실시간으로 표시됩니다.",
-    "기기 키는 이제 선택 사항이며, 비밀번호로 로그인한 기기도 계정에 추가할 수 있습니다."
+    "설명, 제목, 힌트의 대비를 높여 125%·150% 배율에서 글자가 흐릿하게 보이는 문제를 줄였습니다.",
+    "iOS 패키지가 서명되지 않은 IPA로 바뀌었습니다. 자신의 인증서나 사이드로드 도구로 다시 서명해 설치할 수 있습니다.",
+    "계정 로그인: 어느 플랫폼에서든 같은 계정으로 로그인하면 기기 ID와 비밀번호 없이 계정의 컴퓨터를 보고 제어할 수 있습니다."
   ],
   "de": [
-    "Neue Kontoanmeldung: Melden Sie sich am Desktop, unter Android, iOS, HarmonyOS oder in der CLI mit demselben Konto an, um die Computer des Kontos ohne Geräte-ID und Passwort zu sehen und zu steuern.",
-    "Auf der Seite „Mein Konto“ können Sie sich registrieren, das Passwort ändern, Geräte entfernen und sich abmelden; der Gerätestatus wird live angezeigt.",
-    "Geräteschlüssel sind jetzt optional, auch per Passwort angemeldete Geräte können einem Konto beitreten."
+    "Höherer Kontrast für Beschreibungen, Überschriften und Hinweise: Text wirkt bei 125 % und 150 % Skalierung schärfer.",
+    "Das iOS-Paket ist jetzt eine unsignierte IPA, die Sie mit Ihrem eigenen Zertifikat oder einem Sideloading-Tool neu signieren können.",
+    "Kontoanmeldung: Melden Sie sich auf jeder Plattform mit demselben Konto an, um die Computer des Kontos ohne Geräte-ID und Passwort zu sehen und zu steuern."
   ],
   "fr": [
-    "Nouvelle connexion par compte : connectez-vous au même compte sur ordinateur, Android, iOS, HarmonyOS ou en CLI pour voir et contrôler les ordinateurs du compte sans saisir d’ID ni de mot de passe.",
-    "La page Mon compte permet de s’inscrire, de changer de mot de passe, de retirer des appareils et de se déconnecter, avec l’état des appareils en direct.",
-    "Les clés d’appareil sont désormais facultatives : les appareils connectés par mot de passe peuvent aussi rejoindre un compte."
+    "Contraste renforcé pour les descriptions, titres et indications : le texte paraît plus net à 125 % et 150 % de mise à l’échelle.",
+    "Le paquet iOS est désormais une IPA non signée, à re-signer avec votre propre certificat ou un outil de sideloading.",
+    "Connexion par compte : connectez-vous au même compte sur n’importe quelle plateforme pour voir et contrôler les ordinateurs du compte sans ID ni mot de passe."
   ],
   "es": [
-    "Nuevo inicio de sesión con cuenta: inicia sesión con la misma cuenta en escritorio, Android, iOS, HarmonyOS o la CLI para ver y controlar los equipos de la cuenta sin introducir ID ni contraseña.",
-    "La página Mi cuenta permite registrarse, cambiar la contraseña, quitar dispositivos y cerrar sesión, con el estado de los dispositivos en tiempo real.",
-    "Las claves de dispositivo ahora son opcionales; los dispositivos que inician sesión con contraseña también pueden unirse a una cuenta."
+    "Mayor contraste en descripciones, títulos y sugerencias: el texto se ve más nítido con escalado del 125 % y 150 %.",
+    "El paquete de iOS ahora es un IPA sin firmar que puedes volver a firmar con tu propio certificado o una herramienta de sideloading.",
+    "Inicio de sesión con cuenta: inicia sesión con la misma cuenta en cualquier plataforma para ver y controlar los equipos de la cuenta sin ID ni contraseña."
   ],
   "pt-BR": [
-    "Novo login por conta: entre com a mesma conta no desktop, Android, iOS, HarmonyOS ou na CLI para ver e controlar os computadores da conta sem digitar ID ou senha.",
-    "A página Minha conta permite cadastrar, alterar a senha, remover dispositivos e sair, com o status dos dispositivos em tempo real.",
-    "As chaves de dispositivo agora são opcionais; dispositivos conectados por senha também podem entrar em uma conta."
+    "Mais contraste em descrições, títulos e dicas: o texto fica mais nítido com escala de 125% e 150%.",
+    "O pacote do iOS agora é um IPA sem assinatura, que você pode assinar com seu próprio certificado ou uma ferramenta de sideload.",
+    "Login por conta: entre com a mesma conta em qualquer plataforma para ver e controlar os computadores da conta sem ID ou senha."
   ],
   "tr": [
-    "Yeni hesap girişi: masaüstü, Android, iOS, HarmonyOS veya CLI üzerinde aynı hesapla oturum açarak hesaptaki bilgisayarları cihaz kimliği ya da parola girmeden görün ve kontrol edin.",
-    "Hesabım sayfasında kaydolabilir, parolanızı değiştirebilir, cihazları kaldırabilir ve oturumu kapatabilirsiniz; cihaz durumu canlı gösterilir.",
-    "Cihaz anahtarları artık isteğe bağlı; parola ile oturum açan cihazlar da bir hesaba katılabilir."
+    "Açıklama, başlık ve ipuçlarında daha yüksek kontrast: %125 ve %150 ölçeklemede metin daha net görünür.",
+    "iOS paketi artık imzasız bir IPA; kendi sertifikanızla veya bir sideload aracıyla yeniden imzalayıp yükleyebilirsiniz.",
+    "Hesap girişi: herhangi bir platformda aynı hesapla oturum açarak hesaptaki bilgisayarları kimlik veya parola girmeden görün ve kontrol edin."
   ],
   "he": [
-    "התחברות לחשבון: התחברו לאותו חשבון במחשב, ב-Android, ב-iOS, ב-HarmonyOS או ב-CLI כדי לראות ולשלוט במחשבי החשבון ללא הזנת מזהה או סיסמה.",
-    "בדף \"החשבון שלי\" אפשר להירשם, לשנות סיסמה, להסיר מכשירים ולהתנתק, עם מצב מכשירים בזמן אמת.",
-    "מפתחות מכשיר הם כעת אופציונליים, וגם מכשירים שהתחברו בסיסמה יכולים להצטרף לחשבון."
+    "ניגודיות גבוהה יותר לתיאורים, כותרות ורמזים: הטקסט נראה חד יותר בהגדלה של 125% ו-150%.",
+    "חבילת iOS היא כעת IPA לא חתום, שאפשר לחתום מחדש בתעודה שלכם או בכלי sideload.",
+    "התחברות לחשבון: התחברו לאותו חשבון בכל פלטפורמה כדי לראות ולשלוט במחשבי החשבון ללא מזהה או סיסמה."
   ]
 }
