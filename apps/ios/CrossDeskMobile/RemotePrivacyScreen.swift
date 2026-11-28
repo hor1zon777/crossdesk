@@ -53,6 +53,16 @@ struct RemotePrivacyScreen {
         let reason = detail(at: now)
         return status(at: now) + (reason.isEmpty ? "" : "：" + reason)
     }
+    /// 电脑端隐私屏处于稳定的关闭状态，可以直接开启。
+    func off(at now: TimeInterval) -> Bool {
+        guard let s = snapshot else { return false }
+        return fresh(at: now) && s.supported && s.state == 1 && !active
+    }
+    /// 电脑端明确无法开启隐私屏（不支持或异常），无需再等待。
+    func unavailable(at now: TimeInterval) -> Bool {
+        guard let s = snapshot else { return false }
+        return fresh(at: now) && (!s.supported || s.state == 0 || s.state == 5)
+    }
     func canToggle(at now: TimeInterval) -> Bool {
         guard let s = snapshot else { return false }
         return desktopAvailable && !pending && fresh(at: now) && s.state != 4 && (active || s.supported && s.state == 1)

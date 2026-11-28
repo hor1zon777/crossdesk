@@ -1116,6 +1116,14 @@ private struct ServerSettingsView: View {
                 Text(NSLocalizedString("默认关闭。开启后，iPhone 连接时进入并保持横屏；关闭时跟随设备方向。iPad 不受影响。", comment: ""))
             }
             Section {
+                Toggle(NSLocalizedString("连接后自动开启隐私屏", comment: ""), isOn: $session.rememberedPrivacyScreen)
+                Toggle(NSLocalizedString("结束控制后锁定桌面", comment: ""), isOn: $session.lockDesktopOnDisconnect)
+            } header: {
+                Text(NSLocalizedString("远程会话", comment: ""))
+            } footer: {
+                Text(NSLocalizedString("在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。", comment: ""))
+            }
+            Section {
                 DisclosureGroup(isExpanded: $serverConfigurationExpanded) {
                     Toggle(NSLocalizedString("使用自定义服务器", comment: ""), isOn: $usesCustomServer)
                     if usesCustomServer {

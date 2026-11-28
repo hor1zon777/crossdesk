@@ -431,3 +431,11 @@
 "输入 IP 或域名，可指定端口" = "IP veya ana makine adı ve isteğe bağlı bağlantı noktası girin";
 "请输入有效的 IP 或域名" = "Geçerli bir IP veya ana makine adı girin";
 "请检查同一局域网、本地名称解析和本地网络权限" = "Yerel ağı, yerel ad çözümlemesini ve ağ izinlerini denetleyin";
+"输入控制" = "Giriş";
+"画面与声音" = "Görüntü ve ses";
+"传输与安全" = "Aktarım ve güvenlik";
+"远程会话" = "Uzak oturum";
+"连接后自动开启隐私屏" = "Bağlandıktan sonra gizlilik ekranını aç";
+"结束控制后锁定桌面" = "Kontrol bittikten sonra masaüstünü kilitle";
+"断开前请求 Windows 电脑锁屏" = "Bağlantı kesilmeden önce Windows bilgisayarı kilitler";
+"在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Oturum sırasında gizlilik ekranını açıp kapatmak bu seçeneği günceller ve sonraki bağlantıda geri yüklenir. Masaüstünü kilitleme yalnızca Windows ana bilgisayarlarda desteklenir; “Bağlantı kesilince ekranı kilitle” açık olan ana bilgisayarlar bağlantı kesildikten sonra her zaman kilitlenir.";

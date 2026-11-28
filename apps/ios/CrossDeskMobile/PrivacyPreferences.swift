@@ -54,3 +54,26 @@ struct PrivacyNoticeState {
         isVisible = !hasNetworkConsent
     }
 }
+
+/// 远程会话中跨连接记住的选择。两项默认都是关闭。
+struct RemoteSessionPreferences {
+    private let defaults: UserDefaults
+    private let privacyScreenKey = "crossdesk.mobile.privacy-screen-enabled.v1"
+    private let lockOnDisconnectKey = "crossdesk.mobile.lock-desktop-on-disconnect.v1"
+
+    init(defaults: UserDefaults = .standard) {
+        self.defaults = defaults
+    }
+
+    /// 上次手动选择的隐私屏状态；为 true 时，下次连接会自动开启隐私屏。
+    var privacyScreenEnabled: Bool {
+        get { defaults.bool(forKey: privacyScreenKey) }
+        nonmutating set { defaults.set(newValue, forKey: privacyScreenKey) }
+    }
+
+    /// 结束控制时是否先让远程桌面锁屏。
+    var lockDesktopOnDisconnect: Bool {
+        get { defaults.bool(forKey: lockOnDisconnectKey) }
+        nonmutating set { defaults.set(newValue, forKey: lockOnDisconnectKey) }
+    }
+}

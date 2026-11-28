@@ -362,51 +362,78 @@ struct RemoteSessionView: View {
                     VStack(spacing: 4) {
                         Text(NSLocalizedString("断开远程连接？", comment: ""))
                             .font(.headline)
-                            .foregroundStyle(Color.black.opacity(0.9))
+                            .foregroundStyle(.primary)
 
                         Text(NSLocalizedString("断开后将返回首页", comment: ""))
                             .font(.subheadline)
-                            .foregroundStyle(Color.black.opacity(0.55))
+                            .foregroundStyle(.secondary)
                     }
+                    .multilineTextAlignment(.center)
                     .frame(maxWidth: .infinity)
-                    .padding(.vertical, 14)
+                    .padding(.horizontal, 16)
+                    .padding(.vertical, 16)
 
-                    Divider()
-
-                    Button {
-                        disconnectConfirmationVisible = false
-                        session.disconnect()
-                    } label: {
-                        Text(NSLocalizedString("断开连接", comment: ""))
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.red)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 45)
+                    if session.canLockDesktopOnDisconnect {
+                        Divider()
+                        // 选择会被记住，下次结束控制时沿用。
+                        Toggle(isOn: $session.lockDesktopOnDisconnect) {
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text(NSLocalizedString("结束控制后锁定桌面", comment: ""))
+                                    .font(.subheadline.weight(.medium))
+                                    .foregroundStyle(.primary)
+                                Text(NSLocalizedString("断开前请求 Windows 电脑锁屏", comment: ""))
+                                    .font(.caption)
+                                    .foregroundStyle(.secondary)
+                            }
+                        }
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
                     }
 
                     Divider()
 
-                    Button {
-                        withAnimation(.easeOut(duration: 0.16)) {
-                            disconnectConfirmationVisible = false
+                    HStack(spacing: 0) {
+                        Button {
+                            withAnimation(.easeOut(duration: 0.16)) {
+                                disconnectConfirmationVisible = false
+                            }
+                        } label: {
+                            Text(NSLocalizedString("取消", comment: ""))
+                                .font(.body)
+                                .foregroundStyle(Color.accentColor)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .contentShape(Rectangle())
                         }
-                    } label: {
-                        Text(NSLocalizedString("取消", comment: ""))
-                            .font(.body.weight(.semibold))
-                            .foregroundStyle(Color.blue)
-                            .frame(maxWidth: .infinity)
-                            .frame(height: 45)
+                        .buttonStyle(.plain)
+
+                        Divider().frame(height: 46)
+
+                        Button {
+                            disconnectConfirmationVisible = false
+                            session.disconnect()
+                        } label: {
+                            Text(NSLocalizedString("断开连接", comment: ""))
+                                .font(.body.weight(.semibold))
+                                .foregroundStyle(Color.red)
+                                .frame(maxWidth: .infinity)
+                                .frame(height: 46)
+                                .contentShape(Rectangle())
+                        }
+                        .buttonStyle(.plain)
                     }
                 }
                 .background(
-                    Color.white,
+                    Color(.systemBackground),
                     in: RoundedRectangle(cornerRadius: 16,
                                          style: .continuous)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16,
                                             style: .continuous))
                 .shadow(color: .black.opacity(0.2), radius: 18, y: 7)
-                .frame(width: min(250, max(220, proxy.size.width - 32)))
+                // 与浮动控制栏保持一致的浅色外观。
+                .environment(\.colorScheme, .light)
+                .frame(width: min(300, max(240, proxy.size.width - 32)))
                 .position(x: proxy.size.width / 2,
                           y: proxy.size.height / 2)
                 .transition(.scale(scale: 0.96).combined(with: .opacity))
@@ -1283,21 +1310,25 @@ private struct FloatingSessionMenu: View {
                                       frameSize: displayedFrameSize,
                                       endpointsExpanded: $endpointsExpanded)
         } else {
-            VStack(spacing: 9) {
-                LazyVGrid(columns: columns, spacing: 7) {
+            VStack(spacing: 10) {
+                controlSection(NSLocalizedString("输入控制", comment: "")) {
                     FloatingControlButton(title: NSLocalizedString("键盘", comment: ""), symbol: "keyboard",
                                           action: showKeyboard)
                     FloatingControlButton(title: virtualMouseVisible ? NSLocalizedString("收起鼠标", comment: "") : NSLocalizedString("虚拟鼠标", comment: ""),
-                                          symbol: "computermouse", action: toggleMouse)
+                                          symbol: "computermouse",
+                                          selected: virtualMouseVisible,
+                                          action: toggleMouse)
                     FloatingControlButton(
                         title: session.mouseControlMode == .relative ? NSLocalizedString("相对鼠标", comment: "") : NSLocalizedString("绝对鼠标", comment: ""),
-                        symbol: "computermouse",
+                        symbol: session.mouseControlMode == .relative ? "cursorarrow.motionlines" : "hand.point.up.left",
                         action: {
                             session.mouseControlMode = session.mouseControlMode == .relative
                                 ? .absolute : .relative
                         }
                     )
+                }
 
+                controlSection(NSLocalizedString("画面与声音", comment: "")) {
                     Menu {
                         ForEach(Array(session.displays.enumerated()), id: \.offset) { index, name in
                             Button {
@@ -1324,45 +1355,53 @@ private struct FloatingSessionMenu: View {
                         symbol: session.audioEnabled ? "speaker.wave.2" : "speaker.slash",
                         action: session.toggleAudio
                     )
-                    FloatingControlButton(title: NSLocalizedString("发送文件", comment: ""),
-                                          symbol: "folder.badge.plus",
-                                          action: chooseFile)
                     FloatingControlButton(title: NSLocalizedString("网络状态", comment: ""), symbol: "chart.bar.xaxis") {
                         endpointsExpanded = false
                         page = .networkStats
+                    }
+                }
+
+                controlSection(NSLocalizedString("传输与安全", comment: "")) {
+                    FloatingControlButton(title: NSLocalizedString("剪贴板", comment: ""), symbol: "doc.on.clipboard",
+                                          action: session.sendClipboard)
+                    FloatingControlButton(title: NSLocalizedString("发送文件", comment: ""),
+                                          symbol: "folder.badge.plus",
+                                          action: chooseFile)
+                    if session.privacyScreen.desktopAvailable {
+                        let privacyEnabled = session.privacyScreen.enabled(at: session.privacyClock)
+                        let privacyTogglable = session.isConnected && session.privacyScreen.canToggle(at: session.privacyClock)
+                        FloatingControlButton(
+                            title: session.privacyScreen.buttonTitle(at: session.privacyClock),
+                            symbol: privacyEnabled ? "eye.slash" : "eye",
+                            selected: privacyEnabled,
+                            action: session.togglePrivacyScreen
+                        )
+                        .disabled(!privacyTogglable)
+                        .opacity(privacyTogglable ? 1 : 0.45)
+                        .accessibilityLabel(NSLocalizedString("隐私屏", comment: ""))
+                        .accessibilityValue(session.privacyScreen.status(at: session.privacyClock))
+                        .accessibilityHint(session.privacyScreen.active ? NSLocalizedString("关闭隐私屏", comment: "") : NSLocalizedString("开启隐私屏", comment: ""))
                     }
                     if session.remotePlatform == .windows {
                         FloatingControlButton(title: "Ctrl+Alt+Del",
                                               symbol: "lock.trianglebadge.exclamationmark",
                                               action: session.sendSecureAttention)
                     }
-                    FloatingControlButton(title: NSLocalizedString("剪贴板", comment: ""), symbol: "doc.on.clipboard",
-                                          action: session.sendClipboard)
-                    if session.privacyScreen.desktopAvailable {
-                        FloatingControlButton(
-                            title: session.privacyScreen.buttonTitle(at: session.privacyClock),
-                            symbol: session.privacyScreen.enabled(at: session.privacyClock) ? "eye.slash" : "eye",
-                            selected: session.privacyScreen.enabled(at: session.privacyClock),
-                            action: session.togglePrivacyScreen
-                        )
-                        .disabled(!session.isConnected || !session.privacyScreen.canToggle(at: session.privacyClock))
-                        .opacity(session.isConnected && session.privacyScreen.canToggle(at: session.privacyClock) ? 1 : 0.45)
-                        .accessibilityLabel(NSLocalizedString("隐私屏", comment: ""))
-                        .accessibilityValue(session.privacyScreen.status(at: session.privacyClock))
-                        .accessibilityHint(session.privacyScreen.active ? NSLocalizedString("关闭隐私屏", comment: "") : NSLocalizedString("开启隐私屏", comment: ""))
-                    }
                 }
 
                 let privacyFeedback = session.privacyScreen.feedback(at: session.privacyClock)
-                if !privacyFeedback.isEmpty {
-                    Text(privacyFeedback).font(.caption2).foregroundStyle(.secondary)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                }
-                if !session.controlStatus.isEmpty {
-                    Text(session.controlStatus).font(.caption2).foregroundStyle(.secondary)
-                }
-                if !session.clipboardStatus.isEmpty {
-                    Text(session.clipboardStatus).font(.caption2).foregroundStyle(.secondary)
+                let messages = [privacyFeedback, session.controlStatus, session.clipboardStatus]
+                    .filter { !$0.isEmpty }
+                if !messages.isEmpty {
+                    VStack(alignment: .leading, spacing: 3) {
+                        ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
+                            Text(message)
+                                .font(.caption2)
+                                .foregroundStyle(.secondary)
+                                .fixedSize(horizontal: false, vertical: true)
+                        }
+                    }
+                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
 
                 if !session.transferStatus.isEmpty {
@@ -1385,6 +1424,20 @@ private struct FloatingSessionMenu: View {
                 }
             }
         }
+    }
+
+    /// 带小标题的一组控制按钮，按功能分组排版。
+    private func controlSection<Content: View>(_ title: String,
+                                               @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(title)
+                .font(.caption2.weight(.semibold))
+                .foregroundStyle(.secondary)
+                .padding(.leading, 2)
+                .accessibilityAddTraits(.isHeader)
+            LazyVGrid(columns: columns, spacing: 7, content: content)
+        }
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 
     private var disconnectButton: some View {
@@ -1674,7 +1727,7 @@ private struct FloatingControlButton: View {
 
     var body: some View {
         Button(action: action) {
-            FloatingControlLabel(title: title, symbol: symbol)
+            FloatingControlLabel(title: title, symbol: symbol, selected: selected)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
@@ -1684,22 +1737,33 @@ private struct FloatingControlButton: View {
 private struct FloatingControlLabel: View {
     let title: String
     let symbol: String
+    var selected = false
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
         VStack(spacing: 4) {
             Image(systemName: symbol)
                 .font(.system(size: 16, weight: .semibold))
+                // 固定图标区域高度，不同宽高比的图标下文字仍能对齐。
+                .frame(height: 20)
             Text(title)
-                .font(.system(size: 9.5, weight: .medium))
+                .font(.system(size: 10, weight: .medium))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
                 .minimumScaleFactor(0.72)
         }
-        .foregroundStyle(.primary)
+        .foregroundStyle(selected ? Color.accentColor : Color.primary)
+        .padding(.horizontal, 3)
         .frame(maxWidth: .infinity)
-        .frame(height: 52)
-        .background(Color.primary.opacity(0.07),
-                    in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+        .frame(height: 54)
+        // 开启状态（如隐私屏、虚拟鼠标）用强调色高亮，一眼可辨。
+        .background(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06), in: shape)
+        .overlay {
+            if selected {
+                shape.stroke(Color.accentColor.opacity(0.5), lineWidth: 1)
+            }
+        }
+        .contentShape(shape)
     }
 }
 

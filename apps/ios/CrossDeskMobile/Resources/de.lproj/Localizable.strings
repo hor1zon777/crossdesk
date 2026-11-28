@@ -431,3 +431,11 @@
 "输入 IP 或域名，可指定端口" = "IP oder Hostnamen eingeben, optional mit Port";
 "请输入有效的 IP 或域名" = "Gültige IP oder gültigen Hostnamen eingeben";
 "请检查同一局域网、本地名称解析和本地网络权限" = "Lokales Netz, lokale Namensauflösung und Netzwerkrechte prüfen";
+"输入控制" = "Eingabe";
+"画面与声音" = "Bild & Ton";
+"传输与安全" = "Übertragung & Sicherheit";
+"远程会话" = "Remotesitzung";
+"连接后自动开启隐私屏" = "Sichtschutz nach dem Verbinden einschalten";
+"结束控制后锁定桌面" = "Desktop nach Ende der Steuerung sperren";
+"断开前请求 Windows 电脑锁屏" = "Sperrt den Windows-Computer vor dem Trennen";
+"在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Das Ein- oder Ausschalten des Sichtschutzes während einer Sitzung aktualisiert diese Option, die bei der nächsten Verbindung wiederhergestellt wird. Das Sperren des Desktops wird nur auf Windows-Hosts unterstützt; Hosts mit aktivierter Option „Bildschirm beim Trennen sperren“ werden nach dem Trennen immer gesperrt.";

@@ -970,6 +970,32 @@ MiniRtcParams MakeParams(const RTCState &state, const std::string &user_id,
   });
 }
 
+- (void)disconnectLockingWorkstation {
+  const uint64_t active = _activeControllerGeneration.load();
+  const uint64_t generation = _controllerGenerationCounter.fetch_add(1) + 1;
+  _activeControllerGeneration.store(0);
+  dispatch_async(_rtcQueue, ^{
+    self->_state->pending_remote_id.clear();
+    self->_state->pending_password.clear();
+    if (active == 0 || !self->_state->controller_peer) {
+      [self destroyControllerPeer];
+      return;
+    }
+    RemoteAction action{};
+    action.type = ControlType::service_command;
+    action.c.flag = ServiceCommandFlag::lock_workstation;
+    const auto message = action.to_json();
+    MiniRtcSendReliableDataFrame(self->_state->controller_peer, message.data(),
+                                 message.size(), kControlStream);
+    // 发送成功只代表已提交给传输层，立即销毁 peer 可能丢掉锁屏指令，稍候再断开。
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 500 * NSEC_PER_MSEC), self->_rtcQueue, ^{
+      // 期间若已发起新连接，旧 peer 已由 connect 清理，不能误关新连接。
+      if (generation != self->_controllerGenerationCounter.load()) return;
+      [self destroyControllerPeer];
+    });
+  });
+}
+
 - (void)verifySignaling {
   dispatch_async(_rtcQueue, ^{
     if (self->_state->identity_peer) MiniRtcVerifySignal(self->_state->identity_peer);

@@ -67,6 +67,23 @@ enum PrivacyTests {
                    "Relaunch after withdrawal must show the policy")
             relaunched.setNetworkConsent(true)
             expect(!relaunched.savesThumbnails, "Re-consent must not re-enable screenshots")
+        } else if test == "session_preferences" {
+            let suite = "crossdesk.session.tests.\(UUID().uuidString)"
+            let defaults = UserDefaults(suiteName: suite)!
+            defer { defaults.removePersistentDomain(forName: suite) }
+            let preferences = RemoteSessionPreferences(defaults: defaults)
+            expect(!preferences.privacyScreenEnabled, "Privacy screen must default to off")
+            expect(!preferences.lockDesktopOnDisconnect, "Lock on disconnect must default to off")
+            preferences.privacyScreenEnabled = true
+            preferences.lockDesktopOnDisconnect = true
+            let relaunched = RemoteSessionPreferences(defaults: defaults)
+            expect(relaunched.privacyScreenEnabled && relaunched.lockDesktopOnDisconnect,
+                   "Choices must survive relaunch")
+            relaunched.privacyScreenEnabled = false
+            expect(!RemoteSessionPreferences(defaults: defaults).privacyScreenEnabled,
+                   "Turning the privacy screen off must be remembered too")
+            expect(RemoteSessionPreferences(defaults: defaults).lockDesktopOnDisconnect,
+                   "Preferences are stored independently")
         } else if test == "notice_lifecycle" {
             var notice = PrivacyNoticeState(hasNetworkConsent: false)
             expect(notice.isVisible, "No consent must prompt on cold launch")
@@ -161,6 +178,9 @@ enum PrivacyTests {
 
     def test_notice_on_each_unconsented_visit(self):
         self.run_case("notice_lifecycle")
+
+    def test_session_preferences_persist(self):
+        self.run_case("session_preferences")
 
     def test_clear_wins_over_in_flight_capture(self):
         self.run_case("clear")

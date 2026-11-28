@@ -205,6 +205,8 @@ typedef struct {
                     saved:(BOOL)saved
        displayResolutions:(NSData *)displayResolutions;
 - (void)disconnect;
+/// 先请求被控端锁定桌面（仅 Windows 被控端支持），短暂等待指令送出后再断开。
+- (void)disconnectLockingWorkstation;
 // Close both session and signaling peers, including automatic reconnection.
 - (void)verifySignaling;
 - (void)stopNetworking;

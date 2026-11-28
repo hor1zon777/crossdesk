@@ -323,6 +323,17 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     @Published var privacyScreen = RemotePrivacyScreen()
     @Published private(set) var privacyClock = ProcessInfo.processInfo.systemUptime
     private var privacyTimer: Timer?
+    private let sessionPreferences = RemoteSessionPreferences()
+    /// 记住的隐私屏状态：在会话中手动切换时更新，下次连接时自动恢复为开启。
+    @Published var rememberedPrivacyScreen = RemoteSessionPreferences().privacyScreenEnabled {
+        didSet { sessionPreferences.privacyScreenEnabled = rememberedPrivacyScreen }
+    }
+    /// 结束控制后是否锁定远程桌面（仅 Windows 被控端支持）。
+    @Published var lockDesktopOnDisconnect = RemoteSessionPreferences().lockDesktopOnDisconnect {
+        didSet { sessionPreferences.lockDesktopOnDisconnect = lockDesktopOnDisconnect }
+    }
+    /// 本次连接是否已处理过记住的隐私屏状态，避免反复覆盖用户的临时操作。
+    private var rememberedPrivacyHandled = false
     @Published var remoteID = ""
     @Published var password = ""
     @Published private(set) var signalStatus = NSLocalizedString("等待隐私授权", comment: "")
@@ -783,11 +794,17 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         connectionFailureMessage = message
     }
 
-    func disconnect() {
-        resetConnection()
+    /// 被控端是否支持结束控制时锁屏：只有 Windows 被控端会处理锁屏指令。
+    var canLockDesktopOnDisconnect: Bool {
+        hasNetworkConsent && isConnected && remotePlatform == .windows
     }
 
-    private func resetConnection() {
+    /// 用户主动结束控制。按设置在断开前请求远程桌面锁屏。
+    func disconnect() {
+        resetConnection(lockingDesktop: lockDesktopOnDisconnect && canLockDesktopOnDisconnect)
+    }
+
+    private func resetConnection(lockingDesktop: Bool = false) {
         pictureInPicture.endSession()
         clipboardStatus = ""
         controlStatus = ""
@@ -803,7 +820,11 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         if wasCheckingPresence {
             refreshRecentConnectionPresence()
         }
-        bridge.disconnect()
+        if lockingDesktop {
+            bridge.disconnectLockingWorkstation()
+        } else {
+            bridge.disconnect()
+        }
         isConnecting = false
         isConnected = false
         sessionVisible = false
@@ -1268,6 +1289,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         privacyTimer?.invalidate(); privacyTimer = nil
         privacyScreen = RemotePrivacyScreen()
         privacyClock = ProcessInfo.processInfo.systemUptime
+        rememberedPrivacyHandled = false
         videoSettingsTimeoutTask?.cancel()
         videoSettingsTimeoutTask = nil
         videoSettings = RemoteVideoSettingsState(
@@ -1337,20 +1359,48 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         privacyTimer = timer
     }
 
-    func lockPrivacyScreen() { sendPrivacyScreen(lock: true) }
-    func togglePrivacyScreen() { sendPrivacyScreen(lock: false) }
-    private func sendPrivacyScreen(lock: Bool) {
-        guard hasNetworkConsent, isConnected else { return }
+    func lockPrivacyScreen() { sendPrivacyScreen(lock: true, remember: true) }
+    func togglePrivacyScreen() { sendPrivacyScreen(lock: false, remember: true) }
+    @discardableResult
+    private func sendPrivacyScreen(lock: Bool, remember: Bool) -> Bool {
+        guard hasNetworkConsent, isConnected else { return false }
         privacyClock = ProcessInfo.processInfo.systemUptime
-        let enable = !privacyScreen.active
-        guard let request = privacyScreen.begin(at: privacyClock, lock: lock) else { return }
+        let enable = lock || !privacyScreen.active
+        guard let request = privacyScreen.begin(at: privacyClock, lock: lock) else { return false }
         bridge.sendPrivacyCommand(enable, lock: lock, blockLocalInput: true, requestID: request)
+        if remember {
+            // 手动操作即本次会话的最终意愿，同时记住供下次连接使用。
+            rememberedPrivacyHandled = true
+            rememberedPrivacyScreen = enable
+        }
+        return true
+    }
+
+    /// 连接后首次拿到稳定的隐私屏状态时，恢复上次记住的“开启”状态。
+    /// 记住“关闭”时不主动关闭：电脑端在最后一个控制端断开后会自行关闭隐私屏，
+    /// 此时仍处于开启通常意味着其他控制端正在使用，不应被本机覆盖。
+    private func applyRememberedPrivacyScreen() {
+        guard !rememberedPrivacyHandled, hasNetworkConsent, isConnected else { return }
+        let now = privacyClock
+        guard privacyScreen.fresh(at: now) else { return }
+        if !rememberedPrivacyScreen || privacyScreen.unlockNotice || privacyScreen.active
+            || privacyScreen.unavailable(at: now) {
+            rememberedPrivacyHandled = true
+            return
+        }
+        // 锁屏/安全桌面或指令进行中时继续等待下一次状态。
+        guard privacyScreen.desktopAvailable, privacyScreen.off(at: now),
+              privacyScreen.canToggle(at: now) else { return }
+        if sendPrivacyScreen(lock: false, remember: false) {
+            rememberedPrivacyHandled = true
+        }
     }
 
     func rtcBridge(_ bridge: CrossDeskRTCBridge, didReceivePrivacyStatus data: Data) {
         guard isConnected || isConnecting else { return }
         privacyClock = ProcessInfo.processInfo.systemUptime
         privacyScreen.receive(data, at: privacyClock)
+        applyRememberedPrivacyScreen()
     }
 
     func rtcBridge(_ bridge: CrossDeskRTCBridge, didSendPrivacyRequest requestID: UInt32, success: Bool) {
@@ -1496,6 +1546,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
             verifiedHostKey = detail
             connectionStatus = NSLocalizedString("已连接", comment: "")
             startPrivacyMonitoring()
+            applyRememberedPrivacyScreen()
             sessionVisible = true
             pictureInPicture.beginSession()
             if videoSettings.requestID == 0 { updateVideoSettings() }
@@ -1750,6 +1801,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         guard hasNetworkConsent, isConnecting || isConnected else { return }
         remoteServiceAvailable = available
         privacyScreen.setInteractiveStage(stage)
+        applyRememberedPrivacyScreen()
     }
 
     func rtcBridge(_ bridge: CrossDeskRTCBridge, didSendSecureAttention success: Bool) {

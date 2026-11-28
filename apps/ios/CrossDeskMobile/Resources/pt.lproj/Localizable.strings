@@ -431,3 +431,11 @@
 "输入 IP 或域名，可指定端口" = "Digite um IP ou nome do host e uma porta opcional";
 "请输入有效的 IP 或域名" = "Digite um IP ou nome do host válido";
 "请检查同一局域网、本地名称解析和本地网络权限" = "Verifique a rede local, a resolução de nomes e as permissões de rede";
+"输入控制" = "Entrada";
+"画面与声音" = "Imagem e som";
+"传输与安全" = "Transferência e segurança";
+"远程会话" = "Sessão remota";
+"连接后自动开启隐私屏" = "Ativar a tela de privacidade ao conectar";
+"结束控制后锁定桌面" = "Bloquear a área de trabalho ao encerrar o controle";
+"断开前请求 Windows 电脑锁屏" = "Bloqueia o computador Windows antes de desconectar";
+"在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Ligar ou desligar a tela de privacidade durante uma sessão atualiza esta opção, que é restaurada na próxima conexão. O bloqueio da área de trabalho só é suportado em computadores Windows; computadores com “Bloquear tela ao desconectar” ativado sempre bloqueiam após a desconexão.";
