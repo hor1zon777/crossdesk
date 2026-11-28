@@ -54,7 +54,7 @@ class ManifestTest(unittest.TestCase):
         for order in (("ios", "android"), ("android", "ios")):
             result = copy.deepcopy(self.current)
             for platform in order:
-                version, extension = ("0.0.2", "zip") if platform == "ios" else ("1.6.0", "apk")
+                version, extension = ("0.0.2", "ipa") if platform == "ios" else ("1.6.0", "apk")
                 downloads = self.files(f"crossdesk-{platform}-arm64-unsigned-v{version}-20261002.{extension}")
                 result = self.merge(f"{platform}-v{version}-20261002", downloads, result)
             self.assertNotIn("platforms", result)
@@ -66,7 +66,7 @@ class ManifestTest(unittest.TestCase):
     def test_combined_release_records_independent_mobile_versions(self):
         downloads = self.files("crossdesk-win-x64-v1.6.1-20261002.exe",
                                "crossdesk-win-x64-portable-v1.6.1-20261002.zip",
-                               "crossdesk-ios-arm64-unsigned-v0.0.2-20261002.zip",
+                               "crossdesk-ios-arm64-unsigned-v0.0.2-20261002.ipa",
                                "crossdesk-android-arm64-unsigned-v1.6.0-20261002.apk")
         result = self.merge("v1.6.1-20261002", downloads)
         self.assertEqual(result["version"], "1.6.1-20261002")

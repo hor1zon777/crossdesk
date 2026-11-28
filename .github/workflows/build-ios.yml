@@ -342,26 +342,44 @@ jobs:
         shell: bash
         run: |
           APP_PATH="${DERIVED_DATA}/Build/Products/Release-iphoneos/CrossDeskMobile.app"
-          PACKAGE_DIR="${RUNNER_TEMP}/crossdesk-ios-arm64-unsigned-${VERSION_NUM}"
-          PACKAGE_FILE="${GITHUB_WORKSPACE}/crossdesk-ios-arm64-unsigned-${VERSION_NUM}.zip"
+          IPA_ROOT="${RUNNER_TEMP}/crossdesk-ios-ipa"
+          PACKAGE_FILE="${GITHUB_WORKSPACE}/crossdesk-ios-arm64-unsigned-${VERSION_NUM}.ipa"
+          DSYM_DIR="${RUNNER_TEMP}/crossdesk-ios-arm64-dsym-${VERSION_NUM}"
+          DSYM_FILE="${GITHUB_WORKSPACE}/crossdesk-ios-arm64-dsym-${VERSION_NUM}.zip"
 
-          mkdir -p "${PACKAGE_DIR}"
-          cp -R "${APP_PATH}" "${PACKAGE_DIR}/"
-          cp apps/ios/licenses/sources.json "${PACKAGE_DIR}/ThirdPartySources.json"
-          cp apps/ios/licenses/OPEN_SOURCE_NOTICE.txt "${PACKAGE_DIR}/OPEN_SOURCE_NOTICE.txt"
-          cp "${APP_PATH}/SourceMetadata.json" "${PACKAGE_DIR}/SourceMetadata.json"
+          # 未签名 IPA：标准 Payload/ 结构，可用侧载工具或自己的证书重新签名后安装。
+          # 许可证与源码信息放在 IPA 根目录，与 Xcode 导出的 Symbols/ 等附加目录同级。
+          rm -rf "${IPA_ROOT}"
+          mkdir -p "${IPA_ROOT}/Payload"
+          ditto "${APP_PATH}" "${IPA_ROOT}/Payload/CrossDeskMobile.app"
+          cp apps/ios/licenses/sources.json "${IPA_ROOT}/ThirdPartySources.json"
+          cp apps/ios/licenses/OPEN_SOURCE_NOTICE.txt "${IPA_ROOT}/OPEN_SOURCE_NOTICE.txt"
+          cp "${APP_PATH}/SourceMetadata.json" "${IPA_ROOT}/SourceMetadata.json"
+          (cd "${IPA_ROOT}" && zip -qry "${PACKAGE_FILE}" Payload \
+            ThirdPartySources.json OPEN_SOURCE_NOTICE.txt SourceMetadata.json)
+          unzip -l "${PACKAGE_FILE}" | grep -q "Payload/CrossDeskMobile.app/CrossDeskMobile$"
 
+          # dSYM 单独打包，仅作为构建产物保留用于符号化崩溃日志，不进入发布页。
+          mkdir -p "${DSYM_DIR}"
           for DSYM_NAME in CrossDeskMobile.app.dSYM OpenSSL.framework.dSYM; do
             DSYM_PATH="${DERIVED_DATA}/Build/Products/Release-iphoneos/${DSYM_NAME}"
-            cp -R "${DSYM_PATH}" "${PACKAGE_DIR}/"
+            cp -R "${DSYM_PATH}" "${DSYM_DIR}/"
           done
+          ditto -c -k --sequesterRsrc --keepParent "${DSYM_DIR}" "${DSYM_FILE}"
 
-          ditto -c -k --sequesterRsrc --keepParent "${PACKAGE_DIR}" "${PACKAGE_FILE}"
           echo "PACKAGE_FILE=${PACKAGE_FILE}" >> "${GITHUB_ENV}"
+          echo "DSYM_FILE=${DSYM_FILE}" >> "${GITHUB_ENV}"
 
       - name: Upload build artifact
         uses: actions/upload-artifact@v6
         with:
           name: crossdesk-ios-arm64-unsigned-${{ env.VERSION_NUM }}
           path: ${{ env.PACKAGE_FILE }}
+          if-no-files-found: error
+
+      - name: Upload dSYM artifact
+        uses: actions/upload-artifact@v6
+        with:
+          name: crossdesk-ios-arm64-dsym-${{ env.VERSION_NUM }}
+          path: ${{ env.DSYM_FILE }}
           if-no-files-found: error

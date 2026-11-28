@@ -202,9 +202,12 @@ The workflow builds with the minimum supported Xmake version (3.1.1) and retains
 the pinned Xcode/SDK, dependency cache, native input validation, unsigned arm64
 Release build, and app-bundle verification. Unit tests run locally as needed.
 It uploads
-`crossdesk-ios-arm64-unsigned-v<version>-<date>.zip`,
-including the app, source metadata, third-party source catalog, rights notice
-and any generated dSYM. For combined `v*` releases, the ZIP uses the same version,
+`crossdesk-ios-arm64-unsigned-v<version>-<date>.ipa`, an unsigned IPA with
+`Payload/CrossDeskMobile.app` plus the source metadata, third-party source
+catalog and rights notice at the archive root. Re-sign it with your own
+certificate or a sideloading tool before installing it on a device. Generated
+dSYM files are uploaded as a separate `crossdesk-ios-arm64-dsym-*` build
+artifact and are not attached to releases. For combined `v*` releases, the IPA uses the same version,
 date and optional hotfix suffix as the desktop packages, and the app's
 `MARKETING_VERSION` is set to the tag's numeric version during the build.
 Branch builds and independent `ios-v*` releases use the iOS target's

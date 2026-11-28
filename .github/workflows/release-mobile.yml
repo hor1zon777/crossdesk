@@ -120,7 +120,7 @@ jobs:
         run: |
           if [[ "${PLATFORM}" == "ios" ]]; then
             PLATFORM_NAME="iOS"
-            SIGNING_NOTE="The arm64 ZIP contains an unsigned app, source metadata, third-party sources and any generated dSYM. Sign the app before device installation."
+            SIGNING_NOTE="The arm64 IPA is unsigned and contains Payload/CrossDeskMobile.app plus source metadata and third-party notices. Re-sign it with your own certificate or a sideloading tool before device installation. dSYM files are kept as a separate build artifact."
           else
             PLATFORM_NAME="Android"
             SIGNING_NOTE="The arm64 Release APK is signed with the CrossDesk publishing key and can be installed directly. It includes source metadata, license documents and native build recipes."
