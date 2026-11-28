@@ -780,6 +780,32 @@ MiniRtcParams MakeParams(const RTCState &state, const std::string &user_id,
   });
 }
 
+- (void)sendAccountRequest:(NSData *)request requestID:(NSString *)requestID {
+  NSData *payload = [request copy];
+  NSString *identifier = [requestID copy];
+  const uint64_t generation = _identityGeneration.load();
+  const uint64_t signal_generation = _signalGeneration.load();
+  const uint64_t networking_generation = _networkingGeneration.load();
+  dispatch_async(_rtcQueue, ^{
+    if (generation != self->_identityGeneration.load() ||
+        signal_generation != self->_signalGeneration.load() ||
+        networking_generation != self->_networkingGeneration.load()) return;
+    if (self->_state->identity_peer && self->_state->identity_ready &&
+        !self->_state->identity_base.empty() &&
+        MiniRtcSendSignalMessage(self->_state->identity_peer,
+                          static_cast<const char *>(payload.bytes), payload.length) == 0) return;
+    DispatchMain(^{
+      if (generation != self->_identityGeneration.load() ||
+          signal_generation != self->_signalGeneration.load() ||
+          networking_generation != self->_networkingGeneration.load()) return;
+      id<CrossDeskRTCBridgeDelegate> delegate = self.delegate;
+      if ([delegate respondsToSelector:@selector(rtcBridge:didFailAccountRequest:)]) {
+        [delegate rtcBridge:self didFailAccountRequest:identifier];
+      }
+    });
+  });
+}
+
 - (void)sendVideoSettingsWithQuality:(NSInteger)quality
                           frameRate:(NSInteger)frameRate
                          preference:(NSInteger)preference
@@ -1532,6 +1558,19 @@ MiniRtcParams MakeParams(const RTCState &state, const std::string &user_id,
       id<CrossDeskRTCBridgeDelegate> delegate = self.delegate;
       if ([delegate respondsToSelector:@selector(rtcBridge:didReceiveAnnouncementMessage:)]) {
         [delegate rtcBridge:self didReceiveAnnouncementMessage:payload];
+      }
+    });
+    return;
+  }
+
+  // 账号协议（登录、设备列表等）：不在这里解析，原样交给应用层。
+  if ([type hasPrefix:@"account_"]) {
+    DispatchMain(^{
+      if (generation != self->_identityGeneration.load() ||
+          signal_generation != self->_signalGeneration.load()) return;
+      id<CrossDeskRTCBridgeDelegate> delegate = self.delegate;
+      if ([delegate respondsToSelector:@selector(rtcBridge:didReceiveAccountMessage:)]) {
+        [delegate rtcBridge:self didReceiveAccountMessage:payload];
       }
     });
     return;

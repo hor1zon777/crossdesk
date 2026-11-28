@@ -368,6 +368,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     private let networkPath = NWPathMonitor()
     let pictureInPicture = RemotePictureInPicture()
     let announcements = AnnouncementInbox()
+    let account = AccountState()
     let appUpdates = AppUpdateChecker()
     private var appIsActive = false
     private lazy var audioPlayer = RemoteAudioPlayer()
@@ -380,6 +381,8 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     private var remoteVersionCheckTask: URLSessionDataTask?
     private static let remoteUpdateNotice = NSLocalizedString("被控端版本过低，请升级到最新版本。", comment: "")
     private var pendingRememberPassword = false
+    // 当前连接使用账号令牌授权（密码字段为 acct-v1:<令牌>）。令牌绝不进入记住密码。
+    private var connectingViaAccount = false
     private var expectedHostKey = ""
     private var verifiedHostKey = ""
     private var usingSavedCredential = false
@@ -466,6 +469,9 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         announcements.send = { [weak bridge] data, requestID in
             bridge?.sendAnnouncementRequest(data, requestID: requestID)
         }
+        account.send = { [weak bridge] data, requestID in
+            bridge?.sendAccountRequest(data, requestID: requestID)
+        }
         if !savesConnectionThumbnails { clearConnectionThumbnails() }
         if hasNetworkConsent { configureBridge() }
     }
@@ -490,6 +496,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         privacyNotice.didBecomeActive(hasNetworkConsent: hasNetworkConsent)
         refreshRecentConnectionPresenceAfterForeground()
         refreshAnnouncements()
+        account.refresh()
         resumeVideoAfterForeground()
     }
 
@@ -534,6 +541,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         // also destroy the persistent signaling peer and its reconnect loop.
         bridge.stopNetworking()
         announcements.reset()
+        account.reset()
         bridgeConfiguration = nil
         localIdentity = ""
         signalStatus = NSLocalizedString("等待隐私授权", comment: ""); signalHasError = false
@@ -607,6 +615,8 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
             signalConnected = false
             localIdentity = ""
             announcements.reset()
+            // 令牌按信令服务器（host:port）保存，切换服务器后恢复对应服务器的登录状态。
+            account.configure(scope: configuration.historyEndpoint)
             signalStatus = NSLocalizedString("正在连接信令服务", comment: ""); signalHasError = false
             stopPresenceMonitoring()
             invalidatePresence()
@@ -627,7 +637,8 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         return nil
     }
 
-    func connect(password: String, rememberPassword: Bool, saved: Bool = false, replacement: String? = nil) {
+    func connect(password: String, rememberPassword: Bool, saved: Bool = false, replacement: String? = nil,
+                 viaAccount: Bool = false) {
         guard canStartConnection else { return }
         guard let target = connectionTarget(remoteID.trimmingCharacters(in: .whitespacesAndNewlines)) else { return }
         expectedHostKey = replacement ?? recentConnections.first(where: { $0.id == target })?.boundFingerprint ?? ""
@@ -636,8 +647,22 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         hostKeyChange = nil
         rejectedPasswordPrompt = nil
         self.password = password
-        pendingRememberPassword = rememberPassword
+        pendingRememberPassword = rememberPassword && !viaAccount
+        connectingViaAccount = viaAccount
         connect()
+    }
+
+    /// 连接同账号设备：密码字段使用 "acct-v1:<令牌>"，无需输入设备密码。
+    /// 服务器校验失败会返回 PASSWORD_REQUIRED，此时由 case 6 弹出密码输入框，不再自动重试。
+    func connectViaAccount(deviceID: String) {
+        guard canStartConnection else { return }
+        guard hasNetworkConsent else {
+            showPrivacyNotice()
+            return
+        }
+        guard let joinPassword = account.joinPassword(for: deviceID) else { return }
+        remoteID = deviceID
+        connect(password: joinPassword, rememberPassword: false, viaAccount: true)
     }
 
     private func connect() {
@@ -1061,6 +1086,10 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         connectionRecorded = true
 
         let previous = recentConnections.first { $0.remoteID == activeRemoteID }
+        if connectingViaAccount {
+            recordAccountConnection(previous: previous)
+            return
+        }
         let oldAccount = credentialAccount(for: activeRemoteID)
         let domain = CrossDeskRTCBridge.isDomainEndpoint(activeRemoteID)
         let ref = domain && pendingRememberPassword ? UUID().uuidString : nil
@@ -1096,6 +1125,29 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         if !pendingRememberPassword || (domain && previous?.credentialRef != nil && account != oldAccount) {
             ConnectionCredentialStore.removePassword(for: oldAccount)
         }
+        refreshRecentConnectionPresence()
+    }
+
+    /// 账号授权连接只更新最近连接记录：保留该设备原有的记住密码设置，且不保存令牌。
+    private func recordAccountConnection(previous: RecentConnection?) {
+        let title = activeDisplayName.isEmpty
+            ? (previous?.hostName ?? activeRemoteID)
+            : activeDisplayName
+        var connection = previous ?? RecentConnection(
+            remoteID: activeRemoteID,
+            displayName: title,
+            lastConnectedAt: Date(),
+            remembersPassword: false,
+            thumbnailFileName: nil,
+            platform: remoteHostInfoReceived ? remotePlatform : .unknown
+        )
+        connection.hostName = title
+        connection.lastConnectedAt = Date()
+        if remoteHostInfoReceived { connection.platform = remotePlatform }
+        var updated = recentConnections.filter { $0.remoteID != activeRemoteID }
+        updated.insert(connection, at: 0)
+        guard history.save(updated) else { return }
+        recentConnections = updated
         refreshRecentConnectionPresence()
     }
 
@@ -1391,6 +1443,7 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         guard hasNetworkConsent else { return }
         signalConnected = state.rawValue == 1
         announcements.setConnected(signalConnected)
+        account.setConnected(signalConnected)
         invalidatePresence()
         switch state.rawValue {
         case 0: signalStatus = NSLocalizedString("正在连接信令服务", comment: ""); signalHasError = false
@@ -1472,6 +1525,14 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         case 5:
             finishConnection(withError: NSLocalizedString("远程连接已结束。", comment: ""))
         case 6:
+            if connectingViaAccount {
+                // 账号授权未通过（对方刚退出账号、版本过旧等）：按原流程让用户手动输入密码。
+                let target = activeRemoteID
+                resetConnection()
+                password = ""
+                requestedPasswordPrompt = DirectPasswordPrompt(target: target, expectedKey: "")
+                return
+            }
             let target = activeRemoteID
             let retry = CrossDeskRTCBridge.isDomainEndpoint(target)
                 ? DirectPasswordPrompt(target: target, expectedKey: expectedHostKey) : nil
@@ -1505,6 +1566,8 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
         if let pendingPresenceRemoteID {
             requestPresenceProbe(pendingPresenceRemoteID)
         }
+        // 首次启动时信令可能先于本机身份就绪，此时账号设备列表请求会被丢弃，这里补发。
+        account.refresh()
     }
 
     var announcementsConnected: Bool { hasNetworkConsent && signalConnected }
@@ -1527,6 +1590,16 @@ final class RemoteSessionModel: NSObject, ObservableObject, CrossDeskRTCBridgeDe
     func rtcBridge(_ bridge: CrossDeskRTCBridge, didFailAnnouncementRequest requestID: String) {
         guard hasNetworkConsent else { return }
         announcements.failed(requestID: requestID)
+    }
+
+    func rtcBridge(_ bridge: CrossDeskRTCBridge, didReceiveAccountMessage message: Data) {
+        guard hasNetworkConsent else { return }
+        account.receive(message)
+    }
+
+    func rtcBridge(_ bridge: CrossDeskRTCBridge, didFailAccountRequest requestID: String) {
+        guard hasNetworkConsent else { return }
+        account.failed(requestID: requestID)
     }
 
     func rtcBridge(_ bridge: CrossDeskRTCBridge,

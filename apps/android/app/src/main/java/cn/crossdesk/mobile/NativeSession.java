@@ -38,6 +38,8 @@ final class NativeSession implements AutoCloseable {
         default void presence(JSONObject message) { }
         default void announcement(JSONObject message) { }
         default void announcementFailed(String requestId) { }
+        default void account(JSONObject message) { }
+        default void accountFailed(String requestId) { }
         default void hostKeyChanged(String expected, String observed) { ended(L10n.tr("直连证书无效")); }
         default void passwordRejected() { ended(L10n.tr("远端密码错误")); }
     }
@@ -277,7 +279,8 @@ final class NativeSession implements AutoCloseable {
                 else if (type == 9 && signalReady && presenceRequested) {
                     long generation=event.optLong("generation");
                     if(generation==signalGeneration)ui(()->{if(generation==signalGeneration)listener.presence(event);});
-                } else if(type==10){
+                } else if (type == 12 && signalReady) ui(() -> listener.account(event));
+                else if(type==10){
                     String name=event.getString("name"),path=event.optString("path");
                     double progress=event.getDouble("progress");boolean sending=event.getBoolean("sending");
                     ui(()->{if(sending&&(progress<0||progress>=1))sendingFile=false;
@@ -308,6 +311,11 @@ final class NativeSession implements AutoCloseable {
     void announcementRequest(JSONObject request,String requestId){
         byte[] bytes=request.toString().getBytes(StandardCharsets.UTF_8);
         execute(()->{if(!signalReady||identity.isEmpty()||!nAnnouncementRequest(handle,bytes))ui(()->listener.announcementFailed(requestId));});
+    }
+    /** 发送账号请求（含密码或令牌，不记录内容）；未能发出时通过 accountFailed 回调。 */
+    void accountRequest(JSONObject request,String requestId){
+        byte[] bytes=request.toString().getBytes(StandardCharsets.UTF_8);
+        execute(()->{if(!signalReady||identity.isEmpty()||!nAccountRequest(handle,bytes))ui(()->listener.accountFailed(requestId));});
     }
     void presenceRequest(JSONArray ids){
         // Own the caller's list before crossing to the serialized RTC executor.
@@ -424,6 +432,7 @@ final class NativeSession implements AutoCloseable {
     private static native boolean nVideoSettings(long handle,int quality,int frameRate,int preference,long requestId);
     private static native boolean nAnnouncementRequest(long handle,byte[] data);
     private static native boolean nPresenceRequest(long handle,byte[] data);
+    private static native boolean nAccountRequest(long handle,byte[] data);
     private static native boolean nClipboard(long handle, byte[] data);
     private static native boolean nSecureAttention(long handle);
     private static native boolean nPrivacy(long handle,int flag,boolean blockLocalInput);

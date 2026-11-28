@@ -68,6 +68,23 @@ crossdesk-cli 123456789 --display 1
 
 默认请求 `high` 画质（最高 1920 × 1080）和清晰度优先策略，`--display` 的索引从 `0` 开始。交互 CLI 默认本地输出目标为 30 FPS，远端供帧会随输出耗时自适应；显式 `--fps` 固定目标和相应预览请求，各帧率下均优先保持分辨率，实际画质与帧率仍取决于设备、终端与链路。更多参数见 [主 README](../../README_ZH.md#cli) 和 [终端使用指南](docs/terminal-client.md)。
 
+### 账号登录（同账号设备免密连接）
+
+登录账号后，连接同一账号下的设备无需输入设备密码；令牌保存在用户配置目录，仅当前用户可访问。账号命令都支持 `--server` / `--port`，脚本可用 `--password-stdin`。详见 [终端使用指南](docs/terminal-client.md#账号登录与同账号设备免密连接)。
+
+```sh
+crossdesk-cli account login alice            # 隐藏输入密码；首次使用加 --register 注册
+crossdesk-cli account devices                # 列出账号下的设备和在线状态
+crossdesk-cli 123456789                      # 已登录时直接连接同账号设备，不再询问密码
+crossdesk-cli 123456789 --no-account         # 忽略账号，照常输入设备密码
+crossdesk-cli account status                 # 查看登录状态（只显示用户名，不显示令牌）
+crossdesk-cli account passwd                 # 修改账号密码
+crossdesk-cli account remove 123456789       # 从账号移除设备
+crossdesk-cli account logout                 # 退出登录并撤销服务器会话
+```
+
+目标不在当前账号内（或登录已失效）时，CLI 自动回落到原有的隐藏密码提示。
+
 ## 查看、控制与退出
 
 | 操作 | 按键 |

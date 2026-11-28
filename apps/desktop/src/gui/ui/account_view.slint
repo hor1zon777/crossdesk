@@ -42,6 +42,14 @@ export global AccountStrings {
     in-out property <string> open: "Open";
     in-out property <string> empty: "Sign in with the same account on other devices and they will appear here.";
     in-out property <string> signal-offline: "Not connected to the signaling server.";
+    in-out property <string> change-password: "Change password";
+    in-out property <string> current-password: "Current password";
+    in-out property <string> new-password: "New password";
+    in-out property <string> confirm-new-password: "Confirm new password";
+    in-out property <string> save: "Save";
+    in-out property <string> cancel: "Cancel";
+    in-out property <string> remove: "Remove";
+    in-out property <string> confirm-remove: "Confirm removal";
 }
 
 export component AccountPage inherits Rectangle {
@@ -50,7 +58,9 @@ export component AccountPage inherits Rectangle {
     in property <bool> busy: false;
     in property <string> username;
     in property <string> error-text;
+    in property <string> notice-text;
     in property <[AccountDevice]> devices;
+    in-out property <bool> change-password-open: false;
     in-out property <bool> register-mode: false;
     in-out property <string> username-input;
     in-out property <string> password-input;
@@ -60,6 +70,21 @@ export component AccountPage inherits Rectangle {
     callback refresh();
     callback connect-device(string);
     callback clear-error();
+    callback change-password(string, string, string);
+    callback remove-device(string);
+
+    // 修改密码表单与“移除设备”的两步确认只在本页面内保存。
+    private property <string> old-password-input;
+    private property <string> new-password-input;
+    private property <string> confirm-new-input;
+    private property <string> pending-remove-id;
+    changed change-password-open => {
+        if !self.change-password-open {
+            self.old-password-input = "";
+            self.new-password-input = "";
+            self.confirm-new-input = "";
+        }
+    }
 
     private property <length> side-margin: max(20px, (root.width - UuTheme.column-width) / 2);
     private property <bool> can-submit: !root.busy && root.signal-connected
@@ -299,6 +324,16 @@ export component AccountPage inherits Rectangle {
                             SecondaryButton {
                                 height: 30px;
                                 min-width: 72px;
+                                text: AccountStrings.change-password;
+                                enabled: root.signal-connected && !root.busy;
+                                clicked => {
+                                    root.change-password-open = !root.change-password-open;
+                                    root.clear-error();
+                                }
+                            }
+                            SecondaryButton {
+                                height: 30px;
+                                min-width: 72px;
                                 text: AccountStrings.refresh;
                                 enabled: root.signal-connected && !root.busy;
                                 clicked => { root.refresh(); }
@@ -314,6 +349,83 @@ export component AccountPage inherits Rectangle {
                         }
                     }
                 }
+            }
+
+            if root.logged-in && root.change-password-open: FlatSurface {
+                height: password-form.preferred-height + 32px;
+                background: UuTheme.surface;
+                border-radius: UuTheme.radius-control;
+                outline-color: UuTheme.border;
+
+                password-form := VerticalLayout {
+                    x: 16px; y: 16px;
+                    width: max(0px, parent.width - 32px);
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    Text {
+                        text: AccountStrings.change-password;
+                        font-size: UuTheme.font-body;
+                        font-weight: 700;
+                        color: UuTheme.text-heading;
+                    }
+                    old-edit := RoundedLineEdit {
+                        text <=> root.old-password-input;
+                        placeholder-text: AccountStrings.current-password;
+                        input-type: InputType.password;
+                        enabled: !root.busy;
+                        edited => { root.clear-error(); }
+                        accepted => { new-edit.focus(); }
+                    }
+                    new-edit := RoundedLineEdit {
+                        text <=> root.new-password-input;
+                        placeholder-text: AccountStrings.new-password;
+                        input-type: InputType.password;
+                        enabled: !root.busy;
+                        edited => { root.clear-error(); }
+                        accepted => { confirm-new-edit.focus(); }
+                    }
+                    confirm-new-edit := RoundedLineEdit {
+                        text <=> root.confirm-new-input;
+                        placeholder-text: AccountStrings.confirm-new-password;
+                        input-type: InputType.password;
+                        enabled: !root.busy;
+                        edited => { root.clear-error(); }
+                        accepted => {
+                            root.change-password(root.old-password-input, root.new-password-input,
+                                                 root.confirm-new-input);
+                        }
+                    }
+                    HorizontalLayout {
+                        spacing: 8px;
+                        alignment: start;
+                        PrimaryButton {
+                            height: 30px;
+                            min-width: 88px;
+                            text: root.busy ? AccountStrings.processing : AccountStrings.save;
+                            enabled: !root.busy && root.signal-connected
+                                && root.old-password-input != "" && root.new-password-input != ""
+                                && root.confirm-new-input != "";
+                            clicked => {
+                                root.change-password(root.old-password-input, root.new-password-input,
+                                                     root.confirm-new-input);
+                            }
+                        }
+                        SecondaryButton {
+                            height: 30px;
+                            min-width: 72px;
+                            text: AccountStrings.cancel;
+                            enabled: !root.busy;
+                            clicked => { root.change-password-open = false; root.clear-error(); }
+                        }
+                    }
+                }
+            }
+
+            if root.logged-in && root.notice-text != "" && root.error-text == "": Text {
+                text: root.notice-text;
+                font-size: UuTheme.font-caption;
+                color: #16a34a;
+                wrap: word-wrap;
             }
 
             if root.logged-in && root.error-text != "": Text {
@@ -398,12 +510,34 @@ export component AccountPage inherits Rectangle {
                         }
                         if !device.self: VerticalLayout {
                             alignment: center;
-                            PrimaryButton {
-                                height: 30px;
-                                min-width: 80px;
-                                text: device.connected ? AccountStrings.open : AccountStrings.connect;
-                                enabled: device.online || device.connected;
-                                clicked => { root.connect-device(device.id); }
+                            HorizontalLayout {
+                                spacing: 8px;
+                                SecondaryButton {
+                                    height: 30px;
+                                    min-width: 64px;
+                                    destructive: true;
+                                    text: root.pending-remove-id == device.id
+                                        ? AccountStrings.confirm-remove : AccountStrings.remove;
+                                    enabled: root.signal-connected && !root.busy;
+                                    clicked => {
+                                        if root.pending-remove-id == device.id {
+                                            root.pending-remove-id = "";
+                                            root.remove-device(device.id);
+                                        } else {
+                                            root.pending-remove-id = device.id;
+                                        }
+                                    }
+                                }
+                                PrimaryButton {
+                                    height: 30px;
+                                    min-width: 80px;
+                                    text: device.connected ? AccountStrings.open : AccountStrings.connect;
+                                    enabled: device.online || device.connected;
+                                    clicked => {
+                                        root.pending-remove-id = "";
+                                        root.connect-device(device.id);
+                                    }
+                                }
                             }
                         }
                     }

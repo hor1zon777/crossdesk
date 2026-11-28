@@ -105,6 +105,14 @@ inline int ApplyMainWindowStrings(
   account.set_empty(Text(localization::Literal(
       "在其他设备上登录同一账号后，它们会显示在这里。", language)));
   account.set_signal_offline(Text(localization::Literal("未连接到信令服务器。", language)));
+  account.set_change_password(Text(localization::Literal("修改密码", language)));
+  account.set_current_password(Text(localization::Literal("当前密码", language)));
+  account.set_new_password(Text(localization::Literal("新密码", language)));
+  account.set_confirm_new_password(Text(localization::Literal("确认新密码", language)));
+  account.set_save(Text(localization::Literal("保存", language)));
+  account.set_cancel(Text(localization::Literal("取消", language)));
+  account.set_remove(Text(localization::Literal("移除", language)));
+  account.set_confirm_remove(Text(localization::Literal("确认移除", language)));
   auto& feedback = window->global<ui::FeedbackStrings>();
   feedback.set_title(Text(localization::Literal("反馈与建议", language)));
   feedback.set_github(Text(localization::Literal("前往 GitHub 反馈", language)));

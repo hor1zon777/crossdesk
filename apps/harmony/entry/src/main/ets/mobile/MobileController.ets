@@ -5,10 +5,12 @@ import bridge from 'libcrossdesk.so';
 import { common, bundleManager } from '@kit.AbilityKit';
 import { display, promptAction } from '@kit.ArkUI';
 import { util } from '@kit.ArkTS';
-import { pasteboard, systemDateTime } from '@kit.BasicServicesKit';
+import { deviceInfo, pasteboard, systemDateTime } from '@kit.BasicServicesKit';
 import { MobileStore, RecentDevice } from './MobileStore';
 import { MobilePlatform, MobileLifecycle } from './MobilePlatform';
 import { AnnouncementInbox, AnnouncementItem, AnnouncementRequest, AnnouncementResponse } from './AnnouncementInbox';
+import { AccountState, AccountDevice, AccountCredential, AccountRequest, AccountResponse, accountMessage, decodeCredential,
+  encodeCredential, validateAccountForm, validatePasswordChange } from './AccountState';
 import { VideoSettings, VideoValues, NetworkStatistics, NetworkReport, RecentPresence, PresenceMessage, asciiKey } from './ControllerModels';
 
 interface Command {
@@ -109,6 +111,14 @@ export class MobileState {
   documentTitle: string = '';
   documentText: string = '';
   documentBack: string = 'about';
+  accountLoggedIn: boolean = false;
+  accountLoaded: boolean = false;
+  accountBusy: boolean = false;
+  accountRefreshing: boolean = false;
+  accountUsername: string = '';
+  accountError: string = '';
+  accountNotice: string = '';
+  accountDevices: AccountDevice[] = [];
 }
 export class MobileController {
   state: MobileState = new MobileState();
@@ -123,6 +133,12 @@ export class MobileController {
   network: NetworkStatistics = new NetworkStatistics();
   presence: RecentPresence;
   inbox: AnnouncementInbox;
+  // 账号状态机；令牌只在内存和 Asset Store 中，按信令服务器隔离。
+  account: AccountState = new AccountState();
+  private accountEpoch: number = 0;
+  private accountWrites: Promise<void> = Promise.resolve();
+  private accountDevicesKey: string = '';
+  private viaAccount: boolean = false;
   releaseInput: () => void = () => {};
   private foreground: boolean = true;
   private context: common.UIAbilityContext;
@@ -185,7 +201,7 @@ export class MobileController {
       if (selected && !this.inbox.loading) this.state.announcement = this.inbox.items.find((item: AnnouncementItem) =>
         item.id === selected.id && item.revision === selected.revision); };
     MobileLifecycle.foreground = () => this.resume(); MobileLifecycle.background = () => this.background(); MobileLifecycle.destroy = () => this.destroy();
-    this.history(); this.timer = setInterval(() => this.poll(), 50);
+    this.loadAccount(); this.history(); this.timer = setInterval(() => this.poll(), 50);
     if (!this.state.consent) this.state.modal = 'consent'; else this.resume();
   }
   private send(command: Command): void { bridge.mobileCommand(JSON.stringify(command)); }
@@ -238,6 +254,7 @@ export class MobileController {
     this.session++; this.starting = this.started = false; this.signalGeneration = -1;
     this.send({ op: 'stop' }); this.state.signal = -1; this.state.identity = ''; this.state.signalText = tr("未连接");
     this.presence.connect(false, this.now()); this.inbox.connect(false); this.platform.cancelRequests();
+    this.account.disconnected(); this.syncAccount();
     this.localVersionRequest = this.remoteVersionRequest = 0; this.checkingLocal = false;
   }
   reconnect(): void { if (!this.state.consent) { this.state.modal = 'consent'; return; } this.stopSignal(); this.ensureSignal(); }
@@ -248,7 +265,11 @@ export class MobileController {
     }
     const changed = server !== this.state.server || port !== this.state.port;
     this.store.put('server', server); this.store.put('port', port); this.state.server = server; this.state.port = port;
-    if (changed) { this.state.recentFilter = undefined; this.end(''); this.stopSignal(); this.inbox.reset(); this.history(); this.ensureSignal(); }
+    if (changed) {
+      this.state.recentFilter = undefined; this.end(''); this.stopSignal(); this.inbox.reset(); this.history();
+      this.accountEpoch++; this.account.restore(undefined); this.syncAccount(); this.loadAccount();
+      this.ensureSignal();
+    }
     this.navigate('settings');
   }
   navigate(page: string): void { this.uiEpoch++; this.state.page = page; this.state.modal = ''; }
@@ -326,12 +347,12 @@ export class MobileController {
   begin(password: string): void {
     if (this.state.modal === 'password') this.startConnection(password);
   }
-  private startConnection(password: string, saved: boolean = false): void {
+  private startConnection(password: string, saved: boolean = false, account: boolean = false): void {
     this.savedCredential = saved;
     if (this.state.connecting || this.state.ready) return;
     if (!this.state.consent || (!/^[0-9]{9}$/.test(this.state.remote) &&
         (!bridge.mobileDirectEndpoint(this.state.remote) || !/^[A-Za-z0-9]{6}$/.test(password))) || !password || password.length > 128 || password.includes('@')) { this.toast(tr("请输入有效的访问密码")); return; }
-    this.joinSent = false; this.connection++; this.connectingId = this.state.remote; this.pendingPassword = password;
+    this.joinSent = false; this.connection++; this.connectingId = this.state.remote; this.pendingPassword = password; this.viaAccount = account;
     this.resolutionScope = this.scope();
     this.state.deliveryStatus = '';
     this.state.connecting = true; this.state.ready = false; this.state.modal = 'connecting'; this.state.notice = '';
@@ -358,7 +379,7 @@ export class MobileController {
   end(reason: string): void {
     this.release(); this.send({ op: 'disconnect' }); this.platform.disconnect();
     this.resetResolutions();
-    this.connection++; this.uiEpoch++; this.pendingPassword = ''; this.joinSent = false; this.sendingFile = false;
+    this.connection++; this.uiEpoch++; this.pendingPassword = ''; this.viaAccount = false; this.joinSent = false; this.sendingFile = false;
     this.privacyScreen = new RemotePrivacyScreen(); this.syncPrivacy();
     this.state.connecting = this.state.ready = false; this.state.page = 'home'; this.state.modal = ''; this.state.password = '';
     this.state.receivedPath = this.state.receivedName = this.state.remoteClipboard = this.state.clipboardText = ''; this.remoteVersionRequest = 0;
@@ -538,7 +559,7 @@ export class MobileController {
     catch { this.state.signalText = tr("原生通信库不可用，请重新构建并安装"); }
     if (++this.seconds % 20 === 0) {
       if (this.state.ready) this.syncPrivacy();
-      this.state.networkTime = this.now(); this.presence.tick(this.state.networkTime); this.history();
+      this.state.networkTime = this.now(); this.presence.tick(this.state.networkTime); this.history(); this.accountTick();
     }
   }
   private event(e: NativeEvent): void {
@@ -550,16 +571,21 @@ export class MobileController {
       if (e.identity.includes('@')) this.store.saveSecret(`identity:${scope}`, e.identity).catch(() => this.toast(tr("设备身份保存失败，请检查安全存储")));
       this.joinIfReady(); this.configureInbox();
     } else if (e.type === 'signal' && !e.controller) {
-      if (e.generation !== this.signalGeneration) { this.signalGeneration = e.generation ?? -1; this.presence.connect(false, this.now()); this.inbox.connect(false); }
+      if (e.generation !== this.signalGeneration) { this.signalGeneration = e.generation ?? -1; this.presence.connect(false, this.now()); this.inbox.connect(false); this.account.disconnected(); }
       this.state.signal = e.status ?? -1; this.state.identity = e.id || this.state.identity;
       const labels = [tr("正在连接…"), tr("已连接"), tr("连接失败"), tr("服务器已断开"), tr("正在重连…"), tr("服务器已断开"), tr("服务器证书校验失败")];
       this.state.signalText = labels[this.state.signal] ?? tr("未连接"); this.presence.connect(this.state.signal === 1, this.now()); this.configureInbox(); this.joinIfReady();
+      this.accountTick();
     } else if (e.type === 'signalMessage' && e.generation === this.signalGeneration && e.message) {
       const type = (e.message as SignalType).type;
-      if (type === 'announcements_changed') this.inbox.catalogChanged((e.message as AnnouncementResponse).reset_pages === true);
+      if (typeof type === 'string' && type.startsWith('account_')) this.accountReceive(e.message as AccountResponse);
+      else if (type === 'announcements_changed') this.inbox.catalogChanged((e.message as AnnouncementResponse).reset_pages === true);
       else if (type === 'announcements') this.inbox.receive(e.message as AnnouncementResponse);
       else this.presence.receive(e.message as PresenceMessage, this.now());
-    } else if (e.type === 'requestFailed') this.inbox.fail(String(e.request ?? ''));
+    } else if (e.type === 'requestFailed') {
+      const id = String(e.request ?? '');
+      this.inbox.fail(id); this.account.sendFailed(id); this.syncAccount();
+    }
     else if (e.type === 'joinDelivery' && this.state.connecting) {
       this.state.deliveryStatus = e.text ?? '';
     } else if (e.type === 'connection') {
@@ -572,7 +598,11 @@ export class MobileController {
         this.state.modal = 'password';
       } else if (e.status === 4 && e.detail) this.end(e.detail.split('\n').map((line: string) => tr(line)).join('\n'));
       else if (e.status === 6) {
-        this.end(''); this.state.remote = this.connectingId; this.state.notice = tr("访问密码错误，请重新输入"); this.state.modal = 'password';
+        // 账号授权被服务器拒绝时与旧版一致返回 PASSWORD_REQUIRED：直接请用户输入密码，不再自动重试令牌。
+        const viaAccount = this.viaAccount;
+        this.end(''); this.state.remote = this.connectingId; this.state.modal = 'password';
+        this.state.notice = viaAccount ? '' : tr("访问密码错误，请重新输入");
+        if (viaAccount) { this.sendAccount(this.account.refresh(this.now(), false)); this.syncAccount(); }
       } else if ((e.status ?? 0) >= 3) {
         const reasons = ['', '', '', tr("连接已断开"), tr("连接失败"), tr("远端已关闭连接"), tr("访问密码错误"), tr("找不到该设备 ID"), tr("远端当前不可用")];
         if (e.status === 8 && this.state.deliveryStatus === 'failed') this.end(tr("对端未响应，请确认设备在线后重试。"));
@@ -617,6 +647,107 @@ export class MobileController {
       else if (!this.state.ready) { const text = e.text ?? tr("操作失败"); this.stopSignal(); this.state.signalText = text; } else this.toast(e.text ?? tr("操作失败"));
     }
   }
+  // 恢复当前服务器保存的账号令牌；切换服务器、登录发生后迟到的读取结果会被丢弃。
+  private async loadAccount(): Promise<void> {
+    const epoch = ++this.accountEpoch, scope = this.scope();
+    let credential: AccountCredential | undefined = undefined;
+    try { credential = decodeCredential(await this.store.secret(`account:${scope}`)); }
+    catch { /* 安全存储暂不可用时按未登录处理，不删除已保存的令牌。 */ }
+    if (epoch !== this.accountEpoch) return;
+    this.account.restore(credential); this.syncAccount(); this.accountTick();
+  }
+  private persistAccount(credential: AccountCredential): void {
+    const key = `account:${this.scope()}`, value = credential.token ? encodeCredential(credential) : '';
+    // 串行写入，避免快速登录/退出时旧写入覆盖新结果。
+    this.accountWrites = this.accountWrites.then(() => this.store.saveSecret(key, value))
+      .catch(() => this.toast(tr("安全存储不可用，请解锁设备后重试")));
+  }
+  private deviceName(): string {
+    try { return deviceInfo.marketName || deviceInfo.productModel || 'HarmonyOS'; } catch { return 'HarmonyOS'; }
+  }
+  private sendAccount(request: AccountRequest | undefined): void {
+    if (!request) return;
+    if (this.state.signal !== 1) { this.account.sendFailed(request.request_id); return; }
+    this.send({ op: 'signal', message: request });
+  }
+  // 把状态机快照同步到界面状态；只在内容变化时赋值，避免每秒无谓刷新。
+  private syncAccount(): void {
+    const snapshot = this.account.snapshot(this.now()), state = this.state;
+    if (state.accountLoggedIn !== snapshot.loggedIn) state.accountLoggedIn = snapshot.loggedIn;
+    if (state.accountLoaded !== snapshot.loaded) state.accountLoaded = snapshot.loaded;
+    if (state.accountBusy !== snapshot.busy) state.accountBusy = snapshot.busy;
+    if (state.accountRefreshing !== snapshot.refreshing) state.accountRefreshing = snapshot.refreshing;
+    if (state.accountUsername !== snapshot.username) state.accountUsername = snapshot.username;
+    const error = accountMessage(snapshot.error), notice = accountMessage(snapshot.notice);
+    if (state.accountError !== error) state.accountError = error;
+    if (state.accountNotice !== notice) state.accountNotice = notice;
+    const devices = JSON.stringify(snapshot.devices);
+    if (devices !== this.accountDevicesKey) { this.accountDevicesKey = devices; state.accountDevices = snapshot.devices.slice(); }
+    // 修改密码成功或登录失效后关闭修改密码面板。
+    if (state.modal === 'accountPassword' && (snapshot.notice === 'PASSWORD_CHANGED' || !snapshot.loggedIn)) state.modal = '';
+  }
+  // 信令已连接时按需拉取设备列表：连上后立即一次，之后每 60 秒；会话中不刷新。
+  private accountTick(): void {
+    const now = this.now();
+    if (this.state.signal === 1 && this.foreground && this.state.consent && !this.state.ready && this.account.refreshDue(now))
+      this.sendAccount(this.account.refresh(now, false));
+    this.syncAccount();
+  }
+  private accountReceive(message: AccountResponse): void {
+    if (!this.account.receive(message)) return;
+    this.accountUpdated();
+  }
+  private accountUpdated(): void {
+    const credential = this.account.takeCredentialChange();
+    if (credential) this.persistAccount(credential);
+    if (this.account.takeRefresh()) this.sendAccount(this.account.refresh(this.now(), false));
+    this.syncAccount();
+  }
+  // 打开账号页或点击刷新：主动拉取设备列表，失败时给出提示。
+  accountRefresh(): void {
+    this.account.clearMessage();
+    this.sendAccount(this.account.refresh(this.now(), true)); this.syncAccount();
+  }
+  accountClearMessage(): void { this.account.clearMessage(); this.syncAccount(); }
+  // 登录或注册；返回 true 表示请求已发出（界面可清空密码输入）。
+  accountSubmit(username: string, password: string, confirm: string, registration: boolean): boolean {
+    const name = username.trim(), code = validateAccountForm(name, password, confirm, registration);
+    if (code) { this.account.reject(code); this.syncAccount(); return false; }
+    this.accountEpoch++;
+    this.sendAccount(this.account.login(name, password, registration, this.deviceName(), this.now()));
+    this.syncAccount();
+    return this.account.isBusy();
+  }
+  accountLogout(): void {
+    this.accountEpoch++;
+    const request = this.account.logout();
+    if (request && this.state.signal === 1) this.send({ op: 'signal', message: request });
+    this.accountUpdated();
+  }
+  accountChangePassword(current: string, next: string, confirm: string): boolean {
+    const code = validatePasswordChange(current, next, confirm);
+    if (code) { this.account.reject(code); this.syncAccount(); return false; }
+    this.sendAccount(this.account.changePassword(current, next, this.now()));
+    this.syncAccount();
+    return this.account.isBusy();
+  }
+  accountRemove(id: string): void {
+    this.sendAccount(this.account.removeDevice(id, this.now())); this.syncAccount();
+  }
+  // 连接同账号设备：密码字段使用 acct-v1:<令牌>，其余沿用现有连接流程。
+  connectAccountDevice(id: string): void {
+    if (this.state.connecting || this.state.ready || this.state.modal === 'password' || this.passwordLookupEpoch !== undefined) return;
+    if (!this.state.consent) { this.state.modal = 'consent'; return; }
+    const password = this.account.joinPassword();
+    if (!/^[0-9]{9}$/.test(id) || !password || !this.account.authorizes(id)) { this.toast(tr("该设备已不在此账号下。")); return; }
+    this.uiEpoch++; this.state.remote = id; this.state.password = ''; this.state.notice = '';
+    const record = this.store.recent(this.scope()).find((d: RecentDevice) => d.id === id);
+    this.state.remember = record?.remember ?? false;
+    const fingerprint = record?.fingerprint ?? '';
+    this.expectedKey = /^[0-9a-f]{64}$/.test(fingerprint) ? fingerprint : '';
+    this.state.changedHostKey = false;
+    this.startConnection(password, false, true);
+  }
   private configureInbox(): void {
     if (this.state.identity) this.inbox.configure(`${this.scope()}:${this.state.identity}`);
     this.inbox.connect(this.state.signal === 1 && this.foreground && this.state.consent);
@@ -625,9 +756,11 @@ export class MobileController {
     this.state.ready = true; this.state.connecting = false; this.state.modal = ''; this.state.page = 'session';
     const device: RecentDevice = { id: this.connectingId, name: this.state.hostName || this.connectingId,
       platform: this.state.platform, remember: this.state.remember, preview: '', alias: '', groups: [] };
-    const password = this.pendingPassword; this.pendingPassword = '';
+    // 账号令牌不进入最近连接：不传给存储层，也不改动该设备已保存的密码。
+    const viaAccount = this.viaAccount, password = viaAccount ? '' : this.pendingPassword;
+    this.pendingPassword = ''; this.viaAccount = false;
     const scope = this.scope(), connection = this.connection;
-    this.store.saveRecent(scope, device, password, fingerprint).then(() => {
+    this.store.saveRecent(scope, device, password, fingerprint, viaAccount).then(() => {
       if (connection === this.connection && scope === this.scope()) {
         this.historySaved = true;
         if (this.state.hostName) this.store.metadata(scope, device.id, this.state.hostName, this.state.platform);

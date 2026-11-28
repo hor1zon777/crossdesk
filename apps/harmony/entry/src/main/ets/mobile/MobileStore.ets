@@ -101,10 +101,13 @@ export class MobileStore {
     const key = scope + '/' + id, next = (this.mutations.get(key) ?? 0) + 1;
     this.mutations.set(key, next); return next;
   }
-  async saveRecent(scope: string, device: RecentDevice, password: string, fingerprint: string = ''): Promise<void> {
+  // account 为 true 表示本次通过账号令牌连接：password 是令牌，不得写入或覆盖已保存的访问密码。
+  async saveRecent(scope: string, device: RecentDevice, password: string, fingerprint: string = '', account: boolean = false): Promise<void> {
     const revision = this.revision(scope, device.id);
     const domain = device.id.includes(':') && !!bridge.mobileDirectEndpoint(device.id, true);
-    if (domain && device.remember) {
+    if (account) {
+      // 令牌连接不改动该设备原有的“记住密码”设置与已保存密码。
+    } else if (domain && device.remember) {
       if (!/^[0-9a-f]{64}$/.test(fingerprint)) throw new Error(tr("直连证书无效"));
       device.credentialRef = util.generateRandomUUID();
       device.fingerprint = fingerprint;
@@ -118,6 +121,7 @@ export class MobileStore {
       return;
     }
     const old = this.recent(scope), previous = old.find((d: RecentDevice) => d.id === device.id);
+    if (account) device.remember = previous?.remember ?? false;
     device.preview = previous?.preview ?? '';
     device.alias = previous?.alias ?? '';
     device.groups = previous?.groups ?? [];

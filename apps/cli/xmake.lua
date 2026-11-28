@@ -41,6 +41,7 @@ target("crossdesk-cli")
     add_deps("crossdesk_terminal")
     add_files("main.cpp")
     add_files("agent.cpp", "automation_protocol.cpp", "video_server.cpp")
+    add_files("account_client.cpp", "account_commands.cpp")
     add_packages("asio", "websocketpp")
     add_files(is_plat("windows") and "terminal_io_windows.cpp" or "terminal_io_posix.cpp")
     if is_plat("windows") then
@@ -50,3 +51,15 @@ target("crossdesk-cli")
         add_syslinks("rt")
     end
 target_end()
+
+-- 账号逻辑的纯单元测试（npm 源码包不含 tests 目录，此时跳过）。
+local cli_dir = os.scriptdir()
+if os.isdir(path.join(cli_dir, "tests")) then
+    target("crossdesk_cli_account_test")
+        set_kind("binary")
+        set_default(false)
+        add_packages("nlohmann_json")
+        add_includedirs(cli_dir)
+        add_files(path.join(cli_dir, "tests/account_logic_test.cpp"))
+    target_end()
+end

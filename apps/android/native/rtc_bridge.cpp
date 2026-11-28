@@ -178,6 +178,9 @@ void SignalMessage(const char* data, size_t size, void* user) {
   else if (type == "presence" || type == "presence_update") {
     message["generation"] = generation;
     ctx->owner->Event(9, message);
+  } else if (type.rfind("account_", 0) == 0) {
+    // 账号协议响应（含登录令牌）：原样交给 Java，不在原生层记录内容。
+    ctx->owner->Event(12, data, size);
   }
 }
 void Connection(MiniRtcConnectionStatus status, const char*, size_t, void* user) {
@@ -556,6 +559,25 @@ extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nPresenceRequest)(
       !message.contains("user_id") || !message["user_id"].is_string() ||
       !message.contains("devices") || !message["devices"].is_array() ||
       !message.contains("subscribe") || message["subscribe"] != true) return false;
+  return MiniRtcSendSignalMessage(s->identity, bytes.data(), bytes.size()) == 0;
+}
+extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nAccountRequest)(
+    JNIEnv* env, jclass, jlong handle, jbyteArray data) {
+  auto* s = From(handle);
+  if (!s || !s->identity || s->stopping || !data) return false;
+  const auto size = env->GetArrayLength(data);
+  if (size <= 0 || size > 4096) return false;
+  std::string bytes(size, '\0');
+  env->GetByteArrayRegion(data, 0, size, reinterpret_cast<jbyte*>(bytes.data()));
+  if (env->ExceptionCheck()) return false;
+  auto message = json::parse(bytes, nullptr, false);
+  if (!message.is_object() || !message.contains("type") || !message["type"].is_string()) return false;
+  // 只放行账号协议的请求类型；请求内容含密码或令牌，不写日志。
+  static const char* const kTypes[] = {"account_login", "account_register", "account_devices",
+                                       "account_logout", "account_change_password",
+                                       "account_remove_device"};
+  const auto type = message["type"].get<std::string>();
+  if (std::find(std::begin(kTypes), std::end(kTypes), type) == std::end(kTypes)) return false;
   return MiniRtcSendSignalMessage(s->identity, bytes.data(), bytes.size()) == 0;
 }
 extern "C" JNIEXPORT jboolean JNICALL JNI_METHOD(nClipboard)(

@@ -1,13 +1,16 @@
 #ifndef _WIN32
 #include "terminal_io.h"
 #include <cerrno>
+#include <cstdlib>
 #include <cstring>
 #include <fcntl.h>
 #include <poll.h>
 #include <stdexcept>
 #include <sys/ioctl.h>
 #include <sys/mman.h>
+#include <pwd.h>
 #include <sys/select.h>
+#include <sys/stat.h>
 #include <termios.h>
 #include <unistd.h>
 
@@ -176,7 +179,7 @@ RawTerminal::~RawTerminal() {
   tcflush(state_->fd, TCIFLUSH);
   fcntl(state_->fd, F_SETFL, state_->flags);
 }
-std::string Password() {
+std::string Password(const char *prompt) {
   int fd = open("/dev/tty", O_RDWR | O_NOCTTY);
   if (fd < 0)
     throw std::runtime_error("password requires an interactive TTY");
@@ -199,8 +202,7 @@ std::string Password() {
   if (tcsetattr(fd, TCSAFLUSH, &mode))
     throw std::runtime_error("cannot disable password echo");
   restore.active = true;
-  const char prompt[] = "Remote password: ";
-  write(fd, prompt, sizeof(prompt) - 1);
+  write(fd, prompt, std::strlen(prompt));
   std::string result;
   while (!interrupted) {
     if (!WaitReadable(fd, 100))
@@ -223,6 +225,97 @@ std::string Logs() {
   if (!dir)
     throw std::runtime_error("cannot create private log directory");
   return dir;
+}
+std::string ConfigDir() {
+  std::string base;
+#ifdef __APPLE__
+  const char *home = std::getenv("HOME");
+  if (!home || !*home) {
+    if (auto *entry = getpwuid(getuid()))
+      home = entry->pw_dir;
+  }
+  if (!home || !*home)
+    throw std::runtime_error("cannot locate the home directory");
+  base = std::string(home) + "/Library/Application Support";
+#else
+  const char *xdg = std::getenv("XDG_CONFIG_HOME");
+  if (xdg && xdg[0] == '/') {
+    base = xdg;
+  } else {
+    const char *home = std::getenv("HOME");
+    if (!home || !*home) {
+      if (auto *entry = getpwuid(getuid()))
+        home = entry->pw_dir;
+    }
+    if (!home || !*home)
+      throw std::runtime_error("cannot locate the home directory");
+    base = std::string(home) + "/.config";
+  }
+#endif
+  return base + "/crossdesk-cli";
+}
+bool ReadPrivateFile(const std::string &path, std::string &content) {
+  int fd = open(path.c_str(), O_RDONLY | O_CLOEXEC);
+  if (fd < 0) {
+    if (errno == ENOENT || errno == ENOTDIR)
+      return false;
+    throw std::runtime_error("cannot open configuration file");
+  }
+  struct Closer {
+    int fd;
+    ~Closer() { close(fd); }
+  } guard{fd};
+  struct stat info{};
+  if (fstat(fd, &info) || !S_ISREG(info.st_mode) || info.st_size > 1024 * 1024)
+    throw std::runtime_error("configuration file is unreadable or too large");
+  content.clear();
+  char buffer[4096];
+  for (;;) {
+    auto n = read(fd, buffer, sizeof(buffer));
+    if (n < 0 && errno == EINTR)
+      continue;
+    if (n < 0)
+      throw std::runtime_error("cannot read configuration file");
+    if (n == 0)
+      return true;
+    content.append(buffer, size_t(n));
+    if (content.size() > 1024 * 1024)
+      throw std::runtime_error("configuration file is too large");
+  }
+}
+void WritePrivateFile(const std::string &path, const std::string &content) {
+  // 逐级创建父目录（0700），已存在的目录保持原权限。
+  const auto slash = path.find_last_of('/');
+  if (slash != std::string::npos && slash > 0) {
+    for (size_t at = 1; at <= slash; ++at) {
+      if (at != slash && path[at] != '/')
+        continue;
+      const auto directory = path.substr(0, at);
+      if (mkdir(directory.c_str(), 0700) && errno != EEXIST)
+        throw std::runtime_error("cannot create configuration directory");
+    }
+  }
+  const auto temporary = path + ".tmp" + std::to_string(getpid());
+  int fd = open(temporary.c_str(), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC,
+                0600);
+  if (fd < 0)
+    throw std::runtime_error("cannot write configuration file");
+  bool ok = fchmod(fd, 0600) == 0;
+  size_t offset = 0;
+  while (ok && offset < content.size()) {
+    auto n = write(fd, content.data() + offset, content.size() - offset);
+    if (n < 0 && errno == EINTR)
+      continue;
+    ok = n > 0;
+    if (ok)
+      offset += size_t(n);
+  }
+  ok = ok && fsync(fd) == 0;
+  close(fd);
+  if (!ok || rename(temporary.c_str(), path.c_str()) != 0) {
+    unlink(temporary.c_str());
+    throw std::runtime_error("cannot save configuration file");
+  }
 }
 } // namespace crossdesk::cli
 #endif

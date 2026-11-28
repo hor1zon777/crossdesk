@@ -401,6 +401,8 @@ export component MainWindow inherits Window {
     in property <bool> account-busy: false;
     in property <string> account-username;
     in property <string> account-error;
+    in property <string> account-notice;
+    in-out property <bool> account-change-password-open: false;
     in property <[AccountDevice]> account-devices;
     in-out property <bool> account-register-mode: false;
     in-out property <string> account-username-input;
@@ -410,6 +412,8 @@ export component MainWindow inherits Window {
     callback account-logout();
     callback account-refresh();
     callback account-clear-error();
+    callback account-change-password(string, string, string);
+    callback account-remove-device(string);
     out property <length> recent-preview-width: 600px;
     out property <length> recent-preview-height: 292px;
     in property <[string]> recent-groups: [GalleryStrings.texts[57], GalleryStrings.texts[31]];
@@ -1744,6 +1748,8 @@ export component MainWindow inherits Window {
                             busy: root.account-busy;
                             username: root.account-username;
                             error-text: root.account-error;
+                            notice-text: root.account-notice;
+                            change-password-open <=> root.account-change-password-open;
                             devices: root.account-devices;
                             register-mode <=> root.account-register-mode;
                             username-input <=> root.account-username-input;
@@ -1755,6 +1761,10 @@ export component MainWindow inherits Window {
                             logout => { root.account-logout(); }
                             refresh => { root.account-refresh(); }
                             clear-error => { root.account-clear-error(); }
+                            change-password(old-password, new-password, confirm) => {
+                                root.account-change-password(old-password, new-password, confirm);
+                            }
+                            remove-device(id) => { root.account-remove-device(id); }
                             connect-device(id) => {
                                 root.copy-feedback = CopyFeedback.idle;
                                 root.recent-connect(id);

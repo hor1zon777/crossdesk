@@ -1,4 +1,5 @@
 #include "terminal_io.h"
+#include "account_commands.h"
 #include "agent.h"
 #include <algorithm>
 #include <cerrno>
@@ -325,12 +326,14 @@ std::string WaitingScreen(const Viewport &v, const std::string &title,
 }
 int View(SessionOptions options, const std::string &device,
          const std::string &renderer, bool control, int fd, AnsiDetail detail,
-         double zoom, bool native, double cell_aspect, bool fps_explicit) {
+         double zoom, bool native, double cell_aspect, bool fps_explicit,
+         std::optional<std::string> preset_password = std::nullopt) {
   if (!IsTty(0) || !IsTty(fd) || Env("TERM") == "dumb")
     throw std::runtime_error(
         "connecting needs an interactive ANSI terminal; use "
         "bridge --stdio for a host");
-  auto password = Password();
+  // 账号令牌连接不需要提示；否则从终端无回显读取设备密码。
+  auto password = preset_password ? std::move(*preset_password) : Password();
   if (interrupted)
     return 130;
   Tty tty(0, fd);
@@ -1031,9 +1034,10 @@ int Bridge(int fd, SessionOptions options, int password_fd) {
 const char *help = R"(crossdesk-cli <9-digit-device-id> [--renderer auto|ansi|kitty|sixel] [--fps 1..30]
                [--display 0..63] [--control] [--server host] [--port 9099]
                [--quality low|balanced|high|ultra] [--ansi-detail quadrant|half] [--zoom 1..32|native]
-               [--cell-aspect auto|0.2..2]
+               [--cell-aspect auto|0.2..2] [--no-account]
 crossdesk-cli view <9-digit-device-id> [options] (compatibility alias)
 crossdesk-cli doctor [--json]
+crossdesk-cli account <login|logout|status|devices|passwd|remove> [options] (see below)
 crossdesk-cli bridge --stdio [--password-fd 3] [--server host] [--port 9099]
 crossdesk-cli agent --stdio [--password-fd 3] [--video-ws] [--server host] [--port 9099]
 
@@ -1064,7 +1068,7 @@ int main(int argc, char **argv) {
     std::setlocale(LC_ALL, "");
     InitializeIo();
     if (argc < 2 || std::string(argv[1]) == "--help") {
-      std::cout << help;
+      std::cout << help << AccountHelp();
       return 0;
     }
     std::string command = argv[1];
@@ -1101,6 +1105,8 @@ int main(int argc, char **argv) {
       std::cout << d.dump(argc == 3 ? -1 : 2) << "\n";
       return 0;
     }
+    if (command == "account")
+      return AccountCommand(argc, argv, 2);
     int i = 2;
     if (command != "view" && command != "bridge" && command != "agent") {
       if (command.find_first_not_of("0123456789") != std::string::npos)
@@ -1114,6 +1120,7 @@ int main(int argc, char **argv) {
     AnsiDetail detail = AnsiDetail::Quadrant;
     double zoom = 1, cell_aspect = 0;
     bool control = false, stdio = false, native = false, fps_explicit = false;
+    bool no_account = false;
     int secret_fd = 3;
     bool video_websocket = false;
     if (command == "agent") options.fps = 30;
@@ -1136,6 +1143,8 @@ int main(int argc, char **argv) {
       std::string a = argv[i];
       if (a == "--control" && command == "view")
         control = true;
+      else if (a == "--no-account" && command == "view")
+        no_account = true;
       else if (a == "--stdio" && command != "view")
         stdio = true;
       else if (a == "--video-ws" && command == "agent")
@@ -1206,10 +1215,31 @@ int main(int argc, char **argv) {
                      .dump()
               << "\n";
     try {
-      return command == "view" ? View(options, device, renderer, control,
-                                      output.value, detail, zoom, native,
-                                      cell_aspect, fps_explicit)
-                               : command == "agent"
+      if (command == "view") {
+        const auto run = [&](std::optional<std::string> password) {
+          return View(options, device, renderer, control, output.value, detail,
+                      zoom, native, cell_aspect, fps_explicit,
+                      std::move(password));
+        };
+        // 已登录账号时先用 "acct-v1:<令牌>" 连接同账号设备；服务器不认可
+        // （目标不在账号内或令牌失效）时回落到原有的设备密码提示，且只回落一次。
+        if (!no_account) {
+          if (auto join = StoredJoinPassword(options.host, options.port)) {
+            try {
+              return run(std::move(join));
+            } catch (const std::runtime_error &e) {
+              if (std::string(e.what()) != "incorrect_password")
+                throw;
+              const std::string note =
+                  "This device is not covered by your signed-in account (or "
+                  "the sign-in expired); enter the device password.\r\n";
+              Write(output.value, note.data(), note.size());
+            }
+          }
+        }
+        return run(std::nullopt);
+      }
+      return command == "agent"
                                      ? Agent(output.value, options, secret_fd, video_websocket)
                                      : Bridge(output.value, options, secret_fd);
     } catch (const std::exception &e) {

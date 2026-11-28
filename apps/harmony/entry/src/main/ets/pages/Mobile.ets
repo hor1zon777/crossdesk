@@ -5,6 +5,7 @@ import { MobileRemoteView } from '../mobile/MobileRemoteView';
 import { MobileTheme, MobileSegment, MobileIcon, MobileIconButton, MobilePrimaryButton } from '../mobile/MobileWidgets';
 import { RecentDevice } from '../mobile/MobileStore';
 import { AnnouncementItem } from '../mobile/AnnouncementInbox';
+import { AccountDevice } from '../mobile/AccountState';
 import { AnnouncementSpan, announcementSpans } from '../mobile/AnnouncementText';
 import { util } from '@kit.ArkTS';
 import { KeyboardAvoidMode } from '@kit.ArkUI';
@@ -34,6 +35,15 @@ struct Mobile {
   @State private groupToDelete: string = '';
   private groupDeleteScope: string = '';
   @State private refreshing: boolean = false;
+  @State private accountName: string = '';
+  @State private accountPassword: string = '';
+  @State private accountConfirm: string = '';
+  @State private accountRegistering: boolean = false;
+  @State private accountCurrent: string = '';
+  @State private accountNext: string = '';
+  @State private accountNextConfirm: string = '';
+  @State private accountRemoveId: string = '';
+  private accountRemoveTimer: number = -1;
   @State private licenses: LicenseComponent[] = [];
   @State private component: LicenseComponent | undefined = undefined;
   @State private source: SourceMetadata | undefined = undefined;
@@ -58,6 +68,8 @@ struct Mobile {
     this.back(); return true;
   }
   private navigate(page: string): void {
+    if (this.state.page === 'account' && page !== 'account') this.leaveAccount();
+    if (page === 'account' && this.state.page !== 'account') this.controller?.accountRefresh();
     if (page === 'settings') {
       this.editingServer = this.state.server; this.editingPort = this.state.port;
       this.customServer = this.state.server !== 'api.crossdesk.cn' || this.state.port !== '9099';
@@ -76,6 +88,7 @@ struct Mobile {
     switch (this.state.page) {
       case 'settings': return tr("设置"); case 'privacy': return tr("隐私与授权");
       case 'about': return tr("关于 CrossDesk"); case 'licenses': return tr("开源组件"); case 'component': return this.component?.name ?? '';
+      case 'account': return tr("我的账号");
       case 'source': return tr("源码与构建说明"); case 'announcements': return tr("通知公告"); case 'announcement': return tr("公告详情");
       case 'document': return this.state.documentTitle; default: return '';
     }
@@ -98,6 +111,9 @@ struct Mobile {
     return saved;
   }
   private dismissModal(): void {
+    if (this.state.modal === 'accountPassword') {
+      this.accountCurrent = ''; this.accountNext = ''; this.accountNextConfirm = ''; this.controller?.accountClearMessage();
+    }
     if (this.state.modal === 'privacyUnlock') this.controller?.dismissPrivacyUnlock();
     if (this.state.modal === 'password') { this.state.password = ''; this.showPassword = false; }
     this.previewToggle = this.state.previews; this.state.modal = '';
@@ -111,6 +127,49 @@ struct Mobile {
     if (modal === 'delete') this.controller?.deleteRecent(this.recentId);
     if (modal === 'deleteGroup') this.controller?.deleteGroup(this.groupDeleteScope, this.groupToDelete);
     if (modal === 'deleteAnnouncement' && this.state.announcement) { this.controller?.inbox.dismiss(this.state.announcement); this.navigate('announcements'); }
+  }
+  // 离开账号页时清空表单与待确认的移除操作，不在内存里保留密码输入。
+  private leaveAccount(): void {
+    this.accountPassword = ''; this.accountConfirm = ''; this.accountRemoveId = '';
+    if (this.accountRemoveTimer >= 0) { clearTimeout(this.accountRemoveTimer); this.accountRemoveTimer = -1; }
+    this.controller?.accountClearMessage();
+  }
+  private submitAccount(): void {
+    if (this.controller?.accountSubmit(this.accountName, this.accountPassword, this.accountConfirm, this.accountRegistering)) {
+      this.accountPassword = ''; this.accountConfirm = '';
+    }
+  }
+  private switchAccountMode(): void {
+    this.accountRegistering = !this.accountRegistering; this.accountPassword = ''; this.accountConfirm = '';
+    this.controller?.accountClearMessage();
+  }
+  private openAccountPassword(): void {
+    this.accountCurrent = ''; this.accountNext = ''; this.accountNextConfirm = '';
+    this.controller?.accountClearMessage(); this.state.modal = 'accountPassword';
+  }
+  private submitPasswordChange(): void {
+    if (this.controller?.accountChangePassword(this.accountCurrent, this.accountNext, this.accountNextConfirm)) {
+      this.accountCurrent = ''; this.accountNext = ''; this.accountNextConfirm = '';
+    }
+  }
+  // 移除设备分两步：第一次点击变为“确认移除”，5 秒内再次点击才真正发送。
+  private removeAccountDevice(id: string): void {
+    if (this.accountRemoveTimer >= 0) { clearTimeout(this.accountRemoveTimer); this.accountRemoveTimer = -1; }
+    if (this.accountRemoveId === id) { this.accountRemoveId = ''; this.controller?.accountRemove(id); return; }
+    this.accountRemoveId = id;
+    this.accountRemoveTimer = setTimeout(() => { this.accountRemoveId = ''; this.accountRemoveTimer = -1; }, 5000);
+  }
+  private connectAccountDevice(id: string): void {
+    this.accountRemoveId = '';
+    this.controller?.connectAccountDevice(id);
+  }
+  private accountPlatform(device: AccountDevice): string {
+    return device.platform === 'windows' ? 'Windows' : device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : '';
+  }
+  private accountDeviceTitle(device: AccountDevice): string { return device.name || this.formatId(device.id); }
+  private accountDeviceDetail(device: AccountDevice): string {
+    const platform = this.accountPlatform(device);
+    return platform ? `ID ${this.formatId(device.id)} · ${platform}` : `ID ${this.formatId(device.id)}`;
   }
   @Builder
   SectionTitle(label: string) {
@@ -304,6 +363,7 @@ struct Mobile {
           }
         }.padding({ left: 11, right: 11 }).height(34).backgroundColor(Color.White).borderRadius(17).onClick(() => this.controller?.reconnect())
         Blank()
+        MobileIconButton({ icon: 'user', label: tr("我的账号"), action: () => this.navigate('account') })
         Stack({ alignContent: Alignment.TopEnd }) {
           MobileIconButton({ icon: 'envelope', label: tr("通知公告"), action: () => this.navigate('announcements') })
           if (this.state.unread > 0) {
@@ -485,11 +545,127 @@ struct Mobile {
     }.width('100%')
   }
   @Builder
+  AccountInput(value: string, hint: string, secret: boolean, limit: number, change: (value: string) => void) {
+    TextInput({ text: value, placeholder: hint }).type(secret ? InputType.Password : InputType.Normal)
+      .maxLength(limit).fontSize(17).height(48).borderRadius(12).backgroundColor(MobileTheme.background)
+      .onChange(change)
+  }
+  @Builder
+  AccountMessage() {
+    if (this.state.accountBusy) {
+      Row({ space: 8 }) {
+        LoadingProgress().width(20).height(20).color(MobileTheme.blue)
+        Text(tr("请稍候…")).fontSize(13).fontColor(MobileTheme.secondary)
+      }.width('100%')
+    }
+    if (this.state.accountError) {
+      Text(this.state.accountError).fontSize(13).lineHeight(19).fontColor(MobileTheme.red).width('100%')
+    }
+    if (this.state.accountNotice) {
+      Text(this.state.accountNotice).fontSize(13).lineHeight(19).fontColor(MobileTheme.green).width('100%')
+    }
+  }
+  @Builder
+  AccountSignIn() {
+    Column() {
+      this.SectionTitle(this.accountRegistering ? tr("注册账号") : tr("登录账号"))
+      Column({ space: 10 }) {
+        this.AccountInput(this.accountName, tr("用户名"), false, 32, (value: string) => { this.accountName = value; })
+        Text(tr("3–32 位字母、数字或 _ . @ -")).fontSize(12).fontColor(MobileTheme.secondary).width('100%')
+        this.AccountInput(this.accountPassword, this.accountRegistering ? tr("至少 8 位") : tr("密码"), true, 128,
+          (value: string) => { this.accountPassword = value; })
+        if (this.accountRegistering) {
+          this.AccountInput(this.accountConfirm, tr("确认密码"), true, 128, (value: string) => { this.accountConfirm = value; })
+        }
+        this.AccountMessage()
+        if (this.accountRegistering) {
+          MobilePrimaryButton({ label: tr("注册"), available: !this.state.accountBusy, action: () => this.submitAccount() })
+        } else {
+          MobilePrimaryButton({ label: tr("登录"), available: !this.state.accountBusy, action: () => this.submitAccount() })
+        }
+        Button(this.accountRegistering ? tr("已有账号？去登录") : tr("没有账号？立即注册"), { type: ButtonType.Normal })
+          .fontSize(14).fontColor(MobileTheme.blue).backgroundColor(Color.Transparent).height(44).width('100%')
+          .onClick(() => this.switchAccountMode())
+      }.padding(16).width('100%').backgroundColor(Color.White).borderRadius(18).border({ width: 0.5, color: MobileTheme.line })
+      this.Footer(tr("同一账号下的设备可以互相查看并直接控制，无需输入设备 ID 和密码。"))
+      if (this.state.signal !== 1) { this.Footer(tr("未连接到信令服务器。")) }
+    }.width('100%')
+  }
+  @Builder
+  AccountDeviceRow(device: AccountDevice) {
+    Column({ space: 8 }) {
+      Row({ space: 12 }) {
+        MobileIcon({ name: 'display', iconExtent: 24, color: device.online ? MobileTheme.blue : MobileTheme.secondary })
+        Column({ space: 4 }) {
+          Text(this.accountDeviceTitle(device)).fontSize(16).fontWeight(600).fontColor(MobileTheme.ink).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+          Text(this.accountDeviceDetail(device)).fontSize(12).fontColor(MobileTheme.secondary).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+          Row({ space: 6 }) {
+            Row() {}.width(6).height(6).borderRadius(3).backgroundColor(device.online ? MobileTheme.green : '#B7B7BD')
+            Text(device.online ? tr("在线") : tr("离线")).fontSize(12).fontColor(device.online ? MobileTheme.green : MobileTheme.secondary)
+            if (device.self) { Text(tr("本机")).fontSize(12).fontColor(MobileTheme.secondary) }
+          }
+        }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        Column() {
+          MobilePrimaryButton({ label: tr("连接"), buttonHeight: 40,
+            available: device.online && !device.self && !this.state.connecting && !this.state.ready,
+            action: () => this.connectAccountDevice(device.id) })
+        }.width(88)
+      }.width('100%')
+      Row() {
+        Blank()
+        Button(this.accountRemoveId === device.id ? tr("确认移除") : tr("移除"), { type: ButtonType.Normal })
+          .fontSize(13).fontColor(MobileTheme.red).height(36).padding({ left: 12, right: 12 })
+          .backgroundColor(this.accountRemoveId === device.id ? '#FDECEA' : Color.Transparent)
+          .enabled(!this.state.accountBusy).onClick(() => this.removeAccountDevice(device.id))
+      }.width('100%')
+    }.padding(16).width('100%').backgroundColor(Color.White).borderRadius(18).border({ width: 0.5, color: MobileTheme.line })
+  }
+  @Builder
+  AccountOverview() {
+    Column({ space: 12 }) {
+      Column() {
+        Row({ space: 12 }) {
+          MobileIcon({ name: 'user', iconExtent: 28, color: MobileTheme.blue })
+          Column({ space: 4 }) {
+            Text(this.state.accountUsername).fontSize(18).fontWeight(600).fontColor(MobileTheme.ink).maxLines(1)
+              .textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+            Text(tr("已登录")).fontSize(12).fontColor(MobileTheme.green)
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        }.width('100%').padding(16)
+        this.Rule()
+        this.SettingRow(tr("修改密码"), '', () => this.openAccountPassword())
+        this.Rule()
+        this.Action(tr("退出登录"), () => this.controller?.accountLogout(), true)
+      }.width('100%').backgroundColor(Color.White).borderRadius(18).clip(true).border({ width: 0.5, color: MobileTheme.line })
+      this.AccountMessage()
+      Row() {
+        Text(tr("账号下的设备")).fontSize(13).fontColor(MobileTheme.secondary).layoutWeight(1)
+        if (this.state.accountRefreshing) { LoadingProgress().width(18).height(18).color(MobileTheme.blue) }
+      }.width('100%').padding({ left: 16, right: 16, top: 12 })
+      if (!this.state.accountLoaded && !this.state.accountError) {
+        Text(tr("请稍候…")).fontSize(14).fontColor(MobileTheme.secondary).width('100%').textAlign(TextAlign.Center).padding(24)
+      } else if (this.state.accountDevices.length === 0) {
+        Text(tr("在其他设备上登录同一账号后，它们会显示在这里。")).fontSize(14).lineHeight(21).fontColor(MobileTheme.secondary)
+          .width('100%').textAlign(TextAlign.Center).padding(24)
+      }
+      ForEach(this.state.accountDevices, (device: AccountDevice) => {
+        this.AccountDeviceRow(device)
+      }, (device: AccountDevice) => `${device.id}:${device.name}:${device.online}:${device.self}:${this.accountRemoveId === device.id}:${this.state.connecting}:${this.state.accountBusy}`)
+    }.width('100%')
+  }
+  @Builder
+  Account() {
+    if (this.state.accountLoggedIn) { this.AccountOverview() } else { this.AccountSignIn() }
+  }
+  @Builder
   Content() {
     if (this.state.page === 'settings') { this.Settings() }
     else if (this.state.page === 'privacy') { this.Privacy() }
     else if (this.state.page === 'about') { this.About() }
     else if (this.state.page === 'announcements') { this.Announcements() }
+    else if (this.state.page === 'account') { this.Account() }
     else if (this.state.page === 'announcement') {
       Column({ space: 16 }) {
         Text(this.state.announcement?.title ?? '').fontSize(24).fontWeight(600).width('100%').copyOption(CopyOptions.LocalDevice)
@@ -725,6 +901,18 @@ struct Mobile {
       this.Action(tr("删除记录"), () => this.state.modal = 'delete', true)
       this.Rule()
       this.Action(tr("取消"), () => this.dismissModal())
+    } else if (this.state.modal === 'accountPassword') {
+      Column({ space: 12 }) {
+        this.SheetHeader(tr("修改密码"))
+        this.AccountInput(this.accountCurrent, tr("当前密码"), true, 128, (value: string) => { this.accountCurrent = value; })
+        this.AccountInput(this.accountNext, tr("新密码"), true, 128, (value: string) => { this.accountNext = value; })
+        this.AccountInput(this.accountNextConfirm, tr("确认新密码"), true, 128, (value: string) => { this.accountNextConfirm = value; })
+        this.AccountMessage()
+        Row({ space: 12 }) {
+          Column() { this.Action(tr("取消"), () => this.dismissModal()) }.layoutWeight(1)
+          Column() { MobilePrimaryButton({ label: tr("保存"), available: !this.state.accountBusy, action: () => this.submitPasswordChange() }) }.layoutWeight(1)
+        }.width('100%')
+      }.padding(20).width('100%')
     } else if (this.state.modal === 'recentGroups' || this.state.modal === 'recentName') {
       Column({ space: 12 }) {
         this.SheetHeader(this.state.modal === 'recentGroups' ? tr("修改分组") : tr("修改名称"), this.recentTitle() + ' · ID ' + this.recentId)
@@ -799,6 +987,8 @@ struct Mobile {
               .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
             if (this.state.page === 'announcements') {
               MobileIconButton({ icon: 'refresh', label: tr("刷新公告"), iconExtent: 44, iconSize: 22, action: () => this.controller?.inbox.refresh() })
+            } else if (this.state.page === 'account' && this.state.accountLoggedIn) {
+              MobileIconButton({ icon: 'refresh', label: tr("刷新"), iconExtent: 44, iconSize: 22, action: () => this.controller?.accountRefresh() })
             } else { Blank().width(44) }
           }.width('100%').constraintSize({ maxWidth: 720 }).height(56).padding({ left: 12, right: 12 })
           if (this.state.page === 'announcements') {

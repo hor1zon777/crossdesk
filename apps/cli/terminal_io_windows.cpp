@@ -403,7 +403,7 @@ RawTerminal::RawTerminal(int input, int output) {
   console_output = output;
 }
 RawTerminal::~RawTerminal() = default;
-std::string Password() {
+std::string Password(const char *prompt) {
   HANDLE input = CreateFileW(L"CONIN$", GENERIC_READ | GENERIC_WRITE,
                              FILE_SHARE_READ | FILE_SHARE_WRITE, nullptr,
                              OPEN_EXISTING, 0, nullptr);
@@ -435,7 +435,8 @@ std::string Password() {
     throw std::runtime_error("cannot disable password echo");
   restore.active = true;
   DWORD count;
-  WriteConsoleW(output, L"Remote password: ", 17, &count, nullptr);
+  const auto text = Wide(prompt);
+  WriteConsoleW(output, text.data(), DWORD(text.size()), &count, nullptr);
   std::wstring value;
   while (!interrupted) {
     if (WaitForSingleObject(input, 100) != WAIT_OBJECT_0)
@@ -494,6 +495,97 @@ std::string Logs() {
       break;
   }
   throw std::runtime_error("cannot create private log directory");
+}
+std::string ConfigDir() {
+  std::wstring base;
+  for (const wchar_t *name : {L"APPDATA", L"USERPROFILE"}) {
+    wchar_t value[MAX_PATH + 1];
+    DWORD size = GetEnvironmentVariableW(name, value, MAX_PATH + 1);
+    if (size && size <= MAX_PATH) {
+      base = value;
+      if (std::wstring(name) == L"USERPROFILE")
+        base += L"\\AppData\\Roaming";
+      break;
+    }
+  }
+  if (base.empty())
+    throw std::runtime_error("cannot locate the user configuration directory");
+  return Utf8(base + L"\\crossdesk-cli");
+}
+bool ReadPrivateFile(const std::string &path, std::string &content) {
+  HANDLE file = CreateFileW(Wide(path).c_str(), GENERIC_READ, FILE_SHARE_READ,
+                            nullptr, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL,
+                            nullptr);
+  if (file == INVALID_HANDLE_VALUE) {
+    const auto error = GetLastError();
+    if (error == ERROR_FILE_NOT_FOUND || error == ERROR_PATH_NOT_FOUND)
+      return false;
+    throw std::runtime_error("cannot open configuration file");
+  }
+  struct Closer {
+    HANDLE h;
+    ~Closer() { CloseHandle(h); }
+  } guard{file};
+  LARGE_INTEGER size{};
+  if (!GetFileSizeEx(file, &size) || size.QuadPart > 1024 * 1024)
+    throw std::runtime_error("configuration file is unreadable or too large");
+  content.assign(size_t(size.QuadPart), '\0');
+  size_t offset = 0;
+  while (offset < content.size()) {
+    DWORD read = 0;
+    if (!ReadFile(file, content.data() + offset,
+                  DWORD(std::min<size_t>(content.size() - offset, 1 << 20)),
+                  &read, nullptr) ||
+        !read)
+      throw std::runtime_error("cannot read configuration file");
+    offset += read;
+  }
+  return true;
+}
+void WritePrivateFile(const std::string &path, const std::string &content) {
+  const auto target = Wide(path);
+  // 父目录不存在时创建（只创建最后一层；%APPDATA% 本身属于当前用户）。
+  const auto slash = target.find_last_of(L"\\/");
+  if (slash != std::wstring::npos) {
+    const auto directory = target.substr(0, slash);
+    if (!CreateDirectoryW(directory.c_str(), nullptr) &&
+        GetLastError() != ERROR_ALREADY_EXISTS)
+      throw std::runtime_error("cannot create configuration directory");
+  }
+  PSECURITY_DESCRIPTOR descriptor = nullptr;
+  // 受保护的 DACL：仅 SYSTEM 与文件所有者可访问，不继承父目录权限。
+  if (!ConvertStringSecurityDescriptorToSecurityDescriptorW(
+          L"D:P(A;;FA;;;SY)(A;;FA;;;OW)", SDDL_REVISION_1, &descriptor,
+          nullptr))
+    throw std::runtime_error("cannot secure configuration file");
+  struct Release {
+    PSECURITY_DESCRIPTOR p;
+    ~Release() { LocalFree(p); }
+  } release{descriptor};
+  SECURITY_ATTRIBUTES security{sizeof(SECURITY_ATTRIBUTES), descriptor, FALSE};
+  const auto temporary =
+      target + L".tmp" + std::to_wstring(GetCurrentProcessId());
+  HANDLE file = CreateFileW(temporary.c_str(), GENERIC_WRITE, 0, &security,
+                            CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, nullptr);
+  if (file == INVALID_HANDLE_VALUE)
+    throw std::runtime_error("cannot write configuration file");
+  bool ok = true;
+  size_t offset = 0;
+  while (ok && offset < content.size()) {
+    DWORD written = 0;
+    ok = WriteFile(file, content.data() + offset,
+                   DWORD(std::min<size_t>(content.size() - offset, 1 << 20)),
+                   &written, nullptr) &&
+         written;
+    offset += written;
+  }
+  ok = ok && FlushFileBuffers(file);
+  CloseHandle(file);
+  if (!ok || !MoveFileExW(temporary.c_str(), target.c_str(),
+                          MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
+    DeleteFileW(temporary.c_str());
+    throw std::runtime_error("cannot save configuration file");
+  }
 }
 } // namespace crossdesk::cli
 #endif

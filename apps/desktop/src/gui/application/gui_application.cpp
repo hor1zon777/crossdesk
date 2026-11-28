@@ -1173,7 +1173,7 @@ struct GuiApplication::SlintUi {
   int account_language = -1;
   bool account_signal_online = false;
   bool account_was_logged_in = false;
-  std::string account_local_error, account_connected;
+  std::string account_local_error, account_connected, account_server;
   std::chrono::steady_clock::time_point account_next_refresh{};
   // Share the window shell and dialogs, but keep each component's UI state and
   // native window independent. Only the wall instance ever uses gallery mode.
@@ -1976,6 +1976,25 @@ void GuiApplication::BindMainCallbacks(bool gallery_window) {
   main->on_account_logout([this] {
     ui_->account_local_error.clear();
     SendAccountRequest(account_.Logout());
+  });
+  main->on_account_change_password([this](slint::SharedString old_password,
+                                          slint::SharedString new_password,
+                                          slint::SharedString confirm) {
+    const std::string secret(new_password);
+    const auto local_error = [this](const char* code) {
+      ui_->account_local_error = code;
+      ui_->account_version = UINT64_MAX;
+      SyncAccount();
+    };
+    if (std::string(old_password).empty()) return local_error("AUTHENTICATION_FAILED");
+    if (secret.size() < 8 || secret.size() > 128) return local_error("INVALID_PASSWORD");
+    if (secret != std::string(confirm)) return local_error("PASSWORD_MISMATCH");
+    ui_->account_local_error.clear();
+    SendAccountRequest(account_.ChangePassword(std::string(old_password), secret));
+  });
+  main->on_account_remove_device([this](slint::SharedString id) {
+    ui_->account_local_error.clear();
+    SendAccountRequest(account_.RemoveDevice(std::string(id)));
   });
   main->on_account_refresh([this] {
     account_refresh_needed_ = true;
@@ -3701,13 +3720,79 @@ std::string GuiApplication::AccountErrorText(const std::string& code) const {
   else if (code == "DEVICE_KEY_REQUIRED") text = "当前服务器或设备身份不支持账号功能。";
   else if (code == "TIMEOUT") text = "服务器无响应，可能尚不支持账号功能。";
   else if (code == "SIGNAL_DISCONNECTED") text = "未连接到信令服务器。";
+  else if (code == "ACCOUNT_SESSION_INVALID" || code == "NOT_SIGNED_IN")
+    text = "登录已过期，请重新登录。";
+  else if (code == "DEVICE_NOT_FOUND") text = "该设备已不在此账号下。";
+  else if (code == "PASSWORD_CHANGED") text = "密码已修改。";
+  else if (code == "DEVICE_REMOVED") text = "设备已从账号移除。";
   return localization::Literal(text, localization_language_index_);
+}
+
+AccountState::Credential GuiApplication::LoadAccountCredential(
+    const std::string& server) const {
+  std::ifstream file(std::filesystem::path(cache_path_) / "account.json");
+  if (!file) return {};
+  const auto data = nlohmann::json::parse(file, nullptr, false);
+  if (!data.is_object() || !data.contains("servers") || !data["servers"].is_object())
+    return {};
+  const auto entry = data["servers"].find(server);
+  if (entry == data["servers"].end() || !entry->is_object()) return {};
+  return {entry->value("username", ""), entry->value("token", "")};
+}
+
+void GuiApplication::SaveAccountCredential(
+    const std::string& server, const AccountState::Credential& credential) const {
+  const auto path = std::filesystem::path(cache_path_) / "account.json";
+  nlohmann::json data = nlohmann::json::object();
+  if (std::ifstream file(path); file) {
+    data = nlohmann::json::parse(file, nullptr, false);
+    if (!data.is_object()) data = nlohmann::json::object();
+  }
+  if (!data.contains("servers") || !data["servers"].is_object())
+    data["servers"] = nlohmann::json::object();
+  if (credential.token.empty())
+    data["servers"].erase(server);
+  else
+    data["servers"][server] = {{"username", credential.username},
+                               {"token", credential.token}};
+  // 先写临时文件再替换，避免中途退出留下损坏的凭据文件。
+  const auto temporary = path.string() + ".tmp";
+  {
+    std::ofstream file(temporary, std::ios::binary | std::ios::trunc);
+    if (!file) {
+      LOG_WARN("Failed to save account credential");
+      return;
+    }
+    file << data.dump();
+  }
+  std::error_code error;
+  std::filesystem::rename(temporary, path, error);
+  if (error) {
+    std::filesystem::remove(path, error);
+    std::filesystem::rename(temporary, path, error);
+  }
+  if (error) LOG_WARN("Failed to replace account credential file");
+#ifndef _WIN32
+  std::filesystem::permissions(path, std::filesystem::perms::owner_read |
+                                         std::filesystem::perms::owner_write,
+                               std::filesystem::perm_options::replace, error);
+#endif
 }
 
 void GuiApplication::SyncAccount() {
   if (!ui_) return;
   const auto now = std::chrono::steady_clock::now();
   const bool online = signal_connected_.load() && peer_ != nullptr;
+  // 令牌只对签发它的信令服务器有效：启动或切换服务器时载入对应凭据。
+  const std::string server = std::string(params_.signal_server_ip) +
+                             ":" + std::to_string(params_.signal_server_port);
+  if (server != ui_->account_server) {
+    ui_->account_server = server;
+    account_.Restore(LoadAccountCredential(server));
+    account_refresh_needed_ = true;
+  }
+  if (AccountState::Credential credential; account_.TakeCredentialChange(&credential))
+    SaveAccountCredential(server, credential);
   // 连接成功、登录状态变化时立即刷新，平时每 60 秒刷新一次；在线状态由 presence 推送实时更新。
   if (online && (account_refresh_needed_.exchange(false) || now >= ui_->account_next_refresh)) {
     const auto payload = account_.Refresh(GetHostName()).dump();
@@ -3749,6 +3834,8 @@ void GuiApplication::SyncAccount() {
   main->set_account_username(UiText(state.username));
   main->set_account_error(UiText(AccountErrorText(
       ui_->account_local_error.empty() ? state.error : ui_->account_local_error)));
+  main->set_account_notice(UiText(AccountErrorText(state.notice)));
+  if (state.notice == "PASSWORD_CHANGED") main->set_account_change_password_open(false);
   std::vector<ui::AccountDevice> rows;
   for (const auto& device : state.devices) {
     ui::AccountDevice row;

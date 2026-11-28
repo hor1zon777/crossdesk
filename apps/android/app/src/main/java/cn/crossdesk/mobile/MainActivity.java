@@ -68,6 +68,17 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     private final java.util.List<Runnable> previewCards=new java.util.ArrayList<>();
     private final Runnable previewChanged=this::renderPreviews;
     private NativeSession session, signaling;
+    // 账号登录：令牌只保存在 SecretStore，并与信令服务器 host:port 绑定。
+    private final AccountState account=new AccountState();
+    private AccountPage accountPage;
+    private SecretStore accountSecrets;
+    private String accountServer="", connectedName="";
+    private boolean connectedViaAccount;
+    private final Runnable accountTick=new Runnable(){public void run(){
+        if(!account.isConnected())return;
+        account.maintain(android.os.SystemClock.elapsedRealtime());
+        mainHandler.postDelayed(this,1000);
+    }};
     private final android.net.ConnectivityManager.NetworkCallback signalingNetwork =
         new android.net.ConnectivityManager.NetworkCallback() {
             @Override public void onAvailable(android.net.Network network) {
@@ -121,6 +132,16 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         preferences=getSharedPreferences("settings",MODE_PRIVATE);host=preferences.getString("host","api.crossdesk.cn");port=preferences.getInt("port",9099);
         recentPresence.sender=ids->{if(signaling!=null&&!signaling.isClosed())signaling.presenceRequest(ids);};
         recentPresence.changed=this::renderRecentConnections;
+        accountSecrets=new SecretStore(this);
+        account.sender=request->{
+            NativeSession target=signaling;
+            if(target==null||target.isClosed()||signalState!=1)return false;
+            target.accountRequest(request,request.optString("request_id"));return true;
+        };
+        account.credentials=this::saveAccountCredential;
+        account.changed=()->{if(accountPage!=null)accountPage.render();};
+        accountPage=new AccountPage(this,ui,account,this::connectAccountDevice,this::settings);
+        syncAccountServer();
         remoteVersionCheck=new RemoteVersionCheck(this::showRemoteUpdate);
         appUpdates=new AppUpdateChecker(applicationVersion(),this::renderAppUpdates);
         previews=RemotePreviewStore.get(this);previews.addListener(previewChanged);previews.enforceConsent();
@@ -148,6 +169,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             else motion=navigatingBack||nextPage.equals("home")?PageHost.Motion.POP:PageHost.Motion.PUSH;
         }
         if(root!=null)hideKeyboard();page=nextPage;
+        if(accountPage!=null)accountPage.detach();
         // Remote controls own the IME inset. Android 11–14 otherwise also resize
         // the content, unlike Android 15's enforced edge-to-edge layout.
         if(android.os.Build.VERSION.SDK_INT>=30&&android.os.Build.VERSION.SDK_INT<35)getWindow().setDecorFitsSystemWindows(!dark);
@@ -194,7 +216,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             getWindow().getDecorView().setSystemUiVisibility(flags);
         }
     }
-    private EditText field(String hint,int type){
+    EditText field(String hint,int type){
         EditText v=new EditText(this);v.setHint(hint);v.setContentDescription(hint);v.setInputType(type);v.setSingleLine(true);v.setTextSize(17);v.setTextColor(INK);v.setHintTextColor(SECONDARY);
         v.setPadding(dp(14),0,dp(14),0);v.setBackground(ui.background(BACKGROUND,12));v.setImportantForAutofill(View.IMPORTANT_FOR_AUTOFILL_NO);return v;
     }
@@ -526,9 +548,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         window.setGravity(width>=600?Gravity.CENTER:Gravity.BOTTOM);
     }
     private String expectedHostKey = "";
-    private void begin(String id,String secret){begin(id,secret,false);}
-    private void begin(String id,String secret,boolean saved){
+    private void begin(String id,String secret){begin(id,secret,false,false);}
+    private void begin(String id,String secret,boolean saved){begin(id,secret,saved,false);}
+    private void begin(String id,String secret,boolean saved,boolean viaAccount){
         if (session != null) return;
+        connectedViaAccount=viaAccount;if(!viaAccount)connectedName="";
         videoWidth=videoHeight=0;enteredPictureInPicture=false;
         pictureInPicture.disconnect();updatePictureInPicture();
         remoteServiceAvailable=false;receivedFile=null;
@@ -592,6 +616,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
         if(session!=null){releaseKeys();session.close();session=null;}
         if(!foreground)stopSignaling();
+        connectedViaAccount=false;connectedName="";
         pendingPassword="";remoteClipboard="";hostPlatform="";displays=new JSONArray();ready=false;video=null;controls=null;getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
         if(closeWindow){finish();return;}
         home(reason);
@@ -599,6 +624,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void settings(){
         LinearLayout content=formPage("settings",L10n.tr("设置"),()->home(""));
+        LinearLayout accountEntry=section(content,L10n.tr("账号"),MobileUi.SETTINGS_CARD_RADIUS);
+        LinearLayout accountRow=link(accountEntry,L10n.tr("我的账号"),account.isLoggedIn()?account.username():"",this::accountPage);
+        TextView accountValue=(TextView)accountRow.getChildAt(1);accountValue.setSingleLine();accountValue.setEllipsize(TextUtils.TruncateAt.END);accountValue.setMaxWidth(dp(160));
+        ui.gap(content,28);
         LinearLayout mouse=section(content,L10n.tr("鼠标控制"),MobileUi.SETTINGS_CARD_RADIUS);mouse.setPadding(dp(12),dp(12),dp(12),dp(12));boolean relative=preferences.getBoolean("relativeMouse",true);
         mouse.addView(segments(new String[]{L10n.tr("相对位置"),L10n.tr("绝对位置")},relative?0:1,true,index->preferences.edit().putBoolean("relativeMouse",index==0).apply()));
         LinearLayout picture=section(content,L10n.tr("画面偏好"),MobileUi.SETTINGS_CARD_RADIUS);picture.setPadding(dp(12),dp(12),dp(12),dp(12));int preference=Math.max(0,Math.min(2,preferences.getInt("videoPreference",1)));
@@ -849,6 +878,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         });root.addView(paragraphs,new LinearLayout.LayoutParams(-1,0,1));
     }
     private void ensureSignaling(){
+        syncAccountServer();
         if(!foreground||!preferences.getBoolean("networkConsent",false))return;
         if(signaling!=null&&!signaling.isClosed()&&signalingServer.equals(serverKey()))return;
         if(!announcementServer.equals(serverKey())){announcementInbox.reset();announcementServer=serverKey();}
@@ -858,6 +888,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     private void stopSignaling(){
         mainHandler.removeCallbacks(presenceTick);recentPresence.setConnected(false,android.os.SystemClock.elapsedRealtime());
+        accountDisconnected();
         announcementInbox.setConnected(false);
         if(signaling!=null)signaling.close();
         signaling=null;signalingServer="";localIdentity="";signalState=-1;signalError="";renderSignaling();
@@ -884,15 +915,63 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         long now=android.os.SystemClock.elapsedRealtime();recentPresence.watch(history.list(serverKey()),now);
         recentPresence.setConnected(foreground&&preferences.getBoolean("networkConsent",false)&&state==1&&!deviceId.isEmpty(),now);
         mainHandler.removeCallbacks(presenceTick);if(recentPresence.isConnected())mainHandler.postDelayed(presenceTick,1000);
+        if(foreground&&preferences.getBoolean("networkConsent",false)&&state==1&&!deviceId.isEmpty()){
+            if(!account.isConnected()){
+                account.setConnected(true,now);
+                mainHandler.removeCallbacks(accountTick);mainHandler.postDelayed(accountTick,1000);
+            }
+        }else accountDisconnected();
         if(preferences.getBoolean("networkConsent",false)){announcementInbox.configure(host,port,deviceId);announcementInbox.setConnected(state==1);}
     }
     @Override public void presence(JSONObject message){recentPresence.receive(message,android.os.SystemClock.elapsedRealtime());}
+    @Override public void account(JSONObject message){
+        if(!hasNetworkConsent()||signalState!=1)return;
+        account.receive(message,android.os.SystemClock.elapsedRealtime());
+    }
+    @Override public void accountFailed(String requestId){account.sendFailed(requestId);}
+    private String accountScope(String server){return "account:v1:"+server.toLowerCase(java.util.Locale.ROOT);}
+    private void accountDisconnected(){
+        mainHandler.removeCallbacks(accountTick);
+        account.setConnected(false,android.os.SystemClock.elapsedRealtime());
+    }
+    // 切换信令服务器后，旧服务器签发的令牌不可用：重置状态并恢复新服务器保存的令牌。
+    private void syncAccountServer(){
+        String server=serverKey();
+        if(server.equals(accountServer))return;
+        accountDisconnected();accountServer=server;
+        String saved="";
+        try{saved=accountSecrets.get(accountScope(server));}catch(Exception error){saved="";}
+        int split=saved.indexOf(10);
+        account.restore(split>0?saved.substring(0,split):"",split>0?saved.substring(split+1):"");
+    }
+    private void saveAccountCredential(String username,String token){
+        String scope=accountScope(accountServer);
+        try{if(token.isEmpty())accountSecrets.remove(scope);else accountSecrets.put(scope,username+(char)10+token);}
+        catch(Exception error){toast(L10n.tr("操作失败，请稍后重试。"));}
+    }
+    private void accountPage(){syncAccountServer();accountPage.show();}
+    // 同账号设备：密码字段使用 acct-v1:<令牌>，令牌不进入最近连接的记住密码。
+    private void connectAccountDevice(AccountState.Device device){
+        if(session!=null||(passwordDialog!=null&&passwordDialog.isShowing())||(privacyDialog!=null&&privacyDialog.isShowing()))return;
+        // 服务器返回的 ID 必须是 9 位数字；含冒号的值会被当作 IP 直连，不能走账号授权。
+        if(!device.online||device.self||!device.id.matches("[0-9]{9}"))return;
+        if(!preferences.getBoolean("networkConsent",false)){consent(()->connectAccountDevice(device));return;}
+        String secret=account.joinPassword();
+        if(secret.isEmpty())return;
+        hideKeyboard();
+        expectedHostKey=history.fingerprint(serverKey(),device.id);
+        rememberPassword=false;connectedName=device.name.length()>64?device.name.substring(0,64):device.name;
+        begin(device.id,secret,false,true);
+    }
     @Override public void status(String value){if(session!=null&&status!=null)status.setText(value);}
     @Override public void connected(){
         // Transport readiness can be reported again after ICE changes its selected path.
         // The first success consumes pendingPassword; a duplicate must not save it again.
         if(session==null||ready)return;ready=true;if(progressDialog!=null){progressDialog.dismiss();progressDialog=null;}
-        try{history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);}catch(Exception error){toast(L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";sessionScreen(preferences.getBoolean("autoLandscape",false));
+        try{
+            if(connectedViaAccount)history.recordAccountConnection(serverKey(),connectedRemote,connectedName,hostPlatform);
+            else history.save(serverKey(),connectedRemote,connectedRemote,hostPlatform,rememberPassword,pendingPassword,session.verifiedKey);
+        }catch(Exception error){toast(connectedViaAccount?L10n.tr("保存失败，请重试"):L10n.tr("密码保存失败，本次连接仍可使用"));}pendingPassword="";sessionScreen(preferences.getBoolean("autoLandscape",false));
         if(!canUsePictureInPicture())prepareBackgroundSession(true);
         if(videoSettings.supported&&videoSettings.requestId==0)updateVideoSettings(videoSettings.selection);
         if(foreground&&preferences.getBoolean("networkConsent",false))remoteVersionCheck.connected();
@@ -916,8 +995,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
     }
     @Override public void passwordRejected(){
         if(session==null)return;
-        String id=connectedRemote;boolean remember=rememberPassword;
+        String id=connectedRemote;boolean remember=rememberPassword,viaAccount=connectedViaAccount;
         end("");
+        if(viaAccount){
+            // 服务器不认可账号授权（例如对方刚退出账号）：刷新设备列表，并按原流程输入密码，不再自动重试令牌。
+            account.refresh(android.os.SystemClock.elapsedRealtime());
+            if(foreground)connectOrPrompt(id);
+            return;
+        }
         // Let the user replace an expired credential; never retry it automatically.
         if(foreground)passwordSheet(id,L10n.tr("访问密码错误，请重新输入"),remember);
     }
@@ -1167,7 +1252,7 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             captureBackgroundSession();backgroundSession.detach(this);backgroundSession.setBackground(true);
             backgroundSession.signaling=signaling;
             if(signaling!=null){signaling.setListener(backgroundSession);signaling=null;}
-            mainHandler.removeCallbacks(presenceTick);recentPresence.setConnected(false,android.os.SystemClock.elapsedRealtime());announcementInbox.setConnected(false);
+            mainHandler.removeCallbacks(presenceTick);recentPresence.setConnected(false,android.os.SystemClock.elapsedRealtime());announcementInbox.setConnected(false);accountDisconnected();
             cancelDisplayResolutionTimeout();if(displayResolutions.pending)displayResolutions.expire(displayResolutions.requested.id);
             cancelVideoSettingsTimeout();if(videoSettings.pending)videoSettings.expire(videoSettings.requestId);
             resetRemoteVersionCheck();if(disconnectDialog!=null)disconnectDialog.dismiss();
@@ -1180,6 +1265,6 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             backgroundSession.detach(this);
             if(!retained)backgroundSession.finish("");
         }
-        if(!retained){if(session!=null)session.close();stopSignaling();}else{mainHandler.removeCallbacks(presenceTick);session=signaling=null;}
+        if(!retained){if(session!=null)session.close();stopSignaling();}else{mainHandler.removeCallbacks(presenceTick);accountDisconnected();session=signaling=null;}
         remoteOrientation.end();super.onDestroy();}
 }

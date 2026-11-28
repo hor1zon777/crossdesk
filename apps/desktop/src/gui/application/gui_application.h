@@ -102,6 +102,10 @@ private:
   void SyncAccount();
   void SendAccountRequest(const nlohmann::json& request);
   std::string AccountErrorText(const std::string& code) const;
+  // 账号令牌按信令服务器分别保存在缓存目录的 account.json 中。
+  AccountState::Credential LoadAccountCredential(const std::string& server) const;
+  void SaveAccountCredential(const std::string& server,
+                             const AccountState::Credential& credential) const;
   void SyncConnectionDialog();
   void SyncPlatformDialogs();
   void SyncStreamWindows();

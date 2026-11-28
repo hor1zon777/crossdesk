@@ -22,6 +22,12 @@ namespace crossdesk::harmony {
 namespace {
 using json = nlohmann::json;
 using Clock = std::chrono::steady_clock;
+// 账号协议消息（登录、设备列表等）原样在信令通道与 ArkTS 之间转发；
+// 只放行已知类型，避免界面层借此发送任意信令。令牌与密码不会写入日志。
+bool IsAccountMessage(const std::string& type) {
+  return type == "account_login" || type == "account_register" || type == "account_devices" ||
+         type == "account_logout" || type == "account_change_password" || type == "account_remove_device";
+}
 // A separate controller-only entry point. No Capture, Input, AddVideoStream,
 // host input handler or screen-recording authorization exists in this session.
 class MobileSession {
@@ -134,7 +140,8 @@ class MobileSession {
         return;
       }
       if (!s->online_) return;
-      if (type == "announcements" || type == "announcements_changed" || type == "presence" || type == "presence_update")
+      if (type == "announcements" || type == "announcements_changed" || type == "presence" || type == "presence_update" ||
+          IsAccountMessage(type))
         s->Event({{"type", "signalMessage"}, {"message", value}, {"generation", s->signal_generation_}});
     });
   }
@@ -348,7 +355,7 @@ class MobileSession {
     else if (op=="release") Release();
     else if (op=="signal" && online_ && identity_) {
       auto request=v.at("message"); const auto type=request.value("type","");
-      if (type!="announcements_list"&&type!="recent_connections_presence") return;
+      if (type!="announcements_list"&&type!="recent_connections_presence"&&!IsAccountMessage(type)) return;
       request["user_id"]=login_.substr(0,login_.find('@'));
       const auto bytes=request.dump(); const bool ok=MiniRtcSendSignalMessage(identity_,bytes.data(),bytes.size())==0;
       if (!ok) Event({{"type","requestFailed"},{"request",request.value("request_id","")}});

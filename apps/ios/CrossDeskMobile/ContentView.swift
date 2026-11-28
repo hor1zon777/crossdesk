@@ -28,6 +28,7 @@ extension View {
 
 enum HomeDestination: Hashable {
     case settings
+    case account
     case announcements
     case announcement(AnnouncementSelection)
 }
@@ -53,6 +54,8 @@ struct ContentView: View {
                             switch destination {
                             case .settings:
                                 ServerSettingsView(session: session)
+                            case .account:
+                                AccountView(session: session, account: session.account)
                             case .announcements:
                                 AnnouncementInboxView(session: session, inbox: session.announcements)
                             case .announcement(let selection):
@@ -395,6 +398,10 @@ private struct ConnectionHomeView: View {
                 .buttonStyle(.plain)
                 .accessibilityHint(NSLocalizedString("打开隐私政策", comment: ""))
             }
+        }
+        ToolbarItem(placement: .navigationBarTrailing) {
+            AccountToolbarButton(account: session.account)
+                .disabled(session.isConnecting)
         }
         ToolbarItem(placement: announcementPlacement) {
             NavigationLink(value: HomeDestination.announcements) {

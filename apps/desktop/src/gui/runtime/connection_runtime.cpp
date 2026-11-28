@@ -790,7 +790,9 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
     // 授权失败时服务器返回 PASSWORD_REQUIRED，随后用户输入的密码走原有流程。
     const bool via_account =
         (!password || !*password) && account_.Authorizes(remote_id);
-    const char* join_password = via_account ? "" : props->remote_password_;
+    // 有账号令牌时密码字段为 acct-v1:<令牌>；仅有设备密钥绑定时为空密码。
+    const std::string account_password = via_account ? account_.JoinPassword() : std::string();
+    const char* join_password = via_account ? account_password.c_str() : props->remote_password_;
     // Ask locally before Join; an empty-password round trip is no longer needed.
     if (!props->connection_auth_.Begin(join_password, via_account)) {
       props->rejoin_ = false;

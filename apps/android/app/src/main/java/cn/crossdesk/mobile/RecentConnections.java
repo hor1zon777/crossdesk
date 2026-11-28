@@ -135,6 +135,23 @@ final class RecentConnections {
         }
         if (!name.isEmpty() && !name.equals(id)) item.put("name", name);
         item.put("platform", platform).put("remember", remember);
+        store(server, old, item, newRef, oldRef);
+    }
+    /**
+     * 记录一次账号授权连接：把设备移到最近连接首位，但不改动已保存的密码与“记住密码”状态
+     * （账号令牌绝不写入最近连接）。
+     */
+    void recordAccountConnection(String server,String id,String name,String platform)throws Exception{
+        JSONArray old = list(server);
+        JSONObject item = find(old, id);
+        if (item == null) item = new JSONObject().put("id", id).put("name", id).put("remember", false);
+        if (!name.isEmpty() && !name.equals(id) && item.optString("name", id).equals(id)) item.put("name", name);
+        item.put("platform", platform);
+        // 保留原有凭据引用，不触发旧凭据清理。
+        store(server, old, item, "", "");
+    }
+    private void store(String server, JSONArray old, JSONObject item, String newRef, String oldRef) throws Exception {
+        String id = item.getString("id");
         JSONArray result = new JSONArray().put(item);
         for (int i = 0; i < old.length() && result.length() < 20; i++) {
             JSONObject entry = old.optJSONObject(i);

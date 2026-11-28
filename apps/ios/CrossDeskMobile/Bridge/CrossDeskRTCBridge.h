@@ -112,6 +112,12 @@ typedef struct {
     didReceiveAnnouncementMessage:(NSData *)message;
 - (void)rtcBridge:(CrossDeskRTCBridge *)bridge
     didFailAnnouncementRequest:(NSString *)requestID;
+/// 账号协议响应（type 以 account_ 开头的信令 JSON，原样转交）。
+- (void)rtcBridge:(CrossDeskRTCBridge *)bridge
+    didReceiveAccountMessage:(NSData *)message;
+/// 账号请求未能发出（信令未就绪等）。
+- (void)rtcBridge:(CrossDeskRTCBridge *)bridge
+    didFailAccountRequest:(NSString *)requestID;
 - (void)rtcBridge:(CrossDeskRTCBridge *)bridge
     didReceiveCursorVisible:(BOOL)visible
                       shape:(NSInteger)shape
@@ -189,6 +195,9 @@ typedef struct {
 - (void)invalidatePresence;
 - (void)sendAnnouncementRequest:(NSData *)request requestID:(NSString *)requestID
     NS_SWIFT_NAME(sendAnnouncementRequest(_:requestID:));
+/// 通过常驻信令连接发送账号协议请求；请求体含密码或令牌，不得记录日志。
+- (void)sendAccountRequest:(NSData *)request requestID:(NSString *)requestID
+    NS_SWIFT_NAME(sendAccountRequest(_:requestID:));
 
 - (void)connectToRemoteID:(NSString *)remoteID
                  password:(NSString *)password

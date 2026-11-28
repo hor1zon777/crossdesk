@@ -13,6 +13,16 @@ namespace localization {
 namespace detail {
 struct TranslationRow { const char* key; const char* text[12]; };
 inline constexpr TranslationRow kTranslationRows[] = {
+  {"当前密码", {"当前密码", "Current password", "Текущий пароль", "目前密碼", "現在のパスワード", "현재 비밀번호", "Aktuelles Passwort", "Mot de passe actuel", "Contraseña actual", "Senha atual", "Mevcut parola", "סיסמה נוכחית"}},
+  {"新密码", {"新密码", "New password", "Новый пароль", "新密碼", "新しいパスワード", "새 비밀번호", "Neues Passwort", "Nouveau mot de passe", "Nueva contraseña", "Nova senha", "Yeni parola", "סיסמה חדשה"}},
+  {"确认新密码", {"确认新密码", "Confirm new password", "Подтвердите новый пароль", "確認新密碼", "新しいパスワードの確認", "새 비밀번호 확인", "Neues Passwort bestätigen", "Confirmer le nouveau mot de passe", "Confirmar nueva contraseña", "Confirmar nova senha", "Yeni parolayı onayla", "אימות סיסמה חדשה"}},
+  {"确认移除", {"确认移除", "Confirm removal", "Подтвердить удаление", "確認移除", "削除を確定", "제거 확인", "Entfernen bestätigen", "Confirmer la suppression", "Confirmar eliminación", "Confirmar remoção", "Kaldırmayı onayla", "אישור הסרה"}},
+  {"密码已修改。", {"密码已修改。", "Password changed.", "Пароль изменён.", "密碼已修改。", "パスワードを変更しました。", "비밀번호가 변경되었습니다.", "Passwort geändert.", "Mot de passe modifié.", "Contraseña cambiada.", "Senha alterada.", "Parola değiştirildi.", "הסיסמה שונתה."}},
+  {"设备已从账号移除。", {"设备已从账号移除。", "The device was removed from the account.", "Устройство удалено из учётной записи.", "裝置已從帳號移除。", "デバイスをアカウントから削除しました。", "기기를 계정에서 제거했습니다.", "Das Gerät wurde aus dem Konto entfernt.", "L’appareil a été retiré du compte.", "El dispositivo se quitó de la cuenta.", "O dispositivo foi removido da conta.", "Cihaz hesaptan kaldırıldı.", "המכשיר הוסר מהחשבון."}},
+  {"登录已过期，请重新登录。", {"登录已过期，请重新登录。", "Your sign-in has expired. Sign in again.", "Срок входа истёк. Войдите снова.", "登入已過期，請重新登入。", "サインインの有効期限が切れました。もう一度サインインしてください。", "로그인이 만료되었습니다. 다시 로그인하세요.", "Ihre Anmeldung ist abgelaufen. Melden Sie sich erneut an.", "Votre session a expiré. Reconnectez-vous.", "Tu sesión caducó. Vuelve a iniciar sesión.", "Sua sessão expirou. Entre novamente.", "Oturumunuzun süresi doldu. Yeniden oturum açın.", "ההתחברות פגה. התחברו שוב."}},
+  {"该设备已不在此账号下。", {"该设备已不在此账号下。", "This device is no longer in the account.", "Это устройство больше не в учётной записи.", "此裝置已不在此帳號下。", "このデバイスはもうアカウントにありません。", "이 기기는 더 이상 계정에 없습니다.", "Dieses Gerät gehört nicht mehr zum Konto.", "Cet appareil ne fait plus partie du compte.", "Este dispositivo ya no está en la cuenta.", "Este dispositivo não está mais na conta.", "Bu cihaz artık hesapta değil.", "המכשיר כבר אינו בחשבון."}},
+  {"账号", {"账号", "Account", "Аккаунт", "帳號", "アカウント", "계정", "Konto", "Compte", "Cuenta", "Conta", "Hesap", "חשבון"}},
+  {"移除", {"移除", "Remove", "Убрать", "移除", "取り除く", "제거", "Entfernen", "Retirer", "Quitar", "Remover", "Kaldır", "הסרה"}},
   {"我的账号", {"我的账号", "My account", "Моя учётная запись", "我的帳號", "マイアカウント", "내 계정", "Mein Konto", "Mon compte", "Mi cuenta", "Minha conta", "Hesabım", "החשבון שלי"}},
   {"登录账号", {"登录账号", "Sign in", "Вход", "登入帳號", "サインイン", "로그인", "Anmelden", "Se connecter", "Iniciar sesión", "Entrar", "Oturum aç", "התחברות"}},
   {"注册账号", {"注册账号", "Create account", "Создать учётную запись", "註冊帳號", "アカウントを作成", "계정 만들기", "Konto erstellen", "Créer un compte", "Crear cuenta", "Criar conta", "Hesap oluştur", "יצירת חשבון"}},

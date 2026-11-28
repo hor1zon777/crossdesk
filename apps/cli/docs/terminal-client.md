@@ -47,6 +47,33 @@ crossdesk-cli 123456789 --server your-server.example --port 9099
 
 保留 MiniRTC WSS 证书链与主机名验证、TURN 临时凭据下发及 SRTP 协商。未提供跳过证书检查的参数。SRTP 是否实际协商成功通过状态统计呈现；沿用现有 MiniRTC 对旧端的兼容性，不宣称所有旧端必然启用 SRTP。自建证书问题应修复证书/系统信任链。
 
+## 账号登录与同账号设备免密连接
+
+登录 CrossDesk 账号后，连接同一账号下的设备无需输入设备密码。CLI 只作控制端，登录时以 `bind_device=false`、`client="cli"` 发送，不会把本机登记为可被控制的设备。需要服务端支持账号协议；旧服务器不会回复，命令在 15 秒后提示“服务器无响应，可能尚不支持账号功能”（英文：The server did not respond; it may not support accounts yet.）。
+
+```sh
+crossdesk-cli account login alice                 # 提示隐藏输入密码
+crossdesk-cli account login --register alice      # 注册新账号并登录（要求确认密码）
+crossdesk-cli account status                      # 本地查看登录状态，未登录时退出码为 1
+crossdesk-cli account devices                     # 列出账号下设备：ID、名称、平台、在线状态
+crossdesk-cli account devices --json              # 供脚本使用，不含令牌
+crossdesk-cli account passwd                      # 修改密码，其他客户端的登录随之失效
+crossdesk-cli account remove 123456789            # 从账号中移除设备
+crossdesk-cli account logout                      # 退出登录并撤销服务器会话
+crossdesk-cli 123456789                           # 已登录时先用账号令牌连接，无需密码
+crossdesk-cli 123456789 --no-account              # 忽略账号，照常提示设备密码
+```
+
+所有 `account` 子命令都支持 `--server` / `--port`，默认与连接命令相同（`api.crossdesk.cn:9099`）。用户名 3–32 位 `[A-Za-z0-9_.@-]`（不区分大小写），密码 8–128 字节。
+
+**密码输入**：默认从控制终端无回显读取；脚本可用 `--password-stdin` 从标准输入读一行（`passwd` 依次读当前密码和新密码），或设置环境变量 `CROSSDESK_ACCOUNT_PASSWORD`（`passwd` 的新密码为 `CROSSDESK_ACCOUNT_NEW_PASSWORD`）。不提供密码命令行参数；环境变量对同用户的其他进程可能可见，共享主机上优先使用 `--password-stdin` 或终端输入。
+
+**令牌保存**：登录成功后令牌写入用户配置目录下的 `account.json`，按信令服务器 `host:port` 分别保存，切换 `--server` / `--port` 即使用各自的登录。位置：Windows `%APPDATA%\crossdesk-cli`，macOS `~/Library/Application Support/crossdesk-cli`，其他 POSIX 为 `$XDG_CONFIG_HOME` 或 `~/.config` 下的 `crossdesk-cli`；可用环境变量 `CROSSDESK_CLI_CONFIG_DIR` 指定目录。POSIX 上目录为 0700、文件为 0600，通过临时文件原子替换写入；Windows 上文件 DACL 仅授予 SYSTEM 与所有者。令牌有效期 180 天；服务器返回 `ACCOUNT_SESSION_INVALID`（撤销、过期、账号被删或密码被改）时本地记录被清除并提示重新登录。令牌、密码都不会写入日志或标准输出，`account status` 只显示用户名、服务器和到期日期。
+
+**连接行为**：执行 `crossdesk-cli <设备ID>` 时，若当前服务器已有未过期的登录，CLI 以 `<设备ID>@acct-v1:<令牌>` 加入。服务器认可（目标设备在同一账号下）则直接连接，不显示密码提示；不认可时服务器返回与旧版相同的 `PASSWORD_REQUIRED`，CLI 提示一行说明后回落到原有的隐藏密码提示，仅回落一次，不会循环重试。令牌不会作为“记住的密码”保存，CLI 本身不保存任何连接密码。
+
+账号命令各自建立一个短生命周期的 `cli` 临时信令连接（与连接设备时相同的身份申请），发送请求并等待响应后断开；连接类失败时保留日志目录并在错误信息中给出。bridge / agent（Pi 扩展、MCP）仍按原方式通过 `--password-fd` 传入密码，本版不读取已保存的账号令牌，也不暴露账号命令。
+
 ## ANSI、Kitty、Sixel 与 SSH
 
 ANSI 默认使用四象限字符：每个字符从 2×2 样本选择误差最小的两个颜色和象限形状，比原先上下半方块多一倍水平采样点；每个字符仍只有前景/背景两色。使用 `--ansi-detail half` 可回到上下半方块以兼容字体。缩小时采用面积加权滤波，避免最近邻采样漏掉细线。支持 TrueColor、256 色和基础 8 色，256 色选择实际颜色立方体或灰阶条中更接近的颜色。环境的 COLORTERM/TERM 决定颜色模式；非 UTF-8 locale 使用背景色空格。TERM=dumb、非 TTY 输出明确拒绝交互连接，不输出全屏转义序列。
@@ -174,7 +201,7 @@ Pi 扩展读取宿主的字符尺寸，并通过宿主终端写入／输入监�
 
 ## 故障排查与边界
 
-- `incorrect_password`：重新启动并输入正确密码，不自动重复尝试。
+- `incorrect_password`：重新启动并输入正确密码，不自动重复尝试。已登录账号时，账号令牌被拒绝会自动回落到密码提示一次；密码仍错误才报此错误。
 - `device_not_found` / `device_offline_or_unavailable`：核对 ID、服务端和被控端在线状态。
 - `signaling_login_failed` / `signaling_disconnected`：检查服务器、网络、代理、防火墙；确认服务端已支持 `cli` 注册。
 - `cli_identity_not_supported`：服务端未返回有效的 `cli-` 加 9 位数字的身份，需升级或检查服务端。
