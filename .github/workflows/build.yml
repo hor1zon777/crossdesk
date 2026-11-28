@@ -170,7 +170,12 @@ jobs:
           # meson/meson~host self-test directory races and preserving full errors.
           xmake f -v --CROSSDESK_VERSION=${LEGAL_VERSION} --USE_CUDA=true --USE_WAYLAND=true \
             --cc=gcc-10 --cxx=g++-10 --root -y
-          xmake b -vy --root crossdesk
+          # fork 没有上游的依赖缓存，全部依赖从源码并行编译会耗尽 runner 内存，限制并行数。
+          if [[ "${GITHUB_REPOSITORY}" == "kunkundi/crossdesk" ]]; then
+            xmake b -vy --root crossdesk
+          else
+            xmake b -vy --root -j2 crossdesk
+          fi
 
       - name: Install Linux headless runtime dependencies
         run: |
