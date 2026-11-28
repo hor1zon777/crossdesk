@@ -1,0 +1,513 @@
+import { ScrollView } from "std-widgets.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { RecentConnection, UiStrings } from "main_types.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { LanStrings } from "lan_strings.slint";
+import { ServerStrings } from "server_window.slint";
+import { SurfaceSeparator } from "ui_surface.slint";
+import { FontAwesomeIcons } from "common.slint";
+import { UuSidebarItem } from "workbench_controls.slint";
+
+export enum MainPage {
+    remote-assist,
+    device-detail,
+    all-devices,
+    settings,
+    messages,
+    about,
+    feedback,
+}
+
+// Collapsible 240px UU Fluent Left Sidebar with device tree, dynamic Controlled/Offline banner,
+// and bottom-pinned Settings entry.
+export component MainSidebar inherits Rectangle {
+    in property <MainPage> active-page: MainPage.remote-assist;
+    in property <string> selected-device-id: "";
+    in property <[RecentConnection]> recent-connections;
+    in property <bool> lan-mode: false;
+    in property <bool> signal-connected: false;
+    in property <bool> signal-reconnecting: false;
+    in property <bool> signal-tls-error: false;
+    in property <bool> lan-listening: false;
+    in property <bool> lan-password-pending: false;
+    in property <string> lan-message: "";
+    in property <string> lan-listener-error: "";
+    in property <string> lan-listener-address: "";
+    in property <string> current-version: "";
+    in property <int> controller-count: 0;
+    in property <bool> controller-panel-open: false;
+    in property <int> announcement-unread: 0;
+    in property <bool> update-available: false;
+
+    callback navigate(MainPage);
+    callback select-device(string);
+    callback connect-device(string);
+    callback open-gallery();
+    callback toggle-controllers();
+    callback reconnect-signal();
+    callback open-settings();
+
+    private property <bool> remote-section-open: true;
+    private property <bool> devices-section-open: true;
+    private property <bool> offline-banner-active: root.controller-count == 0
+        && ((!root.lan-mode && (!root.signal-connected || root.signal-tls-error))
+            || (root.lan-mode && (root.lan-message != "" || root.lan-listener-error != "")));
+    private property <string> status-summary: root.lan-mode
+        ? (root.lan-message != "" ? LanStrings.error-message(root.lan-message)
+            : root.lan-listener-error != "" ? (root.lan-listener-address == "" ? "" : root.lan-listener-address + " · ") + LanStrings.error-message(root.lan-listener-error)
+            : root.lan-listening ? GalleryStrings.texts[97]
+            : root.lan-password-pending ? GalleryStrings.texts[98]
+            : GalleryStrings.texts[99])
+        : root.signal-tls-error ? UiStrings.tls-error
+        : root.signal-connected ? UiStrings.signal-connected
+        : root.signal-reconnecting ? UiStrings.signal-reconnecting
+        : UiStrings.signal-disconnected;
+
+    width: UuTheme.sidebar-width;
+    background: UuTheme.window-canvas;
+
+    // Right 1px divider separating the 240px sidebar from the 680px workspace.
+    SurfaceSeparator {
+        x: parent.width - 1px;
+        y: 0px;
+        width: 1px;
+        height: parent.height;
+        vertical: true;
+        outline-color: UuTheme.border-solid;
+    }
+
+    VerticalLayout {
+        x: 0px;
+        y: 0px;
+        width: parent.width - 1px;
+        height: parent.height;
+        padding: 0px;
+        spacing: 0px;
+
+        // Scrollable collapsible navigation & device tree
+        nav-scroll := ScrollView {
+            vertical-stretch: 1;
+            viewport-width: self.visible-width;
+            viewport-height: nav-tree.preferred-height;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: as-needed;
+
+            Rectangle {
+                width: nav-scroll.viewport-width;
+                height: nav-tree.preferred-height;
+
+                nav-tree := VerticalLayout {
+                    width: parent.width;
+                    padding-top: 10px;
+                    padding-bottom: 10px;
+                    spacing: 2px;
+                    alignment: start;
+
+                // Section 1: Remote Control / Quick Connect
+                Rectangle {
+                    height: 30px;
+                    background: sec1-touch.pressed ? UuTheme.pressed-fill
+                        : sec1-touch.has-hover ? UuTheme.hover-fill : transparent;
+                    animate background { duration: 120ms; easing: ease-out-quad; }
+                    accessible-role: button;
+                    accessible-label: UiStrings.remote-desktop;
+                    accessible-expandable: true;
+                    accessible-expanded: root.remote-section-open;
+                    accessible-action-default => { root.remote-section-open = !root.remote-section-open; }
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 6px;
+                        Text {
+                            width: 12px;
+                            text: root.remote-section-open ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right;
+                            font-family: "Font Awesome 6 Free";
+                            font-weight: 900;
+                            font-size: 10px;
+                            color: sec1-touch.has-hover ? UuTheme.text-heading : UuTheme.text-tertiary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: none;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: UiStrings.remote-desktop;
+                            font-size: UuTheme.font-caption;
+                            font-weight: 500;
+                            color: sec1-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                            overflow: elide;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: none;
+                        }
+                    }
+                    sec1-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.remote-section-open = !root.remote-section-open; }
+                    }
+                }
+
+                Rectangle {
+                    clip: true;
+                    height: root.remote-section-open ? remote-section-items.preferred-height : 0px;
+                    opacity: root.remote-section-open ? 1.0 : 0.0;
+                    animate height { duration: 180ms; easing: ease-out-quad; }
+                    animate opacity { duration: 140ms; easing: ease-out-quad; }
+
+                    remote-section-items := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        padding: 0px;
+                        spacing: 2px;
+                        UuSidebarItem {
+                            label: UiStrings.connect;
+                            icon-image: root.active-page == MainPage.remote-assist
+                                ? UuIcons.nav-remote-assist-active : UuIcons.nav-remote-assist;
+                            active: root.active-page == MainPage.remote-assist;
+                            clicked => { root.navigate(MainPage.remote-assist); }
+                        }
+                        UuSidebarItem {
+                            label: GalleryStrings.texts[54];
+                            icon-image: UuIcons.nav-deskhub;
+                            active: false;
+                            clicked => { root.open-gallery(); }
+                        }
+                    }
+                }
+
+                Rectangle { height: 6px; }
+
+                // Section 2: Recent Connections / Devices
+                Rectangle {
+                    height: 30px;
+                    background: sec2-touch.pressed ? UuTheme.pressed-fill
+                        : sec2-touch.has-hover ? UuTheme.hover-fill : transparent;
+                    animate background { duration: 120ms; easing: ease-out-quad; }
+                    accessible-role: button;
+                    accessible-label: UiStrings.recent-connections;
+                    accessible-expandable: true;
+                    accessible-expanded: root.devices-section-open;
+                    accessible-action-default => { root.devices-section-open = !root.devices-section-open; }
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 14px;
+                        spacing: 6px;
+                        Text {
+                            width: 12px;
+                            text: root.devices-section-open ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right;
+                            font-family: "Font Awesome 6 Free";
+                            font-weight: 900;
+                            font-size: 10px;
+                            color: sec2-touch.has-hover ? UuTheme.text-heading : UuTheme.text-tertiary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: none;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: UiStrings.recent-connections;
+                            font-size: UuTheme.font-caption;
+                            font-weight: 500;
+                            color: sec2-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                            overflow: elide;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: none;
+                        }
+                        if root.recent-connections.length > 0: Text {
+                            text: "" + root.recent-connections.length;
+                            font-family: UuTheme.font-numeric;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: UuTheme.text-muted;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                    }
+                    sec2-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.devices-section-open = !root.devices-section-open; }
+                    }
+                }
+
+                Rectangle {
+                    clip: true;
+                    height: root.devices-section-open ? devices-section-items.preferred-height : 0px;
+                    opacity: root.devices-section-open ? 1.0 : 0.0;
+                    animate height { duration: 180ms; easing: ease-out-quad; }
+                    animate opacity { duration: 140ms; easing: ease-out-quad; }
+
+                    devices-section-items := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        padding: 0px;
+                        spacing: 2px;
+
+                        UuSidebarItem {
+                            label: GalleryStrings.texts[57];
+                            icon-image: root.active-page == MainPage.all-devices
+                                ? UuIcons.nav-all-devices-active : UuIcons.nav-all-devices;
+                            active: root.active-page == MainPage.all-devices;
+                            clicked => { root.navigate(MainPage.all-devices); }
+                        }
+
+                        for conn in root.recent-connections: UuSidebarItem {
+                            private property <bool> available: conn.lan || conn.online || conn.connected;
+                            label: conn.display-name != "" ? conn.display-name : conn.remote-id;
+                            icon-image: UuIcons.os-icon-20(conn.platform, self.available);
+                            active: root.active-page == MainPage.device-detail && root.selected-device-id == conn.remote-id;
+                            online: self.available;
+                            show-online-dot: true;
+                            connected: conn.connected;
+                            clicked => { root.select-device(conn.remote-id); }
+                            double-clicked => { root.connect-device(conn.remote-id); }
+                        }
+                    }
+                }
+                }
+            }
+        }
+
+        // Dynamic Bottom Status Banner (UU Controlled Blue Gradient / Offline Red Gradient / Compact Connected Bar)
+        if root.controller-count > 0: Rectangle {
+            height: 96px;
+            background: transparent;
+
+            Rectangle {
+                x: 6px;
+                y: controlled-touch.pressed ? 5px : controlled-touch.has-hover ? 3px : 4px;
+                width: parent.width - 12px;
+                height: 88px;
+                border-radius: UuTheme.radius-control;
+                background: controlled-touch.pressed
+                    ? @linear-gradient(135deg, #2573e6 0%, #3a84f0 100%)
+                    : controlled-touch.has-hover
+                    ? @linear-gradient(135deg, #2b7ff5 0%, #4492ff 100%)
+                    : @linear-gradient(135deg, UuTheme.banner-controlled-start 0%, UuTheme.banner-controlled-end 100%);
+                clip: true;
+                animate y, background { duration: 140ms; easing: ease-out-quad; }
+                accessible-role: button;
+                accessible-label: ServerStrings.heading + " · " + GalleryStrings.device-count(root.controller-count);
+                accessible-expandable: true;
+                accessible-expanded: root.controller-panel-open;
+                accessible-action-default => { root.toggle-controllers(); }
+
+                // Subtle translucent watermark icon bottom-right
+                Text {
+                    x: parent.width - 54px;
+                    y: parent.height - 44px;
+                    width: 48px;
+                    height: 44px;
+                    text: FontAwesomeIcons.display;
+                    font-family: "Font Awesome 6 Free";
+                    font-weight: 900;
+                    font-size: 34px;
+                    color: #ffffff24;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                // Expand icon top-right
+                Text {
+                    x: parent.width - 26px;
+                    y: 10px;
+                    width: 16px;
+                    height: 16px;
+                    text: FontAwesomeIcons.arrow-up-right-from-square;
+                    font-family: "Font Awesome 6 Free";
+                    font-weight: 900;
+                    font-size: 11px;
+                    color: #ffffffd9;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    x: 12px;
+                    y: 12px;
+                    width: parent.width - 42px;
+                    height: parent.height - 24px;
+                    spacing: 4px;
+                    alignment: start;
+
+                    HorizontalLayout {
+                        spacing: 6px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 7px;
+                                height: 7px;
+                                border-radius: 3.5px;
+                                background: UuTheme.online-mint;
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: ServerStrings.heading;
+                            font-size: 13px;
+                            font-weight: 600;
+                            color: white;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    Text {
+                        text: ServerStrings.controlled-prefix + root.controller-count + ServerStrings.controlled-suffix;
+                        font-size: 12px;
+                        color: #ffffffe6;
+                        wrap: word-wrap;
+                        overflow: elide;
+                    }
+                }
+
+                controlled-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.toggle-controllers(); }
+                }
+            }
+        }
+
+        if root.offline-banner-active: Rectangle {
+            height: 96px;
+            background: transparent;
+
+            Rectangle {
+                x: 6px;
+                y: 4px;
+                width: parent.width - 12px;
+                height: 88px;
+                border-radius: UuTheme.radius-control;
+                background: @linear-gradient(135deg, UuTheme.banner-offline-start 0%, UuTheme.banner-offline-end 100%);
+                clip: true;
+
+                // Subtle translucent shield watermark bottom-right
+                Text {
+                    x: parent.width - 48px;
+                    y: parent.height - 42px;
+                    width: 42px;
+                    height: 42px;
+                    text: FontAwesomeIcons.shield-halved;
+                    font-family: "Font Awesome 6 Free";
+                    font-weight: 900;
+                    font-size: 32px;
+                    color: #ffffff24;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    x: 12px;
+                    y: 10px;
+                    width: parent.width - 24px;
+                    height: parent.height - 20px;
+                    spacing: 8px;
+                    alignment: space-between;
+
+                    Text {
+                        text: root.status-summary;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: white;
+                        wrap: word-wrap;
+                        overflow: elide;
+                        max-height: 36px;
+                    }
+
+                    if !root.lan-mode && !root.signal-connected: Rectangle {
+                        width: max(76px, recon-lbl.preferred-width + 20px);
+                        height: 24px;
+                        border-radius: UuTheme.radius-control;
+                        background: recon-touch.pressed ? #ffffff55
+                            : recon-touch.has-hover ? #ffffff42 : #ffffff2e;
+                        border-width: 1px;
+                        border-color: recon-touch.has-hover ? #ffffff80 : #ffffff50;
+                        animate background, border-color { duration: 120ms; easing: ease-out-quad; }
+                        accessible-role: button;
+                        accessible-label: UiStrings.signal-reconnect;
+                        accessible-action-default => { root.reconnect-signal(); }
+
+                        recon-lbl := Text {
+                            text: UiStrings.signal-reconnect;
+                            font-size: 11px;
+                            font-weight: 600;
+                            color: white;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                        recon-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.reconnect-signal(); }
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.controller-count == 0 && !root.offline-banner-active: Rectangle {
+            height: 30px;
+            background: transparent;
+            HorizontalLayout {
+                padding-left: 14px;
+                padding-right: 12px;
+                spacing: 7px;
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: 7px;
+                        height: 7px;
+                        border-radius: 3.5px;
+                        background: root.lan-mode
+                            ? (root.lan-listening ? UuTheme.good-green : root.lan-password-pending ? UuTheme.warn-orange : UuTheme.text-disabled)
+                            : UuTheme.good-green;
+                        animate background { duration: 150ms; easing: ease-out-quad; }
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.status-summary;
+                    font-size: 11px;
+                    color: UuTheme.text-secondary;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                if root.current-version != "": Text {
+                    text: root.current-version;
+                    font-family: UuTheme.font-numeric;
+                    font-size: 11px;
+                    color: UuTheme.text-muted;
+                    vertical-alignment: center;
+                }
+            }
+        }
+
+        // Bottom-pinned Settings footer
+        SurfaceSeparator {
+            height: 1px;
+            outline-color: UuTheme.divider-solid;
+        }
+        Rectangle {
+            height: 44px;
+            background: transparent;
+            UuSidebarItem {
+                y: 4px;
+                width: parent.width;
+                label: UiStrings.settings;
+                icon-image: root.active-page == MainPage.settings
+                    ? UuIcons.nav-settings-active : UuIcons.nav-settings;
+                active: root.active-page == MainPage.settings;
+                clicked => { root.open-settings(); }
+            }
+        }
+    }
+}

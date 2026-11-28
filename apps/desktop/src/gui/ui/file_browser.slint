@@ -1,9 +1,9 @@
 import { ScrollView, ListView, Spinner } from "std-widgets.slint";
-import { WorkbenchStyle, WorkbenchButton, WorkbenchCard } from "workbench_controls.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { WorkbenchStyle, WorkbenchButton } from "workbench_controls.slint";
 import { FlatSurface, UiSurface, SurfaceSeparator } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
-import { RoundedLineEdit } from "rounded_line_edit.slint";
-import { FontAwesomeIcons, ControlStyle, ImGuiFontStyle } from "common.slint";
+import { FontAwesomeIcons, ControlStyle, ButtonStyle, ImGuiFontStyle, UuInputBox } from "common.slint";
 
 export struct BrowserEntry {
     name: string, path: string, directory: bool, selected: bool,
@@ -18,7 +18,70 @@ export struct BrowserTask {
 }
 
 component BrowserButton inherits WorkbenchButton {
-    mouse-cursor: default;
+    mouse-cursor: pointer;
+}
+
+component ToolbarIconButton inherits Rectangle {
+    in property <string> icon;
+    in property <string> tooltip;
+    in property <bool> active: false;
+    in property <bool> enabled: true;
+    in property <bool> tooltip-align-left: false;
+    callback clicked;
+
+    width: 32px; height: 32px;
+    border-radius: UuTheme.radius-control;
+    background: !root.enabled ? transparent
+        : root.active
+            ? (touch.pressed ? UuTheme.brand-light-pressed : touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light)
+        : touch.pressed ? UuTheme.pressed-fill
+        : touch.has-hover ? UuTheme.hover-fill : transparent;
+    border-width: root.active ? 1px : 0px;
+    border-color: UuTheme.brand-light-hover;
+    opacity: root.enabled ? 1.0 : 0.4;
+    animate background, border-color, opacity { duration: 120ms; easing: ease-out-quad; }
+    accessible-role: button;
+    accessible-label: root.tooltip;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    Text {
+        text: root.icon;
+        font-family: "Font Awesome 6 Free";
+        font-weight: 900;
+        font-size: 13px;
+        color: root.active ? UuTheme.brand-hover-solid : UuTheme.text-secondary;
+        opacity: touch.pressed ? 0.82 : 1.0;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        animate color, opacity { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+
+    if touch.has-hover && root.enabled && root.tooltip != "": Rectangle {
+        x: root.tooltip-align-left ? 0px : min(0px, root.width - self.width);
+        y: root.height + 4px;
+        width: tip.preferred-width + 16px;
+        height: 24px;
+        background: #fffffffa;
+        border-width: 1px;
+        border-color: #00000024;
+        border-radius: UiRadius.control;
+        z: 30;
+        tip := Text {
+            text: root.tooltip;
+            color: UuTheme.text-heading;
+            font-size: 11px;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+        }
+    }
 }
 
 component BrowserScrollView inherits Rectangle {
@@ -36,7 +99,7 @@ component BrowserScrollView inherits Rectangle {
     }
 }
 
-// Keep the visual compact while retaining a generous pointer target.
+// Crisp 16×16 UU Fluent #3A7BFC checkbox with generous 24×24 pointer hit target.
 // Selection stays model-owned so refreshing rows cannot toggle it accidentally.
 component BrowserCheckBox inherits Rectangle {
     in property <bool> checked;
@@ -45,7 +108,9 @@ component BrowserCheckBox inherits Rectangle {
     in property <string> label;
     in property <bool> show-label: false;
     private property <bool> keyboard-focus: false;
+    private property <bool> filled: root.checked || root.indeterminate;
     callback toggled;
+
     width: 24px; height: 24px;
     forward-focus: focus;
     accessible-role: checkbox;
@@ -53,37 +118,40 @@ component BrowserCheckBox inherits Rectangle {
     accessible-checked: root.checked;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.toggled(); } }
+
     box := FlatSurface {
-        x: 4px; y: (parent.height - self.height) / 2; width: 16px; height: 16px;
-        border-radius: 4px;
-        background: !root.enabled ? #f4f6f9
-            : touch.pressed ? #dce7fb
-            : root.checked || root.indeterminate ? (touch.has-hover ? #dfe9fc : #edf2fc)
-            : touch.has-hover ? #f5f8fe : white;
-        outline-color: !root.enabled ? #dce2eb
-            : touch.has-hover || touch.pressed ? #7d9edb
-            : root.checked || root.indeterminate ? #a6bce6 : #b7c3d4;
-        animate background, outline-color { duration: 100ms; }
+        x: 4px; y: (parent.height - self.height) / 2;
+        width: 16px; height: 16px;
+        border-radius: UuTheme.radius-xs;
+        background: !root.enabled ? UuTheme.disabled-fill
+            : root.filled
+                ? (touch.pressed ? UuTheme.brand-pressed-solid : touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand)
+            : touch.pressed ? UuTheme.pressed-fill
+            : touch.has-hover ? UuTheme.input-idle : UuTheme.surface;
+        outline-enabled: !root.filled || !root.enabled;
+        outline-color: !root.enabled ? UuTheme.divider-solid
+            : touch.has-hover ? UuTheme.brand : UuTheme.text-muted;
+        animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
         if root.checked && !root.indeterminate: Path {
             width: parent.width; height: parent.height;
             viewbox-width: 16; viewbox-height: 16;
-            commands: "M 4 8 L 6.75 10.75 L 12 5.5";
-            stroke: root.enabled ? WorkbenchStyle.accent : #aab5c6;
-            stroke-width: 1.7px; stroke-line-cap: round; stroke-line-join: round;
+            commands: "M 3.8 8.2 L 6.7 11.1 L 12.2 5.2";
+            stroke: root.enabled ? white : UuTheme.text-muted;
+            stroke-width: 1.8px; stroke-line-cap: round; stroke-line-join: round;
         }
         if root.indeterminate: Rectangle {
             x: 4px; y: 7px; width: 8px; height: 2px; border-radius: 1px;
-            background: root.enabled ? WorkbenchStyle.accent : #aab5c6;
+            background: root.enabled ? white : UuTheme.text-muted;
         }
     }
     if root.show-label: Text {
-        x: 30px; width: parent.width - self.x; height: parent.height;
-        text: root.label; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.base;
+        x: 28px; width: max(0px, parent.width - self.x); height: parent.height;
+        text: root.label; color: UuTheme.text-heading; font-size: 12px;
         vertical-alignment: center; overflow: elide; accessible-role: none;
     }
     if root.keyboard-focus && focus.has-focus: FlatSurface {
         x: 1px; y: box.y - 3px; width: 22px; height: 22px;
-        border-radius: 6px; outline-color: UiSurface.focus;
+        border-radius: 5px; outline-color: UuTheme.brand-hover-solid;
     }
     focus := FocusScope {
         enabled: root.enabled;
@@ -96,7 +164,7 @@ component BrowserCheckBox inherits Rectangle {
             reject
         }
         touch := TouchArea {
-            enabled: root.enabled; mouse-cursor: default;
+            enabled: root.enabled; mouse-cursor: pointer;
             pointer-event(event) => {
                 if event.kind == PointerEventKind.down { root.keyboard-focus = false; }
             }
@@ -116,31 +184,35 @@ component BrowserSortHeader inherits FlatSurface {
     private property <bool> keyboard-focus: false;
     private property <bool> next-descending: root.active ? !root.descending : root.default-descending;
     callback clicked;
-    height: 28px;
-    border-radius: UiRadius.control;
+
+    height: 30px;
+    border-radius: UuTheme.radius-xs;
     outline-enabled: focus.has-focus && root.keyboard-focus;
-    outline-color: UiSurface.focus;
-    background: touch.pressed ? ControlStyle.pressed.with-alpha(0.3)
-        : touch.has-hover && root.enabled ? ControlStyle.hover.with-alpha(0.2) : transparent;
+    outline-color: UuTheme.brand-hover-solid;
+    background: touch.pressed ? UuTheme.pressed-fill
+        : touch.has-hover && root.enabled ? UuTheme.hover-fill : transparent;
+    animate background { duration: 110ms; easing: ease-out-quad; }
     forward-focus: focus;
     accessible-role: button;
     accessible-enabled: root.enabled;
     accessible-label: root.text + (root.active ? (root.descending ? (root.chinese ? "，降序" : ", descending") : (root.chinese ? "，升序" : ", ascending")) : "")
         + (root.next-descending ? (root.chinese ? "，点击按降序排列" : ", sort descending") : (root.chinese ? "，点击按升序排列" : ", sort ascending"));
     accessible-action-default => { if root.enabled { root.clicked(); } }
+
     label := Text {
-        x: root.right-aligned ? parent.width - self.width - (root.active ? 14px : 0px) : 0px;
-        width: min(self.preferred-width, parent.width - (root.active ? 14px : 0px));
+        x: root.right-aligned ? parent.width - self.width - (root.active ? 14px : 2px) : 2px;
+        width: min(self.preferred-width, max(0px, parent.width - (root.active ? 16px : 4px)));
         height: parent.height;
-        text: root.text; font-size: ImGuiFontStyle.body; font-weight: root.active ? 600 : 400;
-        color: root.active ? WorkbenchStyle.text : WorkbenchStyle.muted;
+        text: root.text; font-size: 12px; font-weight: root.active ? 600 : 500;
+        color: root.active ? UuTheme.text-heading : UuTheme.text-secondary;
         vertical-alignment: center; overflow: elide; accessible-role: none;
+        animate color { duration: 110ms; easing: ease-out-quad; }
     }
     if root.active: Text {
         x: label.x + label.width + 4px; width: 10px; height: parent.height;
         text: root.descending ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-up;
         font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 10px;
-        color: WorkbenchStyle.muted; vertical-alignment: center; accessible-role: none;
+        color: UuTheme.brand; vertical-alignment: center; accessible-role: none;
     }
     focus := FocusScope {
         enabled: root.enabled;
@@ -153,18 +225,21 @@ component BrowserSortHeader inherits FlatSurface {
             reject
         }
         touch := TouchArea {
-            enabled: root.enabled; mouse-cursor: default;
+            enabled: root.enabled; mouse-cursor: pointer;
             pointer-event(event) => { if event.kind == PointerEventKind.down { root.keyboard-focus = false; } }
             clicked => { focus.focus(); root.keyboard-focus = false; root.clicked(); }
         }
     }
 }
 
-component BrowserPane inherits WorkbenchCard {
+component BrowserPane inherits Rectangle {
     in property <bool> chinese;
+    in property <bool> compact: false;
     in property <string> open-directory-text;
     in property <string> heading;
     in property <string> subtitle;
+    in property <string> send-text;
+    in property <bool> can-send: false;
     in-out property <string> path;
     in property <string> current-path;
     in-out property <string> filter-text;
@@ -186,11 +261,19 @@ component BrowserPane inherits WorkbenchCard {
     in property <[BrowserTreeEntry]> tree;
     in property <int> sort-column;
     in property <bool> sort-descending;
-    private property <length> modified-column-width: 72px;
-    private property <length> size-column-width: 56px;
-    outline-color: root.destination ? UiSurface.hover : UiSurface.edge;
+
+    private property <bool> tree-expanded: false;
+    private property <length> tree-panel-width: root.tree-expanded ? (root.compact ? 136px : 156px) : 0px;
+    animate tree-panel-width { duration: 180ms; easing: ease-out-quad; }
+    private property <length> modified-column-width: root.tree-expanded ? 86px : root.compact ? 112px : 128px;
+    private property <length> size-column-width: root.tree-expanded ? 54px : 62px;
+    private property <bool> active-frame: root.destination || root.drop-hover || path-editor.has-focus || filter-editor.has-focus;
+
     callback navigate(string);
+    callback refresh;
     callback up;
+    callback send-clicked;
+    callback clear-selection;
     callback select-entry(int);
     callback open-entry(int);
     callback open-directory(string);
@@ -200,284 +283,618 @@ component BrowserPane inherits WorkbenchCard {
     callback filter(string);
     callback toggle-hidden;
     callback sort(int);
+    callback release-input-focus;
     pure callback drag-data(string, int) -> data-transfer;
     callback drag-start(data-transfer, BrowserEntry);
     callback drag-move(length, length);
     callback drag-end;
     callback drag-cancel;
+
     public pure function contains-drop(x: length, y: length) -> bool {
         return root.enabled && root.transfer-ready
             && x >= body.absolute-position.x && x < body.absolute-position.x + body.width
             && y >= body.absolute-position.y && y < body.absolute-position.y + body.height;
     }
-    changed enabled => { if !root.enabled { directory-popup.close(); } }
-    changed dragging => { if root.dragging { directory-popup.close(); } }
+
+    changed enabled => { if !root.enabled { root.tree-expanded = false; } }
     changed current-path => { file-list.reset-scroll(); }
     changed filter-text => { file-list.reset-scroll(); }
     changed sort-column => { file-list.reset-scroll(); }
     changed sort-descending => { file-list.reset-scroll(); }
+
+    background: UuTheme.surface;
+    border-radius: UuTheme.radius-control;
+    border-width: root.drop-hover ? 2px : 1px;
+    border-color: root.active-frame ? UuTheme.brand : #d9d9d9;
+    clip: true;
+    animate border-color, border-width { duration: 140ms; easing: ease-out-quad; }
+
     VerticalLayout {
-        padding-left: 14px; padding-right: 14px;
-        padding-top: 12px; padding-bottom: 12px; spacing: 6px;
-        HorizontalLayout {
-            height: 24px; spacing: 8px;
-            Text { text: root.heading; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.prominent; font-weight: 600; vertical-alignment: center; }
-            Text {
-                horizontal-stretch: 1;
-                text: root.destination ? (root.chinese ? "接收目录" : "Destination")
-                    : root.selected-count > 0 ? (root.chinese ? "已选 " + root.selected-count + " 项" : root.selected-count + " selected") : root.subtitle;
-                color: root.destination ? WorkbenchStyle.accent : WorkbenchStyle.muted;
-                font-size: ImGuiFontStyle.body; horizontal-alignment: right; vertical-alignment: center; overflow: elide;
-            }
-            RoundedLineEdit {
-                width: min(164px, root.width * 0.4); height: 24px;
-                text <=> root.filter-text; tint-opacity: 0.15;
-                placeholder-text: root.chinese ? "筛选名称…" : "Filter by name…";
-                enabled: root.enabled && !root.busy && !root.dragging;
-                edited => { root.filter(self.text); }
-                accepted => { self.clear-focus(); }
-            }
-        }
-        HorizontalLayout {
-            height: 32px; spacing: 6px;
-            BrowserButton {
-                width: 32px; height: 32px; quiet: true; icon: FontAwesomeIcons.arrow-up;
-                tooltip: root.chinese ? "打开上一级目录" : "Open parent folder";
-                tooltip-above: true; tooltip-align-left: true;
-                accessible-label: self.tooltip;
-                enabled: root.can-up && !root.busy && root.enabled && !root.dragging;
-                clicked => { root.up(); }
-            }
-            path-focus := FocusScope {
-                horizontal-stretch: 1; height: 32px;
-                forward-focus: path-editor;
-                key-pressed(event) => {
-                    if event.text == Key.Escape {
-                        root.path = root.current-path;
-                        path-editor.clear-focus();
-                        return accept;
+        padding: 1px;
+        spacing: 0px;
+
+        // ── 36px Pane Header: OS icon + Title + Selected/Dest badge + 68×28 #3A7BFC Send CTA ──
+        Rectangle {
+            height: 36px;
+            background: UuTheme.surface;
+            HorizontalLayout {
+                padding-left: 12px; padding-right: 10px; spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: 18px; height: 18px;
+                        source: UuIcons.os-icon-20("windows", root.enabled);
+                        image-fit: contain;
                     }
-                    reject
                 }
-                path-editor := RoundedLineEdit {
-                    width: parent.width; height: parent.height; text <=> root.path;
-                    tint-opacity: 0.2;
-                    enabled: root.enabled && !root.dragging;
-                    placeholder-text: root.chinese ? "输入路径，按回车打开" : "Enter a folder path";
-                    accepted => { root.navigate(self.text); self.clear-focus(); }
+                Text {
+                    text: root.heading;
+                    color: UuTheme.text-heading;
+                    font-size: 14px; font-weight: 600;
+                    vertical-alignment: center;
+                }
+                if root.subtitle != "" && root.selected-count == 0 && !root.destination: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: sub-badge.preferred-width + 12px; height: 18px;
+                        border-radius: 9px; background: UuTheme.panel-bg;
+                        sub-badge := Text {
+                            text: root.subtitle; color: UuTheme.text-secondary;
+                            font-size: 10px; font-weight: 500;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+                    }
+                }
+                if root.selected-count > 0 || root.destination: VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: min(144px, state-badge.preferred-width + 18px); height: 20px;
+                        border-radius: 10px;
+                        background: root.destination ? UuTheme.privacy-safe-bg : UuTheme.brand-light;
+                        animate background { duration: 140ms; easing: ease-out-quad; }
+                        state-badge := Text {
+                            x: 7px; width: max(0px, parent.width - 14px); height: parent.height;
+                            text: root.destination
+                                ? (root.chinese ? "接收目录" : "Destination")
+                                : (root.chinese ? "已选 " + root.selected-count + " 项" : root.selected-count + " selected");
+                            color: root.destination ? #007a4d : UuTheme.brand-hover-solid;
+                            font-size: 11px; font-weight: 600;
+                            horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; min-width: 0px; }
+                if root.selected-count > 0: VerticalLayout {
+                    alignment: center;
+                    BrowserButton {
+                        width: max(48px, clear-sel-probe.preferred-width + 14px);
+                        height: 26px; quiet: true;
+                        text-size: 11px;
+                        text-color: UuTheme.text-secondary;
+                        text: root.chinese ? "取消" : "Clear";
+                        enabled: !root.dragging;
+                        clicked => { root.clear-selection(); }
+                        clear-sel-probe := Text { visible: false; text: root.chinese ? "取消" : "Clear"; font-size: 11px; }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    send-cta := BrowserButton {
+                        width: max(68px, min(116px, send-btn-probe.preferred-width + 20px));
+                        height: 28px;
+                        primary: true;
+                        text-size: 12px;
+                        text: root.chinese ? "发送" : "Send";
+                        tooltip: root.send-text;
+                        enabled: !root.dragging && root.can-send;
+                        clicked => { root.send-clicked(); }
+                        send-btn-probe := Text { visible: false; text: root.chinese ? "发送" : "Send"; font-size: 12px; font-weight: 600; }
+                    }
                 }
             }
-            tree-trigger := BrowserButton {
-                width: 28px; height: 32px; quiet: true; icon: FontAwesomeIcons.folder-open;
-                enabled: root.enabled && !root.dragging;
-                accessible-label: root.chinese ? "浏览目录树" : "Browse folder tree";
-                clicked => { if directory-popup.is-open { directory-popup.close(); } else { directory-popup.show(); } }
+            SurfaceSeparator {
+                x: 0px; y: parent.height - 1px; width: parent.width; height: 1px;
+                outline-color: UuTheme.divider-solid;
             }
         }
+
+        // ── 42px Navigation Toolbar: 32×32 Up/Tree/Hidden/Refresh + Path UuInputBox + Filter UuInputBox ──
+        Rectangle {
+            height: 42px;
+            background: UuTheme.surface-subtle;
+            HorizontalLayout {
+                padding-left: 8px; padding-right: 8px; spacing: 4px;
+                VerticalLayout {
+                    alignment: center;
+                    ToolbarIconButton {
+                        icon: FontAwesomeIcons.arrow-up;
+                        tooltip: root.chinese ? "返回上一级" : "Parent folder";
+                        tooltip-align-left: true;
+                        enabled: root.can-up && !root.busy && root.enabled && !root.dragging;
+                        clicked => { root.up(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolbarIconButton {
+                        icon: FontAwesomeIcons.folder-open;
+                        tooltip: root.chinese ? "展开/收起目录树" : "Toggle folder tree";
+                        tooltip-align-left: true;
+                        active: root.tree-expanded;
+                        enabled: root.enabled && !root.dragging;
+                        clicked => { root.tree-expanded = !root.tree-expanded; }
+                    }
+                }
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    min-width: 64px;
+                    alignment: center;
+                    path-focus := FocusScope {
+                        height: 30px;
+                        forward-focus: path-editor;
+                        key-pressed(event) => {
+                            if event.text == Key.Escape {
+                                root.path = root.current-path;
+                                root.release-input-focus();
+                                return accept;
+                            }
+                            reject
+                        }
+                        path-editor := UuInputBox {
+                            width: parent.width; height: 30px;
+                            text <=> root.path;
+                            font-size: 12px;
+                            enabled: root.enabled && !root.dragging;
+                            placeholder: root.chinese ? "输入路径，按回车打开" : "Enter a folder path";
+                            accepted => { root.navigate(self.text); root.release-input-focus(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    width: root.compact ? 92px : 124px;
+                    alignment: center;
+                    filter-focus := FocusScope {
+                        height: 30px;
+                        forward-focus: filter-editor;
+                        key-pressed(event) => {
+                            if event.text == Key.Escape {
+                                root.filter-text = "";
+                                root.filter("");
+                                root.release-input-focus();
+                                return accept;
+                            }
+                            reject
+                        }
+                        filter-editor := UuInputBox {
+                            width: parent.width; height: 30px;
+                            text <=> root.filter-text;
+                            font-size: 12px;
+                            placeholder: root.chinese ? "筛选名称…" : "Filter…";
+                            enabled: root.enabled && !root.busy && !root.dragging;
+                            edited => { root.filter(self.text); }
+                            accepted => { root.release-input-focus(); }
+                        }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolbarIconButton {
+                        icon: root.show-hidden ? FontAwesomeIcons.eye : FontAwesomeIcons.eye-slash;
+                        tooltip: root.chinese ? "显示隐藏文件" : "Show hidden files";
+                        active: root.show-hidden;
+                        enabled: root.enabled && !root.busy && !root.dragging;
+                        clicked => { root.toggle-hidden(); }
+                    }
+                }
+                VerticalLayout {
+                    alignment: center;
+                    ToolbarIconButton {
+                        icon: FontAwesomeIcons.rotate;
+                        tooltip: root.chinese ? "刷新当前目录" : "Refresh folder";
+                        enabled: root.enabled && !root.busy && !root.dragging;
+                        clicked => { root.refresh(); }
+                    }
+                }
+            }
+            SurfaceSeparator {
+                x: 0px; y: parent.height - 1px; width: parent.width; height: 1px;
+                outline-color: UuTheme.divider-solid;
+            }
+        }
+
+        // ── Main Pane Body: Collapsible Directory Tree + Sortable File List ──
         body := Rectangle {
             vertical-stretch: 1;
-            Rectangle {
-                width: parent.width; height: parent.height;
-                VerticalLayout {
-                    spacing: 0px;
-                    Rectangle {
-                        height: 28px; background: WorkbenchStyle.field-surface; border-radius: UiRadius.control;
+            background: UuTheme.surface;
+
+            HorizontalLayout {
+                spacing: 0px;
+
+                // Smoothly Collapsible Directory Tree Sidebar
+                Rectangle {
+                    width: root.tree-panel-width;
+                    opacity: root.tree-expanded ? 1.0 : 0.0;
+                    visible: root.tree-expanded || self.width > 0.5px;
+                    background: UuTheme.window-canvas;
+                    clip: true;
+                    animate opacity { duration: 150ms; easing: ease-out-quad; }
+
+                    VerticalLayout {
+                        x: 0px; y: 0px;
+                        width: root.compact ? 136px : 156px;
+                        height: parent.height;
+                        padding: 6px; spacing: 6px;
                         HorizontalLayout {
-                            padding-left: 6px; padding-right: 8px + file-list.content-gutter; spacing: 8px;
-                            BrowserCheckBox {
-                                width: 24px; height: 28px; checked: root.all-selected;
-                                indeterminate: root.selected-count > 0 && !root.all-selected;
-                                label: (root.chinese ? "选择全部" : "Select all")
-                                    + (self.indeterminate ? (root.chinese ? "，部分已选" : ", partially selected") : "");
-                                enabled: root.enabled && root.entries.length > 0 && !root.busy && root.error == "" && !root.dragging;
-                                toggled => { root.select-all(); }
+                            height: 26px; spacing: 4px;
+                            BrowserButton {
+                                horizontal-stretch: 1; height: 26px; quiet: true;
+                                text-size: 11px;
+                                text: root.chinese ? "主目录" : "Home";
+                                clicked => { root.navigate(""); }
                             }
-                            BrowserSortHeader {
-                                horizontal-stretch: 1; text: root.chinese ? "名称" : "Name"; chinese: root.chinese;
-                                active: root.sort-column == 0; descending: root.sort-descending;
-                                enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
-                                clicked => { root.sort(0); }
+                            BrowserButton {
+                                horizontal-stretch: 1; height: 26px; quiet: true;
+                                text-size: 11px;
+                                text: root.chinese ? "磁盘" : "Drives";
+                                clicked => { root.navigate("@roots"); }
                             }
-                            BrowserSortHeader {
-                                width: root.modified-column-width; text: root.chinese ? "修改日期" : "Modified"; chinese: root.chinese;
-                                active: root.sort-column == 1; descending: root.sort-descending; default-descending: true; right-aligned: true;
-                                enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
-                                clicked => { root.sort(1); }
-                            }
-                            BrowserSortHeader {
-                                width: root.size-column-width; text: root.chinese ? "大小" : "Size"; chinese: root.chinese;
-                                active: root.sort-column == 2; descending: root.sort-descending; default-descending: true; right-aligned: true;
-                                enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
-                                clicked => { root.sort(2); }
+                        }
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        tree-list := Rectangle {
+                            out property <length> content-gutter: 14px;
+                            vertical-stretch: 1;
+                            clip: true;
+                            ListView {
+                                width: parent.width; height: parent.height;
+                                viewport-width: self.visible-width;
+                                horizontal-scrollbar-policy: always-off;
+                                for node[index] in root.tree: Rectangle {
+                                    x: 0px; width: max(0px, tree-list.width - tree-list.content-gutter);
+                                    height: 28px; border-radius: UuTheme.radius-control;
+                                    background: node.selected ? UuTheme.brand-light
+                                        : tree-touch.pressed ? UuTheme.pressed-fill
+                                        : tree-touch.has-hover ? UuTheme.hover-fill : transparent;
+                                    animate background { duration: 100ms; easing: ease-out-quad; }
+                                    Image {
+                                        x: 20px + min(node.depth, 6) * 10px;
+                                        y: (parent.height - 15px) / 2;
+                                        width: 15px; height: 15px;
+                                        source: UuIcons.file-folder;
+                                        image-fit: contain;
+                                    }
+                                    Text {
+                                        x: 39px + min(node.depth, 6) * 10px;
+                                        width: max(0px, parent.width - self.x - 4px);
+                                        height: parent.height;
+                                        text: node.name;
+                                        color: node.selected ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                                        font-size: 12px; font-weight: node.selected ? 600 : 400;
+                                        vertical-alignment: center; overflow: elide;
+                                        animate color { duration: 100ms; easing: ease-out-quad; }
+                                    }
+                                    tree-touch := TouchArea {
+                                        mouse-cursor: pointer;
+                                        clicked => { root.tree-open(index); }
+                                    }
+                                    BrowserButton {
+                                        x: min(node.depth, 6) * 10px; y: 2px;
+                                        width: 20px; height: 24px; quiet: true;
+                                        icon: node.expanded ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right;
+                                        clicked => { root.tree-toggle(index); }
+                                    }
+                                }
                             }
                         }
                     }
-                    file-list := Rectangle {
-                        out property <length> content-gutter: 18px;
-                        public function reset-scroll() { visible-files.viewport-y = 0px; }
-                        vertical-stretch: 1;
-                        clip: true;
-                        visible-files := ListView {
-                            width: parent.width; height: parent.height;
-                            viewport-width: self.visible-width;
-                            horizontal-scrollbar-policy: always-off;
-                            for entry[index] in root.entries: Rectangle {
-                                x: 0px; width: file-list.width - file-list.content-gutter;
-                                height: 28px;
-                                border-radius: UiRadius.control;
-                                background: entry.selected
-                                    ? (row-touch.pressed ? ControlStyle.selected-pressed.with-alpha(0.4) : row-touch.has-hover ? ControlStyle.selected-hover.with-alpha(0.35) : ControlStyle.selected.with-alpha(0.3))
-                                    : row-touch.pressed ? ControlStyle.pressed.with-alpha(0.3) : row-touch.has-hover ? ControlStyle.hover.with-alpha(0.2) : transparent;
-                                opacity: root.dragging && row-touch.drag-started ? 0.55 : 1;
-                                folder-menu := ContextMenuArea {
-                                    enabled: entry.directory && root.enabled && !root.busy && root.error == "" && !root.dragging;
-                                    Menu {
-                                        MenuItem {
-                                            title: root.open-directory-text;
-                                            activated => { root.open-directory(entry.path); }
+
+                    SurfaceSeparator {
+                        x: parent.width - 1px; y: 0px; width: 1px; height: parent.height;
+                        vertical: true; outline-color: UuTheme.divider-solid;
+                    }
+                }
+
+                // Sortable File Table
+                Rectangle {
+                    horizontal-stretch: 1;
+                    VerticalLayout {
+                        spacing: 0px;
+
+                        // #FAFAFA Table Header with 1px #E9ECF1 vertical dividers
+                        Rectangle {
+                            height: 30px;
+                            background: #fafafa;
+                            HorizontalLayout {
+                                padding-left: 6px; padding-right: 8px + file-list.content-gutter; spacing: 6px;
+                                BrowserCheckBox {
+                                    width: 24px; height: 30px;
+                                    checked: root.all-selected;
+                                    indeterminate: root.selected-count > 0 && !root.all-selected;
+                                    label: (root.chinese ? "选择全部" : "Select all")
+                                        + (self.indeterminate ? (root.chinese ? "，部分已选" : ", partially selected") : "");
+                                    enabled: root.enabled && root.entries.length > 0 && !root.busy && root.error == "" && !root.dragging;
+                                    toggled => { root.select-all(); }
+                                }
+                                BrowserSortHeader {
+                                    horizontal-stretch: 1; text: root.chinese ? "名称" : "Name"; chinese: root.chinese;
+                                    active: root.sort-column == 0; descending: root.sort-descending;
+                                    enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
+                                    clicked => { root.sort(0); }
+                                }
+                                Rectangle {
+                                    width: 1px;
+                                    Rectangle { y: 7px; width: 1px; height: parent.height - 14px; background: UuTheme.divider-solid; }
+                                }
+                                BrowserSortHeader {
+                                    width: root.modified-column-width; text: root.chinese ? "修改日期" : "Modified"; chinese: root.chinese;
+                                    active: root.sort-column == 1; descending: root.sort-descending; default-descending: true; right-aligned: true;
+                                    enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
+                                    clicked => { root.sort(1); }
+                                }
+                                Rectangle {
+                                    width: 1px;
+                                    Rectangle { y: 7px; width: 1px; height: parent.height - 14px; background: UuTheme.divider-solid; }
+                                }
+                                BrowserSortHeader {
+                                    width: root.size-column-width; text: root.chinese ? "大小" : "Size"; chinese: root.chinese;
+                                    active: root.sort-column == 2; descending: root.sort-descending; default-descending: true; right-aligned: true;
+                                    enabled: root.enabled && !root.busy && root.error == "" && !root.dragging;
+                                    clicked => { root.sort(2); }
+                                }
+                            }
+                            SurfaceSeparator {
+                                x: 0px; y: parent.height - 1px; width: parent.width; height: 1px;
+                                outline-color: UuTheme.divider-solid;
+                            }
+                        }
+
+                        // Scrollable File Rows
+                        file-list := Rectangle {
+                            out property <length> content-gutter: 18px;
+                            public function reset-scroll() { visible-files.viewport-y = 0px; }
+                            vertical-stretch: 1;
+                            clip: true;
+
+                            visible-files := ListView {
+                                width: parent.width; height: parent.height;
+                                viewport-width: self.visible-width;
+                                horizontal-scrollbar-policy: always-off;
+                                for entry[index] in root.entries: Rectangle {
+                                    x: 4px; width: max(0px, file-list.width - file-list.content-gutter - 4px);
+                                    height: 32px;
+                                    border-radius: UuTheme.radius-control;
+                                    background: entry.selected
+                                        ? (row-touch.pressed ? UuTheme.brand-light-pressed : row-touch.has-hover ? #cfe2ff : UuTheme.brand-light)
+                                        : row-touch.pressed ? UuTheme.pressed-fill
+                                        : row-touch.has-hover ? UuTheme.hover-fill : transparent;
+                                    opacity: root.dragging && row-touch.drag-started ? 0.5 : 1;
+                                    animate background, opacity { duration: 100ms; easing: ease-out-quad; }
+
+                                    folder-menu := ContextMenuArea {
+                                        enabled: entry.directory && root.enabled && !root.busy && root.error == "" && !root.dragging;
+                                        Menu {
+                                            MenuItem {
+                                                title: root.open-directory-text;
+                                                activated => { root.open-directory(entry.path); }
+                                            }
                                         }
-                                    }
-                                    HorizontalLayout {
-                                        padding-left: 6px; padding-right: 8px; spacing: 8px;
-                                        Rectangle { width: 24px; }
-                                        Text { width: 17px; text: entry.directory ? FontAwesomeIcons.folder-open : FontAwesomeIcons.file-lines; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 14px; color: entry.directory ? WorkbenchStyle.accent : ControlStyle.icon; vertical-alignment: center; }
-                                        Text { text: entry.name; color: entry.link ? WorkbenchStyle.muted : entry.selected ? ControlStyle.selected-text : WorkbenchStyle.text; font-size: ImGuiFontStyle.base; vertical-alignment: center; horizontal-stretch: 1; overflow: elide; }
-                                        Text { width: root.modified-column-width; text: entry.modified != "" ? entry.modified : "—"; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; overflow: elide; vertical-alignment: center; horizontal-alignment: right; }
-                                        Text { width: root.size-column-width; text: entry.directory ? "—" : entry.size; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; vertical-alignment: center; horizontal-alignment: right; }
-                                    }
-                                    row-touch := TouchArea {
-                                        // Only the row body starts drags; checkboxes remain selection controls.
-                                        x: 34px; width: parent.width - 34px; height: parent.height;
-                                        enabled: root.enabled && !root.busy && root.error == "";
-                                        private property <bool> drag-armed;
-                                        out property <bool> drag-started;
-                                        // Keep pointer capture throughout the in-window drag, so the cursor
-                                        // remains a closed hand instead of DragArea's copy/no-drop cursor.
-                                        mouse-cursor: self.drag-started && root.dragging ? MouseCursor.grabbing : MouseCursor.default;
-                                        function update-drag-position() {
-                                            root.drag-move(self.absolute-position.x + self.mouse-x,
-                                                self.absolute-position.y + self.mouse-y);
-                                        }
-                                        pointer-event(event) => {
-                                            if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
-                                                self.drag-armed = root.transfer-ready && !entry.link;
-                                                self.drag-started = false;
-                                            } else if event.kind == PointerEventKind.cancel {
-                                                self.drag-armed = false;
-                                                if self.drag-started && root.dragging { root.drag-cancel(); }
-                                            } else if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
-                                                self.drag-armed = false;
-                                                if self.drag-started && root.dragging {
-                                                    self.update-drag-position();
-                                                    root.drag-end();
+                                        HorizontalLayout {
+                                            padding-left: 2px; padding-right: 6px; spacing: 7px;
+                                            Rectangle { width: 24px; }
+                                            VerticalLayout {
+                                                alignment: center;
+                                                Image {
+                                                    width: 22px; height: 22px;
+                                                    source: UuIcons.file-icon("", entry.directory);
+                                                    image-fit: contain;
+                                                    opacity: entry.link ? 0.55 : 1.0;
                                                 }
-                                            } else if event.button == PointerEventButton.right && event.kind == PointerEventKind.up && folder-menu.enabled {
-                                                folder-menu.show({ x: self.mouse-x + 34px, y: self.mouse-y });
+                                            }
+                                            Text {
+                                                text: entry.name;
+                                                color: entry.link ? UuTheme.text-muted
+                                                    : entry.selected ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                                                font-size: 13px;
+                                                font-weight: entry.selected ? 500 : 400;
+                                                vertical-alignment: center;
+                                                horizontal-stretch: 1;
+                                                overflow: elide;
+                                                animate color { duration: 100ms; easing: ease-out-quad; }
+                                            }
+                                            Text {
+                                                width: root.modified-column-width;
+                                                text: entry.modified != "" ? entry.modified : "—";
+                                                font-family: UuTheme.font-numeric;
+                                                color: UuTheme.text-secondary;
+                                                font-size: 12px;
+                                                overflow: elide;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: right;
+                                            }
+                                            Text {
+                                                width: root.size-column-width;
+                                                text: entry.directory ? "—" : entry.size;
+                                                font-family: UuTheme.font-numeric;
+                                                color: UuTheme.text-secondary;
+                                                font-size: 12px;
+                                                vertical-alignment: center;
+                                                horizontal-alignment: right;
                                             }
                                         }
-                                        moved => {
-                                            if self.drag-armed && !self.drag-started && root.transfer-ready
-                                                && (abs(self.mouse-x - self.pressed-x) >= 5px || abs(self.mouse-y - self.pressed-y) >= 5px) {
-                                                self.drag-started = true;
-                                                root.drag-start(root.drag-data(entry.path, root.selection-revision), entry);
+                                        row-touch := TouchArea {
+                                            // Only the row body starts drags; checkboxes remain selection controls.
+                                            x: 30px; width: max(0px, parent.width - 30px); height: parent.height;
+                                            enabled: root.enabled && !root.busy && root.error == "";
+                                            private property <bool> drag-armed;
+                                            out property <bool> drag-started;
+                                            mouse-cursor: self.drag-started && root.dragging ? MouseCursor.grabbing : MouseCursor.default;
+                                            function update-drag-position() {
+                                                root.drag-move(self.absolute-position.x + self.mouse-x,
+                                                    self.absolute-position.y + self.mouse-y);
                                             }
-                                            if self.drag-started && root.dragging { self.update-drag-position(); }
+                                            pointer-event(event) => {
+                                                if event.button == PointerEventButton.left && event.kind == PointerEventKind.down {
+                                                    self.drag-armed = root.transfer-ready && !entry.link;
+                                                    self.drag-started = false;
+                                                } else if event.kind == PointerEventKind.cancel {
+                                                    self.drag-armed = false;
+                                                    if self.drag-started && root.dragging { root.drag-cancel(); }
+                                                } else if event.button == PointerEventButton.left && event.kind == PointerEventKind.up {
+                                                    self.drag-armed = false;
+                                                    if self.drag-started && root.dragging {
+                                                        self.update-drag-position();
+                                                        root.drag-end();
+                                                    }
+                                                } else if event.button == PointerEventButton.right && event.kind == PointerEventKind.up && folder-menu.enabled {
+                                                    folder-menu.show({ x: self.mouse-x + 30px, y: self.mouse-y });
+                                                }
+                                            }
+                                            moved => {
+                                                if self.drag-armed && !self.drag-started && root.transfer-ready
+                                                    && (abs(self.mouse-x - self.pressed-x) >= 5px || abs(self.mouse-y - self.pressed-y) >= 5px) {
+                                                    self.drag-started = true;
+                                                    root.drag-start(root.drag-data(entry.path, root.selection-revision), entry);
+                                                }
+                                                if self.drag-started && root.dragging { self.update-drag-position(); }
+                                            }
+                                            clicked => { if !self.drag-started { root.select-entry(index); } }
+                                            double-clicked => { if !self.drag-started { root.open-entry(index); } }
                                         }
-                                        clicked => { if !self.drag-started { root.select-entry(index); } }
-                                        double-clicked => { if !self.drag-started { root.open-entry(index); } }
+                                        BrowserCheckBox {
+                                            x: 2px; y: (parent.height - self.height) / 2;
+                                            width: 24px;
+                                            checked: entry.selected;
+                                            label: (root.chinese ? "选择 " : "Select ") + entry.name;
+                                            enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging;
+                                            toggled => { root.select-entry(index); }
+                                        }
                                     }
-                                    BrowserCheckBox { x: 6px; y: (parent.height - self.height) / 2; width: 24px; checked: entry.selected; label: (root.chinese ? "选择 " : "Select ") + entry.name; enabled: !entry.link && root.enabled && !root.busy && root.error == "" && !root.dragging; toggled => { root.select-entry(index); } }
                                 }
                             }
                         }
                     }
                 }
             }
+
+            // Empty folder / no filter matches overlay
             if root.entries.length == 0 && !root.busy && root.error == "": VerticalLayout {
-                x: 12px; y: 34px; width: parent.width - 24px; height: parent.height - 40px;
+                x: root.tree-panel-width + 12px; y: 36px;
+                width: max(0px, parent.width - root.tree-panel-width - 24px);
+                height: max(0px, parent.height - 42px);
                 alignment: center; spacing: 10px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        width: 28px; height: 28px;
+                        source: UuIcons.file-folder;
+                        opacity: 0.45; image-fit: contain;
+                    }
+                }
                 Text {
-                    text: root.filter-text != "" ? (root.chinese ? "没有匹配的项目" : "No matching items")
+                    text: root.filter-text != ""
+                        ? (root.chinese ? "没有匹配的项目" : "No matching items")
                         : (root.chinese ? "此目录为空" : "This folder is empty");
-                    color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; horizontal-alignment: center;
+                    color: UuTheme.text-secondary; font-size: 13px; horizontal-alignment: center;
                 }
                 if root.filter-text != "": HorizontalLayout {
                     alignment: center;
-                    BrowserButton { width: 112px; height: 28px; text-size: ImGuiFontStyle.base; text: root.chinese ? "清空筛选" : "Clear filter"; clicked => { root.filter-text = ""; root.filter(""); } }
+                    BrowserButton {
+                        width: 112px; height: 28px; text-size: 12px;
+                        text: root.chinese ? "清空筛选" : "Clear filter";
+                        clicked => { root.filter-text = ""; root.filter(""); }
+                    }
                 }
             }
+
+            // Directory error overlay
             if root.error != "" && !root.busy: Rectangle {
-                width: parent.width; height: parent.height; background: WorkbenchStyle.surface;
+                width: parent.width; height: parent.height; background: UuTheme.surface;
                 TouchArea {}
                 VerticalLayout {
-                    padding: 16px; spacing: 10px; alignment: center;
-                    Text { text: root.chinese ? "无法读取目录" : "Unable to open folder"; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
-                    Text { text: root.error; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; wrap: word-wrap; horizontal-alignment: center; }
+                    padding: 18px; spacing: 10px; alignment: center;
                     HorizontalLayout {
                         alignment: center;
-                        BrowserButton { width: 128px; height: 28px; text-size: ImGuiFontStyle.base; text: root.chinese ? "打开主目录" : "Open home folder"; clicked => { root.navigate(""); } }
+                        Image { width: 24px; height: 24px; source: UuIcons.toast-warning; image-fit: contain; }
                     }
-                }
-            }
-            if root.busy: Rectangle {
-                width: parent.width; height: parent.height; background: WorkbenchStyle.surface.with-alpha(0.9);
-                VerticalLayout { alignment: center; spacing: 12px; Spinner { width: 24px; height: 24px; } Text { text: root.status; horizontal-alignment: center; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; } }
-            }
-            if root.drop-hover: FlatSurface {
-                width: parent.width; height: parent.height;
-                background: ControlStyle.selected.with-alpha(0.3); outline-color: UiSurface.focus; border-radius: UiRadius.control;
-                Rectangle {
-                    x: 8px; y: max(6px, parent.height - 68px); width: parent.width - 16px; height: 60px;
-                    background: ControlStyle.surface; border-radius: UiRadius.control;
-                    VerticalLayout {
-                        padding: 9px; spacing: 4px;
-                        Text { text: root.chinese ? "松手复制 " + root.drag-count + " 项到此目录" : "Release to copy " + root.drag-count + " items here"; color: WorkbenchStyle.accent; font-size: ImGuiFontStyle.base; font-weight: 600; horizontal-alignment: center; }
-                        Text { text: root.path; color: WorkbenchStyle.text; font-size: ImGuiFontStyle.body; overflow: elide; horizontal-alignment: center; }
+                    Text {
+                        text: root.chinese ? "无法读取目录" : "Unable to open folder";
+                        color: UuTheme.text-heading; font-size: 13px; font-weight: 600; horizontal-alignment: center;
                     }
-                }
-            }
-        }
-        Text {
-            height: 16px;
-            text: root.busy ? root.status
-                : root.path != root.current-path ? (root.chinese ? "Enter 打开路径 · Esc 还原" : "Enter to open · Esc to restore")
-                : root.error != "" ? (root.chinese ? "目录不可用" : "Folder unavailable")
-                : root.filter-text != "" ? (root.chinese ? "筛选结果 · " : "Filtered · ") + root.status : root.status;
-            color: root.path != root.current-path ? WorkbenchStyle.accent : WorkbenchStyle.muted;
-            font-size: ImGuiFontStyle.body; overflow: elide;
-        }
-    }
-    directory-popup := PopupWindow {
-        x: 14px; y: 78px; width: root.width - 28px; height: min(330px, max(180px, root.height - 90px));
-        close-policy: close-on-click-outside;
-        FlatSurface {
-            width: parent.width; height: parent.height; background: WorkbenchStyle.surface; outline-color: UiSurface.edge; border-radius: UiRadius.menu;
-            VerticalLayout {
-                padding: 12px; spacing: 10px;
-                HorizontalLayout {
-                    height: 28px; spacing: 8px;
-                    BrowserButton { text: root.chinese ? "主目录" : "Home"; quiet: true; height: 28px; clicked => { root.navigate(""); directory-popup.close(); } }
-                    BrowserButton { text: root.chinese ? "磁盘" : "Drives"; quiet: true; height: 28px; clicked => { root.navigate("@roots"); directory-popup.close(); } }
-                }
-                tree-list := Rectangle {
-                    out property <length> content-gutter: 18px;
-                    vertical-stretch: 1;
-                    clip: true;
-                    ListView {
-                        width: parent.width; height: parent.height;
-                        viewport-width: self.visible-width;
-                        horizontal-scrollbar-policy: always-off;
-                        for node[index] in root.tree: Rectangle {
-                            x: 0px; width: tree-list.width - tree-list.content-gutter;
-                            height: 29px; border-radius: UiRadius.control;
-                            background: node.selected ? ControlStyle.selected.with-alpha(0.3) : tree-touch.has-hover ? ControlStyle.hover.with-alpha(0.2) : transparent;
-                            Text { x: 24px + min(node.depth, 8) * 12px; width: parent.width - self.x - 4px; height: parent.height; text: node.name; color: node.selected ? WorkbenchStyle.accent : WorkbenchStyle.text; font-size: ImGuiFontStyle.base; vertical-alignment: center; overflow: elide; }
-                            tree-touch := TouchArea { clicked => { root.tree-open(index); directory-popup.close(); } }
-                            BrowserButton { x: min(node.depth, 8) * 12px; width: 22px; height: 28px; quiet: true; icon: node.expanded ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right; clicked => { root.tree-toggle(index); } }
+                    Text {
+                        text: root.error; color: UuTheme.text-secondary; font-size: 12px;
+                        wrap: word-wrap; horizontal-alignment: center;
+                    }
+                    HorizontalLayout {
+                        alignment: center;
+                        BrowserButton {
+                            width: 128px; height: 28px; text-size: 12px;
+                            text: root.chinese ? "打开主目录" : "Open home folder";
+                            clicked => { root.navigate(""); }
                         }
                     }
                 }
-                BrowserCheckBox { width: parent.width; show-label: true; label: root.chinese ? "显示隐藏项" : "Show hidden files"; checked: root.show-hidden; toggled => { root.toggle-hidden(); } }
+            }
+
+            // Busy loading overlay
+            if root.busy: Rectangle {
+                width: parent.width; height: parent.height;
+                background: #ffffffe8;
+                VerticalLayout {
+                    alignment: center; spacing: 10px;
+                    Spinner { width: 24px; height: 24px; }
+                    Text {
+                        text: root.status; horizontal-alignment: center;
+                        color: UuTheme.text-secondary; font-size: 12px;
+                    }
+                }
+            }
+
+            // Drag-and-drop destination highlight overlay
+            Rectangle {
+                width: parent.width; height: parent.height;
+                background: #3a7bfc14;
+                opacity: root.drop-hover ? 1.0 : 0.0;
+                visible: root.drop-hover || self.opacity > 0.01;
+                animate opacity { duration: 140ms; easing: ease-out-quad; }
+                FlatSurface {
+                    x: 12px; y: max(8px, parent.height - 72px);
+                    width: max(0px, parent.width - 24px); height: 60px;
+                    background: #fffffff8;
+                    outline-focused: true;
+                    outline-color: UuTheme.brand;
+                    border-radius: UuTheme.radius-preview;
+                    VerticalLayout {
+                        padding: 10px; spacing: 4px; alignment: center;
+                        Text {
+                            text: root.chinese ? "松手复制 " + root.drag-count + " 项到此目录" : "Release to copy " + root.drag-count + " items here";
+                            color: UuTheme.brand-hover-solid; font-size: 13px; font-weight: 600;
+                            horizontal-alignment: center;
+                        }
+                        Text {
+                            text: root.path; color: UuTheme.text-secondary; font-size: 11px;
+                            overflow: elide; horizontal-alignment: center;
+                        }
+                    }
+                }
+            }
+        }
+
+        // ── Subtle 24px Pane Footer Strip ──
+        Rectangle {
+            height: 24px;
+            background: UuTheme.surface-subtle;
+            SurfaceSeparator {
+                x: 0px; y: 0px; width: parent.width; height: 1px;
+                outline-color: UuTheme.divider-solid;
+            }
+            Text {
+                x: 10px; width: max(0px, parent.width - 20px); height: parent.height;
+                text: root.busy ? root.status
+                    : root.path != root.current-path ? (root.chinese ? "Enter 打开路径 · Esc 还原" : "Enter to open · Esc to restore")
+                    : root.error != "" ? (root.chinese ? "目录不可用" : "Folder unavailable")
+                    : root.filter-text != "" ? (root.chinese ? "筛选结果 · " : "Filtered · ") + root.status : root.status;
+                color: root.path != root.current-path ? UuTheme.brand-hover-solid
+                    : root.error != "" ? UuTheme.danger : UuTheme.text-secondary;
+                font-size: 11px; vertical-alignment: center; overflow: elide;
             }
         }
     }
@@ -486,10 +903,11 @@ component BrowserPane inherits WorkbenchCard {
 export component FileBrowserWindow inherits Window {
     title: root.chinese ? "文件传输" : "File transfer";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
-    preferred-width: 900px; preferred-height: 620px;
+    preferred-width: 962px; preferred-height: 616px;
     min-width: 760px; min-height: 500px;
-    background: WorkbenchStyle.canvas;
-    default-font-size: ImGuiFontStyle.base;
+    background: UuTheme.window-canvas;
+    default-font-size: 13px;
+
     in property <bool> chinese: true;
     in property <string> send-local-text: root.chinese ? "发送到本机" : "Send to local";
     in property <string> send-remote-text: root.chinese ? "发送到远端" : "Send to remote";
@@ -545,7 +963,7 @@ export component FileBrowserWindow inherits Window {
     private property <int> drop-target: -1;
     changed drag-active => { if !root.drag-active { root.drop-target = -1; } }
     in-out property <bool> tasks-expanded: false;
-    private property <length> task-list-max-height: min(144px, max(72px, root.height - 440px));
+    private property <length> task-list-max-height: min(156px, max(76px, root.height - 420px));
     private property <int> selected-count: root.local-selected + root.remote-selected;
     private property <bool> path-pending: root.local-path != root.local-current-path || root.remote-path != root.remote-current-path;
     private property <bool> notice-visible: false;
@@ -555,6 +973,7 @@ export component FileBrowserWindow inherits Window {
         running: root.notice-visible && !root.notice-error;
         triggered => { root.notice-visible = false; }
     }
+
     callback navigate(bool, string);
     callback refresh(bool);
     callback up(bool);
@@ -576,6 +995,7 @@ export component FileBrowserWindow inherits Window {
     callback can-drop(bool, data-transfer) -> bool;
     callback dropped(bool, data-transfer) -> bool;
     callback cancel-drag;
+
     function start-drag(data: data-transfer, entry: BrowserEntry) {
         root.drag-payload = data;
         root.drag-entry = entry;
@@ -597,196 +1017,411 @@ export component FileBrowserWindow inherits Window {
         if root.drop-target >= 0 { root.dropped(root.drop-target == 1, data); }
         root.drag-state(data, false);
     }
+
     forward-focus: focus;
-    SurfaceSeparator { x: 0px; y: 0px; width: parent.width; }
+
     focus := FocusScope {
         focus-on-click: true;
-        // Window sizing is defined above. Keep its layout constraints separate
-        // from children whose dimensions adapt to the current window size.
         x: 0px; y: 0px; width: root.width; height: root.height;
         key-pressed(event) => {
             if event.text == Key.Escape { root.cancel-drag(); return accept; }
             reject
         }
         focus-lost => { if root.drag-active { root.cancel-drag(); } }
+
         VerticalLayout {
-            spacing: 12px; padding: 16px;
-            HorizontalLayout {
-                height: 32px; spacing: 12px;
-                Text { text: root.chinese ? "文件传输" : "File transfer"; font-size: ImGuiFontStyle.section-title; font-weight: 600; color: WorkbenchStyle.text; vertical-alignment: center; horizontal-stretch: 1; }
-                Text { text: root.peer-name; color: WorkbenchStyle.muted; vertical-alignment: center; font-size: ImGuiFontStyle.base; overflow: elide; }
-                Rectangle {
-                    width: root.chinese ? 104px : 144px;
-                    BrowserButton {
-                        y: (parent.height - self.height) / 2;
-                        width: parent.width; height: 28px; icon: FontAwesomeIcons.rotate;
-                        text: root.chinese ? "刷新目录" : "Refresh folders";
-                        text-size: ImGuiFontStyle.base;
-                        accessible-label: root.chinese ? "刷新双方目录" : "Refresh both folders";
-                        enabled: root.connected && !root.drag-active && !root.local-busy && !root.remote-busy;
-                        clicked => { root.refresh(false); root.refresh(true); }
+            padding: 0px; spacing: 0px;
+
+            // ── Top UU Window Context Strip (#F0F5F8) ──
+            Rectangle {
+                height: 44px;
+                background: UuTheme.titlebar-bg;
+
+                HorizontalLayout {
+                    padding-left: 16px; padding-right: 16px; spacing: 10px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 20px; height: 20px;
+                            source: UuIcons.session-file-transfer;
+                            image-fit: contain;
+                        }
                     }
-                }
-            }
-            HorizontalLayout {
-                vertical-stretch: 1; spacing: 12px;
-                local-pane := BrowserPane {
-                    width: (parent.width - 12px) / 2;
-                    horizontal-stretch: 1; chinese: root.chinese; heading: root.chinese ? "本机" : "Local"; subtitle: root.local-role;
-                    path <=> root.local-path; status: root.local-status; error: root.local-error; busy: root.local-busy;
-                    open-directory-text: root.open-directory-text;
-                    open-directory(path) => { root.open-directory(false, path); }
-                    current-path: root.local-current-path; filter-text <=> root.local-filter;
-                    can-up: root.local-up; all-selected: root.local-all; entries: root.local-entries; tree: root.local-tree;
-                    show-hidden: root.local-hidden; toggle-hidden => { root.toggle-hidden(false); }
-                    sort-column: root.local-sort-column; sort-descending: root.local-sort-descending;
-                    sort(column) => { root.sort(false, column); }
-                    selected-count: root.local-selected; destination: root.remote-selected > 0;
-                    transfer-ready: root.transfer-ready; selection-revision: root.selection-revision; dragging: root.drag-active; drag-count: root.drag-count;
-                    drop-hover: root.drag-active && root.drop-target == 0;
-                    navigate(path) => { root.navigate(false, path); } up => { root.up(false); }
-                    select-entry(index) => { root.select-entry(false, index); } open-entry(index) => { root.open-entry(false, index); }
-                    select-all => { root.select-all(false); } tree-open(index) => { root.tree-open(false, index); } tree-toggle(index) => { root.tree-toggle(false, index); }
-                    filter(text) => { root.filter(false, text); }
-                    drag-data(path, revision) => { return root.drag-data(false, path, revision); }
-                    drag-start(data, entry) => { root.start-drag(data, entry); }
-                    drag-move(x, y) => { root.move-drag(x, y); }
-                    drag-end => { root.finish-drag(); }
-                    drag-cancel => { root.cancel-drag(); }
-                }
-                remote-pane := BrowserPane {
-                    width: (parent.width - 12px) / 2;
-                    horizontal-stretch: 1; chinese: root.chinese; heading: root.chinese ? "远端" : "Remote"; subtitle: root.remote-role; enabled: root.connected;
-                    path <=> root.remote-path; status: root.remote-status; error: root.remote-error; busy: root.remote-busy;
-                    open-directory-text: root.open-directory-text;
-                    open-directory(path) => { root.open-directory(true, path); }
-                    current-path: root.remote-current-path; filter-text <=> root.remote-filter;
-                    can-up: root.remote-up; all-selected: root.remote-all; entries: root.remote-entries; tree: root.remote-tree;
-                    show-hidden: root.remote-hidden; toggle-hidden => { root.toggle-hidden(true); }
-                    sort-column: root.remote-sort-column; sort-descending: root.remote-sort-descending;
-                    sort(column) => { root.sort(true, column); }
-                    selected-count: root.remote-selected; destination: root.local-selected > 0;
-                    transfer-ready: root.transfer-ready; selection-revision: root.selection-revision; dragging: root.drag-active; drag-count: root.drag-count;
-                    drop-hover: root.drag-active && root.drop-target == 1;
-                    navigate(path) => { root.navigate(true, path); } up => { root.up(true); }
-                    select-entry(index) => { root.select-entry(true, index); } open-entry(index) => { root.open-entry(true, index); }
-                    select-all => { root.select-all(true); } tree-open(index) => { root.tree-open(true, index); } tree-toggle(index) => { root.tree-toggle(true, index); }
-                    filter(text) => { root.filter(true, text); }
-                    drag-data(path, revision) => { return root.drag-data(true, path, revision); }
-                    drag-start(data, entry) => { root.start-drag(data, entry); }
-                    drag-move(x, y) => { root.move-drag(x, y); }
-                    drag-end => { root.finish-drag(); }
-                    drag-cancel => { root.cancel-drag(); }
-                }
-            }
-            WorkbenchCard {
-                height: 83px + task-content.height;
-                VerticalLayout {
-                    spacing: 0px; padding: 1px;
-                    HorizontalLayout {
-                        height: 48px; padding-left: 12px; padding-right: 12px; spacing: 12px;
-                        VerticalLayout {
-                            alignment: center; spacing: 3px; horizontal-stretch: 1;
-                            Text {
-                                text: root.path-pending ? (root.chinese ? "按 Enter 打开路径" : "Press Enter to open the path")
-                                    : root.drag-active ? (root.chinese ? "松手复制 · Esc 取消" : "Release to copy · Esc to cancel")
-                                    : root.notice-error ? root.notice
-                                    : root.selected-count > 0 ? (root.chinese ? "已选 " + root.selected-count + " 项 · " + (root.source-remote ? "远端 → 本机" : "本机 → 远端")
-                                        : (root.source-remote ? "Remote → Local" : "Local → Remote") + " · " + root.selected-count + " selected")
-                                    : root.notice-visible ? root.notice
-                                    : (root.chinese ? "选择文件，或拖到另一侧" : "Select files or drag to the other side");
-                                color: root.notice-error && !root.drag-active && !root.path-pending ? UiSurface.error
-                                    : root.selected-count > 0 ? WorkbenchStyle.text : WorkbenchStyle.muted;
-                                font-size: ImGuiFontStyle.base; font-weight: 400; overflow: elide;
-                            }
-                            if root.selected-count > 0 && !root.path-pending && !root.drag-active && !root.notice-error: Text {
-                                text: (root.chinese ? "目标：" : "To: ") + (root.source-remote ? root.local-current-path : root.remote-current-path);
-                                color: WorkbenchStyle.muted;
-                                font-size: ImGuiFontStyle.body; overflow: elide;
-                            }
-                        }
-                        if root.selected-count > 0: Rectangle {
-                            width: root.chinese ? 76px : 100px;
-                            BrowserButton {
-                                y: (parent.height - self.height) / 2; width: parent.width; height: 28px; quiet: true;
-                                text-size: ImGuiFontStyle.base; text: root.chinese ? "取消选择" : "Clear selection";
-                                enabled: !root.drag-active; clicked => { root.clear-selection(); }
-                            }
-                        }
+                    Text {
+                        text: root.chinese ? "文件传输" : "File transfer";
+                        font-size: 15px; font-weight: 600;
+                        color: UuTheme.text-heading; vertical-alignment: center;
+                    }
+                    if root.peer-name != "": VerticalLayout {
+                        alignment: center;
                         Rectangle {
-                            width: max(root.chinese ? 148px : 160px, send-label-measure.preferred-width + 32px);
-                            send-label-measure := Text {
-                                visible: false;
-                                text: root.source-remote ? root.send-local-text : root.send-remote-text;
-                                font-size: ImGuiFontStyle.base; font-weight: 600;
-                            }
-                            BrowserButton {
-                                y: (parent.height - self.height) / 2; width: parent.width; height: 32px; primary: true;
-                                text-size: ImGuiFontStyle.base;
-                                enabled: !root.drag-active && (root.source-remote ? root.can-download : root.can-upload);
-                                text: send-label-measure.text;
-                                clicked => { root.transfer(root.source-remote); }
-                            }
-                        }
-                    }
-                    Rectangle { height: 1px; SurfaceSeparator { x: 12px; y: 0px; width: parent.width - 24px; } }
-                    Rectangle {
-                        height: 32px;
-                        HorizontalLayout {
-                            padding-left: 10px; padding-right: 10px; spacing: 8px;
+                            width: min(240px, peer-label.preferred-width + 36px);
+                            height: 24px; border-radius: 12px;
+                            background: UuTheme.surface;
+                            border-width: 1px; border-color: UuTheme.border;
                             Rectangle {
-                                horizontal-stretch: 1;
-                                BrowserButton { x: 0px; width: min(parent.width, task-label.preferred-width + 46px); height: 32px; quiet: true; accessible-label: task-label.text; clicked => { root.tasks-expanded = !root.tasks-expanded; } }
-                                Text { x: 8px; width: 14px; height: parent.height; font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: ImGuiFontStyle.base; color: ControlStyle.icon; vertical-alignment: center; text: root.tasks-expanded ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right; }
-                                task-label := Text { x: 30px; width: parent.width - 40px; height: parent.height; font-size: ImGuiFontStyle.base; color: WorkbenchStyle.muted; vertical-alignment: center; overflow: elide; text: (root.chinese ? "传输任务" : "Transfers") + " · " + (root.tasks.length == 0 ? (root.chinese ? "暂无任务" : "No tasks") : root.task-summary != "" ? root.task-summary : root.tasks.length); }
+                                x: 9px; y: 8px; width: 8px; height: 8px; border-radius: 4px;
+                                background: root.connected ? UuTheme.online-green : UuTheme.text-disabled;
+                                animate background { duration: 150ms; easing: ease-out-quad; }
                             }
-                            if root.tasks-expanded: Rectangle {
-                                width: max(100px, clear-label-measure.preferred-width + 24px);
-                                clear-label-measure := Text {
-                                    visible: false; text: root.clear-completed-text;
-                                    font-size: ImGuiFontStyle.body; font-weight: 500;
-                                }
-                                BrowserButton { y: (parent.height - self.height) / 2; width: parent.width; height: 28px; quiet: true; text-size: ImGuiFontStyle.body; text: root.clear-completed-text; clicked => { root.clear-finished(); } }
+                            peer-label := Text {
+                                x: 22px; width: max(0px, parent.width - 30px); height: parent.height;
+                                text: root.peer-name; color: UuTheme.text-heading;
+                                font-size: 12px; font-weight: 500;
+                                vertical-alignment: center; overflow: elide;
                             }
                         }
                     }
+                    Rectangle { horizontal-stretch: 1; min-width: 0px; }
+
+                    // Inline status / error pill when active
+                    if root.notice-visible || root.notice-error: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: min(260px, notice-pill-text.preferred-width + 28px);
+                            height: 26px; border-radius: 13px;
+                            background: root.notice-error ? UuTheme.destructive-bg : UuTheme.pale-blue;
+                            border-width: 1px;
+                            border-color: root.notice-error ? #fa4b5a40 : UuTheme.brand-light-hover;
+                            notice-pill-text := Text {
+                                x: 12px; width: max(0px, parent.width - 24px); height: parent.height;
+                                text: root.notice;
+                                color: root.notice-error ? UuTheme.destructive : UuTheme.brand-hover-solid;
+                                font-size: 12px; font-weight: 500;
+                                vertical-alignment: center; overflow: elide;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        BrowserButton {
+                            width: root.chinese ? 96px : 132px; height: 28px;
+                            icon: FontAwesomeIcons.rotate;
+                            text: root.chinese ? "刷新目录" : "Refresh all";
+                            text-size: 12px;
+                            accessible-label: root.chinese ? "刷新双方目录" : "Refresh both folders";
+                            enabled: root.connected && !root.drag-active && !root.local-busy && !root.remote-busy;
+                            clicked => { root.refresh(false); root.refresh(true); }
+                        }
+                    }
+                }
+                SurfaceSeparator {
+                    x: 0px; y: parent.height - 1px; width: parent.width; height: 1px;
+                    outline-color: UuTheme.border;
+                }
+            }
+
+            // ── Dual-Pane Explorer Workspace (#F8FBFD canvas, Left Local + Right Remote) ──
+            Rectangle {
+                vertical-stretch: 1;
+                background: UuTheme.window-canvas;
+                HorizontalLayout {
+                    padding: 12px; spacing: 10px;
+                    local-pane := BrowserPane {
+                        horizontal-stretch: 1;
+                        chinese: root.chinese;
+                        compact: root.width < 920px;
+                        heading: root.chinese ? "本机" : "Local";
+                        subtitle: root.local-role;
+                        send-text: root.send-remote-text;
+                        can-send: root.can-upload;
+                        path <=> root.local-path; status: root.local-status; error: root.local-error; busy: root.local-busy;
+                        open-directory-text: root.open-directory-text;
+                        open-directory(path) => { root.open-directory(false, path); }
+                        current-path: root.local-current-path; filter-text <=> root.local-filter;
+                        can-up: root.local-up; all-selected: root.local-all; entries: root.local-entries; tree: root.local-tree;
+                        show-hidden: root.local-hidden; toggle-hidden => { root.toggle-hidden(false); }
+                        sort-column: root.local-sort-column; sort-descending: root.local-sort-descending;
+                        sort(column) => { root.sort(false, column); }
+                        selected-count: root.local-selected; destination: root.remote-selected > 0;
+                        transfer-ready: root.transfer-ready; selection-revision: root.selection-revision; dragging: root.drag-active; drag-count: root.drag-count;
+                        drop-hover: root.drag-active && root.drop-target == 0;
+                        navigate(path) => { root.navigate(false, path); }
+                        refresh => { root.refresh(false); }
+                        up => { root.up(false); }
+                        send-clicked => { root.transfer(false); }
+                        clear-selection => { root.clear-selection(); }
+                        select-entry(index) => { root.select-entry(false, index); }
+                        open-entry(index) => { root.open-entry(false, index); }
+                        select-all => { root.select-all(false); }
+                        tree-open(index) => { root.tree-open(false, index); }
+                        tree-toggle(index) => { root.tree-toggle(false, index); }
+                        filter(text) => { root.filter(false, text); }
+                        release-input-focus => { focus.focus(); }
+                        drag-data(path, revision) => { return root.drag-data(false, path, revision); }
+                        drag-start(data, entry) => { root.start-drag(data, entry); }
+                        drag-move(x, y) => { root.move-drag(x, y); }
+                        drag-end => { root.finish-drag(); }
+                        drag-cancel => { root.cancel-drag(); }
+                    }
+                    remote-pane := BrowserPane {
+                        horizontal-stretch: 1;
+                        chinese: root.chinese;
+                        compact: root.width < 920px;
+                        heading: root.chinese ? "远端" : "Remote";
+                        subtitle: root.remote-role;
+                        send-text: root.send-local-text;
+                        can-send: root.can-download;
+                        enabled: root.connected;
+                        path <=> root.remote-path; status: root.remote-status; error: root.remote-error; busy: root.remote-busy;
+                        open-directory-text: root.open-directory-text;
+                        open-directory(path) => { root.open-directory(true, path); }
+                        current-path: root.remote-current-path; filter-text <=> root.remote-filter;
+                        can-up: root.remote-up; all-selected: root.remote-all; entries: root.remote-entries; tree: root.remote-tree;
+                        show-hidden: root.remote-hidden; toggle-hidden => { root.toggle-hidden(true); }
+                        sort-column: root.remote-sort-column; sort-descending: root.remote-sort-descending;
+                        sort(column) => { root.sort(true, column); }
+                        selected-count: root.remote-selected; destination: root.local-selected > 0;
+                        transfer-ready: root.transfer-ready; selection-revision: root.selection-revision; dragging: root.drag-active; drag-count: root.drag-count;
+                        drop-hover: root.drag-active && root.drop-target == 1;
+                        navigate(path) => { root.navigate(true, path); }
+                        refresh => { root.refresh(true); }
+                        up => { root.up(true); }
+                        send-clicked => { root.transfer(true); }
+                        clear-selection => { root.clear-selection(); }
+                        select-entry(index) => { root.select-entry(true, index); }
+                        open-entry(index) => { root.open-entry(true, index); }
+                        select-all => { root.select-all(true); }
+                        tree-open(index) => { root.tree-open(true, index); }
+                        tree-toggle(index) => { root.tree-toggle(true, index); }
+                        filter(text) => { root.filter(true, text); }
+                        release-input-focus => { focus.focus(); }
+                        drag-data(path, revision) => { return root.drag-data(true, path, revision); }
+                        drag-start(data, entry) => { root.start-drag(data, entry); }
+                        drag-move(x, y) => { root.move-drag(x, y); }
+                        drag-end => { root.finish-drag(); }
+                        drag-cancel => { root.cancel-drag(); }
+                    }
+                }
+            }
+
+            // ── Collapsible Bottom Transfer Queue (#F9FBFD, 1px top border) ──
+            Rectangle {
+                height: 40px + task-content.height;
+                background: UuTheme.surface-subtle;
+
+                SurfaceSeparator {
+                    x: 0px; y: 0px; width: parent.width; height: 1px;
+                    outline-color: UuTheme.border;
+                }
+
+                VerticalLayout {
+                    padding-top: 1px; spacing: 0px;
+
+                    // Queue Header + Contextual Transfer Action Strip
+                    Rectangle {
+                        height: 39px;
+                        background: UuTheme.surface-subtle;
+                        HorizontalLayout {
+                            padding-left: 12px; padding-right: 12px; spacing: 10px;
+
+                            // Expand / Collapse Queue Button
+                            Rectangle {
+                                width: min(260px, task-label.preferred-width + 44px);
+                                height: parent.height;
+                                BrowserButton {
+                                    x: 0px; y: 4px; width: parent.width; height: 30px; quiet: true;
+                                    accessible-label: task-label.text;
+                                    clicked => { root.tasks-expanded = !root.tasks-expanded; }
+                                }
+                                Text {
+                                    x: 8px; width: 14px; height: parent.height;
+                                    font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 11px;
+                                    color: UuTheme.text-secondary; horizontal-alignment: center; vertical-alignment: center;
+                                    text: FontAwesomeIcons.angle-right;
+                                    transform-rotation: root.tasks-expanded ? 90deg : 0deg;
+                                    animate transform-rotation { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                }
+                                task-label := Text {
+                                    x: 26px; width: max(0px, parent.width - 34px); height: parent.height;
+                                    font-size: 12px; font-weight: 600; color: UuTheme.text-heading;
+                                    vertical-alignment: center; overflow: elide;
+                                    text: (root.chinese ? "传输列表" : "Transfer queue")
+                                        + " · " + (root.tasks.length == 0
+                                            ? (root.chinese ? "暂无任务" : "No tasks")
+                                            : root.task-summary != "" ? root.task-summary : root.tasks.length);
+                                }
+                            }
+
+                            // Contextual status / destination hint
+                            Text {
+                                horizontal-stretch: 1;
+                                text: root.path-pending ? (root.chinese ? "按 Enter 打开路径" : "Press Enter to open path")
+                                    : root.drag-active ? (root.chinese ? "松手复制到目标目录 · Esc 取消" : "Release to copy · Esc to cancel")
+                                    : root.selected-count > 0
+                                        ? (root.chinese
+                                            ? "已选 " + root.selected-count + " 项 · " + (root.source-remote ? "远端 → 本机：" : "本机 → 远端：") + (root.source-remote ? root.local-current-path : root.remote-current-path)
+                                            : root.selected-count + " selected · " + (root.source-remote ? "Remote → Local: " : "Local → Remote: ") + (root.source-remote ? root.local-current-path : root.remote-current-path))
+                                    : (root.chinese ? "勾选文件点击发送，或直接拖拽到另一侧" : "Select files to send, or drag across panes");
+                                color: root.selected-count > 0 ? UuTheme.brand-hover-solid : UuTheme.text-secondary;
+                                font-size: 12px; vertical-alignment: center; overflow: elide;
+                            }
+
+                            if root.selected-count > 0: VerticalLayout {
+                                alignment: center;
+                                BrowserButton {
+                                    width: max(96px, quick-send-probe.preferred-width + 24px);
+                                    height: 28px; primary: true;
+                                    text-size: 12px;
+                                    text: root.source-remote ? root.send-local-text : root.send-remote-text;
+                                    enabled: !root.drag-active && (root.source-remote ? root.can-download : root.can-upload);
+                                    clicked => { root.transfer(root.source-remote); }
+                                    quick-send-probe := Text {
+                                        visible: false;
+                                        text: root.source-remote ? root.send-local-text : root.send-remote-text;
+                                        font-size: 12px; font-weight: 600;
+                                    }
+                                }
+                            }
+
+                            if root.tasks-expanded && root.tasks.length > 0: VerticalLayout {
+                                alignment: center;
+                                BrowserButton {
+                                    width: max(88px, clear-label-measure.preferred-width + 22px);
+                                    height: 26px;
+                                    text-size: 12px;
+                                    text: root.clear-completed-text;
+                                    clicked => { root.clear-finished(); }
+                                    clear-label-measure := Text {
+                                        visible: false; text: root.clear-completed-text;
+                                        font-size: 12px; font-weight: 500;
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Smoothly Collapsible Expanded Queue Rows
                     task-content := Rectangle {
-                        height: root.tasks-expanded ? min(root.task-list-max-height, root.tasks.length == 0 ? 40px : task-rows.preferred-height) : 0px;
-                        visible: root.tasks-expanded;
+                        height: root.tasks-expanded ? min(root.task-list-max-height, root.tasks.length == 0 ? 44px : task-rows.preferred-height) : 0px;
+                        opacity: root.tasks-expanded ? 1.0 : 0.0;
+                        visible: root.tasks-expanded || self.height > 0.5px;
+                        background: UuTheme.surface-subtle;
                         clip: true;
-                        SurfaceSeparator { x: 12px; y: 0px; width: parent.width - 24px; }
-                        if root.tasks.length == 0: Text { text: root.chinese ? "暂无传输任务" : "No transfers yet"; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.base; horizontal-alignment: center; vertical-alignment: center; }
+                        animate height { duration: 180ms; easing: ease-out-quad; }
+                        animate opacity { duration: 150ms; easing: ease-out-quad; }
+
+                        SurfaceSeparator {
+                            x: 0px; y: 0px; width: parent.width; height: 1px;
+                            outline-color: UuTheme.divider-solid;
+                        }
+
+                        if root.tasks.length == 0: Text {
+                            text: root.chinese ? "暂无传输任务" : "No transfers yet";
+                            color: UuTheme.text-muted; font-size: 12px;
+                            horizontal-alignment: center; vertical-alignment: center;
+                        }
+
                         task-list := BrowserScrollView {
-                            x: 16px; width: parent.width - 32px; height: parent.height;
+                            x: 12px; y: 1px; width: max(0px, parent.width - 24px); height: max(0px, parent.height - 1px);
                             visible: root.tasks.length > 0;
                             task-rows := VerticalLayout {
                                 spacing: 2px; padding-top: 4px; padding-bottom: 4px; padding-right: task-list.content-gutter;
                                 for task in root.tasks: Rectangle {
-                                    height: task.active ? 46px : 32px;
+                                    height: task.active ? 48px : 34px;
+                                    border-radius: UuTheme.radius-control;
+                                    background: task-hover.has-hover ? UuTheme.surface : transparent;
+                                    animate background { duration: 100ms; easing: ease-out-quad; }
+                                    task-hover := TouchArea { }
+
                                     HorizontalLayout {
-                                        spacing: 12px;
-                                        Text { width: 18px; text: task.receiving ? "↓" : "↑"; color: WorkbenchStyle.accent; font-size: 16px; vertical-alignment: center; }
+                                        padding-left: 8px; padding-right: 8px; spacing: 10px;
+
+                                        // 16×16 colored upload / download / failed SVG arrow
                                         VerticalLayout {
-                                            padding-top: 5px; padding-bottom: 5px; spacing: 3px; alignment: center; horizontal-stretch: 1;
+                                            alignment: center;
+                                            Image {
+                                                width: 16px; height: 16px;
+                                                source: UuIcons.transfer-icon(task.receiving, task.failed, false);
+                                                image-fit: contain;
+                                            }
+                                        }
+
+                                        // File name + Barlow size & speed/transferred details
+                                        VerticalLayout {
+                                            padding-top: 4px; padding-bottom: 4px; spacing: 2px;
+                                            alignment: center; horizontal-stretch: 1;
                                             Rectangle {
-                                                height: 16px;
+                                                height: 18px;
                                                 task-name := Text {
                                                     x: 0px;
-                                                    width: min(self.preferred-width, max(0px, parent.width - task-size.preferred-width - 8px));
-                                                    height: parent.height; text: task.name; color: WorkbenchStyle.text;
-                                                    font-size: ImGuiFontStyle.base; overflow: elide; vertical-alignment: center;
+                                                    width: min(self.preferred-width, max(0px, parent.width - task-size.preferred-width - 10px));
+                                                    height: parent.height;
+                                                    text: task.name;
+                                                    color: UuTheme.text-heading;
+                                                    font-size: 12px; font-weight: 500;
+                                                    overflow: elide; vertical-alignment: center;
                                                 }
                                                 task-size := Text {
                                                     x: task-name.width + 8px; width: self.preferred-width; height: parent.height;
-                                                    text: task.size; color: WorkbenchStyle.muted;
-                                                    font-size: ImGuiFontStyle.body; vertical-alignment: center;
+                                                    text: task.size;
+                                                    font-family: UuTheme.font-numeric;
+                                                    font-size: 11px; font-weight: 600;
+                                                    color: UuTheme.text-secondary;
+                                                    vertical-alignment: center;
                                                 }
                                             }
-                                            if task.active: Text { text: task.detail; color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; overflow: elide; }
+                                            if task.active: Text {
+                                                text: task.detail;
+                                                color: UuTheme.text-secondary;
+                                                font-size: 11px; overflow: elide;
+                                            }
                                         }
-                                        Rectangle { width: root.width < 820px ? 80px : 110px; Rectangle { x: 0px; y: (parent.height - 4px) / 2; width: parent.width; height: 4px; background: WorkbenchStyle.separator; border-radius: 2px; Rectangle { x: 0px; y: 0px; width: parent.width * task.progress; height: 4px; border-radius: 2px; background: task.failed ? UiSurface.error : WorkbenchStyle.accent; } } }
-                                        Text { width: root.width < 820px ? 92px : 110px; text: task.status; color: task.failed ? UiSurface.error : WorkbenchStyle.muted; font-size: ImGuiFontStyle.body; vertical-alignment: center; horizontal-alignment: right; }
-                                        Rectangle { width: 56px; if task.can-cancel: BrowserButton { y: (parent.height - self.height) / 2; width: 56px; height: 26px; text: root.chinese ? "取消" : "Cancel"; text-size: ImGuiFontStyle.body; quiet: true; clicked => { root.cancel-task(task.id); } } }
+
+                                        // UU #3A7BFC -> #5D9EFF gradient progress bar (rx=2)
+                                        Rectangle {
+                                            width: root.width < 840px ? 96px : 132px;
+                                            Rectangle {
+                                                x: 0px; y: (parent.height - 4px) / 2;
+                                                width: parent.width; height: 4px;
+                                                background: UuTheme.divider-solid;
+                                                border-radius: 2px;
+                                                clip: true;
+                                                Rectangle {
+                                                    x: 0px; y: 0px;
+                                                    width: parent.width * clamp(task.progress, 0.0, 1.0);
+                                                    height: 4px;
+                                                    border-radius: 2px;
+                                                    background: task.failed
+                                                        ? UuTheme.danger
+                                                        : !task.active && task.progress >= 1.0
+                                                            ? UuTheme.good-green
+                                                            : @linear-gradient(90deg, UuTheme.brand 0%, UuTheme.brand-gradient-end 100%);
+                                                    animate width { duration: 180ms; easing: ease-out-quad; }
+                                                }
+                                            }
+                                        }
+
+                                        // Semantic status / percentage readout
+                                        Text {
+                                            width: root.width < 840px ? 96px : 114px;
+                                            text: task.status;
+                                            color: task.failed ? UuTheme.danger
+                                                : !task.active && task.progress >= 1.0 ? UuTheme.good-green
+                                                : task.active ? UuTheme.brand-hover-solid : UuTheme.text-secondary;
+                                            font-size: 11px; font-weight: 500;
+                                            vertical-alignment: center; horizontal-alignment: right;
+                                            overflow: elide;
+                                        }
+
+                                        // Compact Cancel button
+                                        Rectangle {
+                                            width: 56px;
+                                            if task.can-cancel: BrowserButton {
+                                                y: (parent.height - self.height) / 2;
+                                                width: 56px; height: 24px;
+                                                text: root.chinese ? "取消" : "Cancel";
+                                                text-size: 11px;
+                                                quiet: true;
+                                                text-color: UuTheme.destructive;
+                                                clicked => { root.cancel-task(task.id); }
+                                            }
+                                        }
+                                    }
+                                    SurfaceSeparator {
+                                        x: 8px; y: parent.height - 1px; width: parent.width - 16px; height: 1px;
+                                        outline-color: UuTheme.divider-solid;
                                     }
                                 }
                             }
@@ -796,42 +1431,49 @@ export component FileBrowserWindow inherits Window {
             }
         }
     }
+
     // Visual only: pointer capture and drop validation stay with the source row.
     if root.drag-active: FlatSurface {
         private property <bool> label-on-left: root.drag-x - 12px + self.width > root.width - 8px;
         z: 100;
-        width: min(300px, max(112px, drag-label.preferred-width + 54px + drag-badge.width));
-        height: 40px;
+        width: min(310px, max(124px, drag-label.preferred-width + 58px + drag-badge.width));
+        height: 42px;
         // Keep the icon's top-left corner at the pointer when the label flips at the right edge.
         x: root.drag-x - drag-icon.x;
         y: root.drag-y - drag-icon.y;
-        border-radius: UiRadius.control;
-        background: WorkbenchStyle.surface;
-        outline-color: root.drop-target >= 0 ? WorkbenchStyle.accent : UiSurface.hover;
-        opacity: 0.94;
-        drag-icon := Text {
-            x: parent.label-on-left ? parent.width - 30px : 12px;
-            y: (parent.height - self.height) / 2; width: 18px; height: 18px;
-            text: root.drag-entry.directory ? FontAwesomeIcons.folder-open : FontAwesomeIcons.file-lines;
-            font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 17px;
-            color: root.drag-entry.directory ? WorkbenchStyle.accent : ControlStyle.icon;
-            horizontal-alignment: left; vertical-alignment: top;
+        border-radius: UuTheme.radius-preview;
+        background: UuTheme.surface;
+        outline-focused: root.drop-target >= 0;
+        outline-color: root.drop-target >= 0 ? UuTheme.brand : UuTheme.brand-light-hover;
+        animate outline-color { duration: 130ms; easing: ease-out-quad; }
+        opacity: 0.96;
+
+        drag-icon := Image {
+            x: parent.label-on-left ? parent.width - 34px : 10px;
+            y: (parent.height - self.height) / 2;
+            width: 22px; height: 22px;
+            source: UuIcons.file-icon("", root.drag-entry.directory);
+            image-fit: contain;
         }
         drag-label := Text {
-            x: parent.label-on-left ? 12px : 40px;
-            width: parent.width - 54px - drag-badge.width; height: parent.height;
-            text: root.drag-entry.name; color: WorkbenchStyle.text;
-            font-size: ImGuiFontStyle.base; font-weight: 500;
+            x: parent.label-on-left ? 12px : 38px;
+            width: max(0px, parent.width - 54px - drag-badge.width); height: parent.height;
+            text: root.drag-entry.name; color: UuTheme.text-heading;
+            font-size: 13px; font-weight: 500;
             vertical-alignment: center; overflow: elide;
         }
         drag-badge := Rectangle {
             visible: root.drag-count > 1;
-            x: parent.width - self.width - (parent.label-on-left ? 38px : 10px); y: 10px;
-            width: root.drag-count > 1 ? max(24px, count-label.preferred-width + 12px) : 0px;
-            height: 20px; border-radius: 10px; background: WorkbenchStyle.accent;
+            x: parent.width - self.width - (parent.label-on-left ? 40px : 10px);
+            y: (parent.height - self.height) / 2;
+            width: root.drag-count > 1 ? max(22px, count-label.preferred-width + 12px) : 0px;
+            height: 20px; border-radius: 10px;
+            background: UuTheme.brand;
             count-label := Text {
-                width: parent.width; height: parent.height; text: root.drag-count;
-                color: white; font-size: ImGuiFontStyle.body; font-weight: 600;
+                width: parent.width; height: parent.height;
+                text: "" + root.drag-count;
+                font-family: UuTheme.font-numeric;
+                color: white; font-size: 11px; font-weight: 600;
                 horizontal-alignment: center; vertical-alignment: center;
             }
         }

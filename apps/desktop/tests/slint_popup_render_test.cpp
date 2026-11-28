@@ -77,43 +77,50 @@ bool VerifyStreamPopups(RenderTestPlatform& platform) {
     if (close_synchronously) stream->set_file_transfer_visible(false);
   });
   screen.Settle();
-  // New sessions start with only the logo. Reveal the toolbar through its
-  // normal gesture before testing the buttons to the right of the logo.
-  screen.Click(19, top + 19);
-  constexpr int display_x = 43, shortcut_x = 75, file_x = 203, video_x = 235;
+  const auto video_cleared = [&](int x, int y) {
+    const auto p = screen.pixels.at(y * screen.extent.width + x);
+    return p.r == 17 && p.g == 17 && p.b == 17;
+  };
+  // UU 44x44 floating ball (docked left at x=8..52, y=12..56 -> center (30, top+34))
+  // opens the frosted categorized Control Center menu (x=60..324, y=12..).
   for (int repeat = 0; repeat < 2; ++repeat) {
-    screen.Click(display_x + 14, top + 19);
-    if (!Check(screen.Light(display_x + 5, top + 128), "Display menu must fully open without pointer movement")) return false;
-    screen.Click(display_x + 53, top + 94, 4);
-    if (!Check(selected_display == 1 && screen.Black(display_x + 5, top + 128),
-               "Display selection must survive live refresh and close the menu")) return false;
-    screen.Click(shortcut_x + 14, top + 19);
-    if (!Check(screen.Light(shortcut_x + 5, top + 102), "Shortcut menu must open without pointer movement")) return false;
-    screen.Click(shortcut_x + 31, top + 94, 4);
-    if (!Check(shortcut == "Win+L" && screen.Black(shortcut_x + 5, top + 102),
-               "Shortcut selection must close the menu immediately")) return false;
-    screen.Click(video_x + 14, top + 19);
-    if (!Check(stream->get_video_menu_open() && screen.Light(video_x + 4, top + 210),
-               "Video settings menu must fully open without pointer movement")) return false;
-    screen.Click(video_x + 41, top + 80, 4);
-    screen.Click(900, top + 300);
+    // Open Control Center menu from floating ball.
+    screen.Click(30, float(top + 34));
+    if (!Check(screen.Light(305, top + 20), "Control Center menu must open without pointer movement")) return false;
+    // Display chip row (3 displays): chip 1 ("Display 2") center at x=191, y=top+54.
+    screen.Click(191, float(top + 54), 4);
+    if (!Check(selected_display == 1, "Display selection must survive live refresh")) return false;
+    // Windows System Shortcuts inside Control Center: "Win+L" button at x=250, y=top+190.
+    screen.Click(250, float(top + 190), 4);
+    if (!Check(shortcut == "Win+L" && video_cleared(180, top + 120),
+               "Shortcut selection must close the Control Center menu immediately")) return false;
+    // Re-open Control Center and expand Video Settings drawer (Settings row at y=top+88).
+    screen.Click(30, float(top + 34));
+    screen.Click(180, float(top + 88), 4);
+    if (!Check(stream->get_video_menu_open() && screen.Light(338, top + 130),
+               "Video settings drawer must expand without pointer movement")) return false;
+    // Video quality row 1 ("Low") inside expanded drawer at x=120, y=top+154.
+    screen.Click(120, float(top + 154), 4);
+    screen.Click(900, float(top + 300));
     if (!Check(!stream->get_video_menu_open() && video_changes == repeat + 1,
                "Video selection and outside dismissal must respond immediately")) return false;
   }
   if (!Check(remote_presses == 0 && remote_releases == 0 && remote_scrolls == 0,
              "Menu gestures must not be forwarded to the peer")) return false;
-  screen.Click(file_x + 14, top + 19);
-  const int panel_y = top + int(stream->get_video_area_height()) - 210;
-  if (!Check(file_visible && screen.Light(20, panel_y + 25),
+  // Open File Transfer progress card via Control Center -> Select File row (y=top+270).
+  screen.Click(30, float(top + 34));
+  screen.Click(180, float(top + 270));
+  const int panel_y = top + int(stream->get_video_area_height()) - 220;
+  if (!Check(file_visible && screen.Light(22, panel_y + 18),
              "File progress must appear without pointer movement")) return false;
   // Header/padding is outside the list's own input handler.
-  screen.Click(25, panel_y + 20, 4);
+  screen.Click(22, float(panel_y + 18), 4);
   stream->window().dispatch_pointer_scroll_event(
-      slint::LogicalPosition({25, float(panel_y + 20)}), 0, -60);
+      slint::LogicalPosition({22, float(panel_y + 18)}), 0, -60);
   screen.Settle();
   if (!Check(remote_presses == 0 && remote_releases == 0 && remote_scrolls == 0,
              "File progress header and padding must consume input locally")) return false;
-  const slint::LogicalPosition panel_point({25, float(panel_y + 20)});
+  const slint::LogicalPosition panel_point({22, float(panel_y + 18)});
   const slint::LogicalPosition outside({900, float(top + 300)});
   stream->window().dispatch_pointer_press_event(panel_point, slint::PointerEventButton::Left);
   screen.Settle(4);
@@ -122,17 +129,19 @@ bool VerifyStreamPopups(RenderTestPlatform& platform) {
   screen.Settle();
   if (!Check(remote_presses == 0 && remote_releases == 0,
              "Dragging out of the file panel must not release a button on the peer")) return false;
-  screen.Click(430, panel_y + 16, 4);
-  if (!Check(!file_visible && screen.Black(20, panel_y + 25),
+  // Close button inside 380px wide bottom-left card (x = 16 + 12 + 360 - 12 = 376, y = panel_y + 18).
+  screen.Click(376, float(panel_y + 18), 4);
+  if (!Check(!file_visible && video_cleared(22, panel_y + 18),
              "File progress close must clear its pixels without pointer movement")) return false;
   if (!Check(remote_presses == 0 && remote_releases == 0,
              "Closing file progress must not send an orphan pointer release")) return false;
   close_synchronously = true;
-  screen.Click(file_x + 14, top + 19);
-  screen.Click(430, panel_y + 16, 4);
-  if (!Check(!file_visible && screen.Black(20, panel_y + 25) && remote_releases == 0,
+  screen.Click(30, float(top + 34));
+  screen.Click(180, float(top + 270));
+  screen.Click(376, float(panel_y + 18), 4);
+  if (!Check(!file_visible && video_cleared(22, panel_y + 18) && remote_releases == 0,
              "Synchronous file panel dismissal must consume its closing release")) return false;
-  screen.Click(900, top + 300);
+  screen.Click(900, float(top + 300));
   return Check(remote_presses == 1 && remote_releases == 1,
                "Closing local menus must restore remote input");
 }
@@ -150,58 +159,69 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   int selected_group = -1;
   main->on_recent_group_selected([&](int index) { selected_group = index; });
   screen.Settle();
-  const auto filter_closed = screen.Region(width - 170, 302, 140, 70);
-  screen.Click(width - 90, 276);
-  if (!Check(screen.Region(width - 170, 302, 140, 70) != filter_closed,
+  // UU Remote Assist page (920x632, 40px inline utility bar + 240px sidebar + 680px workspace):
+  // Recent Connections GroupFilter (152x30) sits flush right in 600px column at x=728..880, y=390..422.
+  const int filter_x = int(width) - 116;
+  const int filter_y = 406;
+  const auto filter_closed = screen.Region(filter_x - 70, filter_y + 24, 140, 80);
+  screen.Click(float(filter_x), float(filter_y));
+  if (!Check(screen.Region(filter_x - 70, filter_y + 24, 140, 80) != filter_closed,
              "Group filter must reveal its contents while the pointer stays on the trigger")) return false;
   screen.Key(slint::platform::key_codes::Escape);
-  if (!Check(screen.Region(width - 170, 302, 140, 70) == filter_closed,
+  if (!Check(screen.Region(filter_x - 70, filter_y + 24, 140, 80) == filter_closed,
              "Escape must dismiss the group filter")) return false;
-  screen.Click(width - 90, 276);
-  screen.Click(width - 90, 371, 4);
+  screen.Click(float(filter_x), float(filter_y));
+  // 3 items: row 0 (28px), row 1 (28px), divider (6px), row 2 ("Lab", 28px) -> y ≈ filter_y + 100.
+  screen.Click(float(filter_x), float(filter_y + 100), 4);
   if (!Check(selected_group == 2 && main->get_recent_group_index() == 2,
              "Group selection must survive a held click")) return false;
-  screen.Click(width - 38, 20);
-  screen.Click(width - 78, 56, 4);
+  // More menu button in 40px inline utility bar: x=width-28, y=20. Dropdown opens at y=44.
+  screen.Click(width - 28.0f, 20.0f);
+  screen.Click(width - 80.0f, 65.0f, 4);
   if (!Check(main->get_settings_open(), "Application menu must open settings on click")) return false;
-  const float settings_y = (height - 446) / 2;
-  screen.Click(width / 2 + 87, settings_y + 76, 4);
+  // Inline SettingsView (x=240..920, y=40..632): UuSegmentTabs at y=100..136 (center 118).
+  // Visual tab 3 ("视频 · 桌面墙" -> logical 1) at x=516..605 (center 560); tab 0 ("常规" -> logical 0) at x=280..316 (center 298).
+  screen.Click(560.0f, 118.0f, 4);
   if (!Check(main->get_settings_tab() == 1, "Settings tabs must switch without pointer movement")) return false;
-  screen.Click(width / 2 - 87, settings_y + 76, 4);
+  screen.Click(298.0f, 118.0f, 4);
   if (!Check(main->get_settings_tab() == 0, "Settings tabs must switch back immediately")) return false;
-  // The first row uses the same CompactComboBox as codec/capture settings.
-  const int combo_x = int(width / 2 + 100);
-  const int combo_y = int(settings_y + 150);
-  const int popup_y = int(settings_y + 164);
+  // Language SettingsSelect (width 184) right-aligned in 600px card at x=680..864, y=206.
+  const int combo_x = 772;
+  const int combo_y = 206;
+  const int popup_y = 224;
   const auto combo_closed = screen.Region(combo_x - 35, popup_y + 2, 60, 60);
-  screen.Click(combo_x, combo_y);
+  screen.Click(float(combo_x), float(combo_y));
   if (!Check(screen.Region(combo_x - 35, popup_y + 2, 60, 60) != combo_closed,
              "Settings dropdown must animate open without pointer movement")) return false;
   screen.Key(slint::platform::key_codes::Escape);
   if (!Check(screen.Region(combo_x - 35, popup_y + 2, 60, 60) == combo_closed,
              "Escape must dismiss the settings dropdown")) return false;
-  screen.Click(combo_x, combo_y);
-  screen.Click(combo_x, popup_y + 34, 4);
+  screen.Click(float(combo_x), float(combo_y));
+  screen.Click(float(combo_x), float(popup_y + 42), 4);
   if (!Check(main->get_language_index() == 1, "Settings dropdown must apply a selected row")) return false;
+  // Switch to Tab 1 ("视频 · 桌面墙") where Codec dropdown lives (x=744..864, y=206).
   // A session starting while a codec menu is open disables the setting.
-  // Existing popup rows must not remain actionable after that transition.
-  const int codec_y = int(settings_y + 224);
-  screen.Click(combo_x, codec_y);
+  screen.Click(560.0f, 118.0f, 4);
+  const int codec_x = 804;
+  const int codec_y = 206;
+  screen.Click(float(codec_x), float(codec_y));
   main->set_settings_session_active(true);
   screen.Settle();
-  screen.Click(combo_x, codec_y + 48, 4);
+  screen.Click(float(codec_x), float(codec_y + 52), 4);
   if (!Check(main->get_codec_index() == 0,
              "A disabled codec dropdown must close and reject its stale options")) return false;
   main->set_settings_session_active(false);
-  screen.Click(width / 2 + 32, settings_y + 412);
+  // Inline Settings footer Cancel button (68x32 at x=734..802, y=584..616).
+  screen.Click(768.0f, 600.0f);
   if (!Check(!main->get_settings_open(), "Settings Cancel must close the dialog immediately")) return false;
-  screen.Click(width - 38, 20);
-  screen.Click(width - 78, 86, 4);
+  // More menu -> Messages (row 2 at y=99) & About (row 5 at y=208).
+  screen.Click(width - 28.0f, 20.0f);
+  screen.Click(width - 80.0f, 99.0f, 4);
   if (!Check(main->get_messages_open(), "Messages must open directly from the application menu")) return false;
   screen.Key(slint::platform::key_codes::Escape);
   if (!Check(!main->get_messages_open(), "Escape must dismiss Messages")) return false;
-  screen.Click(width - 38, 20);
-  screen.Click(width - 78, 132, 4);
+  screen.Click(width - 28.0f, 20.0f);
+  screen.Click(width - 80.0f, 208.0f, 4);
   if (!Check(main->get_about_open(), "About must open directly from the application menu")) return false;
   screen.Key(slint::platform::key_codes::Escape);
   return Check(!main->get_about_open(), "Escape must dismiss About");
@@ -221,10 +241,8 @@ bool VerifyAutostartSettings(RenderTestPlatform& platform) {
   main->on_refresh_autostart_status([&] { ++refreshes; });
   main->show(); main->set_settings_open(true); screen.Settle();
   if (!Check(refreshes == 1, "Opening managed autostart settings must query the system")) return false;
-  const float top = (height - 446) / 2;
-  main->window().dispatch_pointer_scroll_event(slint::LogicalPosition({width / 2, top + 260}), 0, -1200);
-  screen.Settle();
-  const float toggle_x = width / 2 + 144, toggle_y = top + 322;
+  // Autostart card is directly visible on Tab 0 (x=280..880, y=278..342); ToggleSwitch center at (845, 310).
+  const float toggle_x = 845.0f, toggle_y = 308.0f;
   const auto toggle_pixels = [&] {
     return screen.Region(int(toggle_x - 18), int(toggle_y - 10), 36, 20);
   };
@@ -249,19 +267,21 @@ bool VerifyAutostartSettings(RenderTestPlatform& platform) {
   screen.Key(slint::platform::key_codes::Escape);
   if (!Check(toggle_pixels() == disabled, "The system switch must not flip when guidance closes")) return false;
   screen.Click(toggle_x, toggle_y);
-  // Both actions stay below the scrollable instructions at minimum size.
+  // Autostart guidance modal (460x380 centered in 920x632 -> x=230..690, y=126..506):
+  // Footer y=442..506 (center 474); Refresh SecondaryButton on left (x=294), OK PrimaryButton on right (x=598..666).
+  // Sample the left #3A7BFC padding (x=604) to avoid hitting centered white button text.
   const auto button_y = [&]() {
-    const int x = int(width / 2 + 120), y = int(height / 2 + 158);
+    const int x = 604, y = 474;
     const auto p = screen.pixels.at(y * screen.extent.width + x);
-    return p.b > 180 && p.r < 90 && p.g > 80 && p.g < 160 ? y : -1;
+    return p.b > 200 && p.r < 90 && p.g > 90 && p.g < 160 ? y : -1;
   };
   int refresh_y = button_y();
   if (!Check(refresh_y > 0, "Autostart guide buttons must fit inside the minimum window")) return false;
   save_snapshot("");
-  screen.Click(width / 2 - 145, refresh_y);
+  screen.Click(294.0f, float(refresh_y));
   if (!Check(refreshes == 2, "Autostart guide Refresh must query the actual system")) return false;
   main->set_autostart_status(Status::Checking); screen.Settle();
-  screen.Click(width / 2 - 145, button_y());
+  screen.Click(294.0f, float(button_y()));
   if (!Check(refreshes == 2, "Refresh is disabled while the system query is pending")) return false;
   for (const auto status : {Status::Failed, Status::Unsupported, Status::Enabled}) {
     main->set_autostart_status(status); screen.Settle();
@@ -274,15 +294,13 @@ bool VerifyAutostartSettings(RenderTestPlatform& platform) {
   screen.Click(toggle_x, toggle_y);
   if (!Check(main->get_autostart_guide_open() && main->get_autostart_status() == Status::Enabled,
              "Clicking the enabled system switch must also open guidance without changing state")) return false;
-  screen.Click(width / 2 + 160, button_y());
+  screen.Click(632.0f, float(button_y()));
   if (!Check(!main->get_autostart_guide_open(), "The guide confirmation must close immediately")) return false;
   if (!Check(toggle_pixels() == enabled, "Dismissing guidance must keep the system switch enabled")) return false;
   main->set_autostart_guide_open(true); main->set_settings_open(false); screen.Settle();
   if (!Check(!main->get_autostart_guide_open(), "Closing settings must also dismiss its guide")) return false;
   main->set_autostart_system_managed(false);
   main->set_settings_open(true); screen.Settle();
-  main->window().dispatch_pointer_scroll_event(slint::LogicalPosition({width / 2, top + 260}), 0, -1200);
-  screen.Settle();
   screen.Click(toggle_x, toggle_y);
   return Check(refreshes == 2 && !main->get_autostart_enabled() && !main->get_autostart_guide_open(),
                "Other platforms toggle their autostart preference directly without querying Harmony or opening guidance");
@@ -311,23 +329,24 @@ bool VerifyGalleryPopups(RenderTestPlatform& platform) {
   screen.Settle();
   const auto baseline = screen.Region(75, 100, 740, 400);
   for (int repeat = 0; repeat < 2; ++repeat) {
-    screen.Click(160, 578);
+    screen.Click(162, 578);
     if (!Check(wall->get_gallery_network_open() && screen.Region(75, 100, 740, 400) != baseline,
                "DeskHub network dialog must paint immediately during live refresh")) return false;
-    // Eight rows fill the available height, placing the dialog 16 px from the top.
-    if (repeat == 0) screen.Click(780, 46, 4);
+    // Fluent 44x32 close button sits at top-right of 760x568 centered dialog (x=786..830, y=16..48).
+    if (repeat == 0) screen.Click(808, 32, 4);
     else screen.Key(slint::platform::key_codes::Escape);
     if (!Check(!wall->get_gallery_network_open() && screen.Region(75, 100, 740, 400) == baseline,
                "DeskHub network dialog must close completely without pointer movement")) return false;
   }
-  // Open the add menu, leave the pointer on it, then select its first row.
-  const auto menu_closed = screen.Region(490, 42, 220, 60);
-  screen.Click(680, 24);
-  if (!Check(screen.Region(490, 42, 220, 60) != menu_closed,
+  // Open the add menu in the 48px top bar (x=642..706, center 674, 24), then select its first row.
+  const auto menu_closed = screen.Region(480, 44, 220, 60);
+  screen.Click(674, 24);
+  if (!Check(screen.Region(480, 44, 220, 60) != menu_closed,
              "DeskHub add menu must appear without pointer movement")) return false;
-  screen.Click(600, 55, 4);
+  screen.Click(590, 62, 4);
   if (!Check(wall->get_gallery_adding(), "Add menu must open the device dialog")) return false;
-  screen.Click(422, 421, 4);
+  // Two-zone UuFluentModal (448px wide centered in 900x600): Cancel button at x=504..572 (center 538), y=417.
+  screen.Click(538, 417, 4);
   return Check(!wall->get_gallery_adding(), "Add dialog Cancel must respond immediately");
 }
 
@@ -345,11 +364,13 @@ bool VerifyUpdateRecovery(RenderTestPlatform& platform) {
   main->on_open_manual_download([&] { ++manual_downloads; });
   main->show();
   screen.Settle();
-  const float button_y = height / 2 + std::min(488.f, height - 32) / 2 - 41;
-  const float action_x = width / 2 + 161;
-  const float manual_x = action_x - 118;
+  // Two-zone 480x504 Update Available modal centered in 920x632 (x=220..700, y=64..568):
+  // Footer y=504..568 (center 536); PrimaryButton (68px) at x=608..676 (center 642), Manual Download (68px) at x=530..598 (center 564).
+  const float button_y = 536.0f;
+  const float action_x = 642.0f;
+  const float manual_x = 564.0f;
   const auto action_pixels = [&] {
-    return screen.Region(int(action_x - 40), int(button_y - 12), 80, 24);
+    return screen.Region(int(action_x - 30), int(button_y - 12), 60, 24);
   };
   const auto install_label = action_pixels();
   main->set_update_install_failed(true);

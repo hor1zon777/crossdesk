@@ -1,8 +1,8 @@
-import { SurfaceSeparator, UiSurface } from "ui_surface.slint";
+import { UuTheme, UuIcons } from "theme.slint";
 import { FileTransferEntry } from "stream_window.slint";
-import { DialogSurface, FontAwesomeIcons, IconButton, ImGuiFontStyle } from "common.slint";
-import { WorkbenchStyle, WorkbenchButton } from "workbench_controls.slint";
+import { FontAwesomeIcons, ImGuiFontStyle } from "common.slint";
 
+// UU NotifyBoxFrame desktop toast card for outbound file transfer progress (360 × 132).
 export component FileTransferNotification inherits Window {
     title: "CrossDesk";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
@@ -24,81 +24,233 @@ export component FileTransferNotification inherits Window {
     callback dismissed;
     callback cancel-requested;
 
-    DialogSurface {
-        width: parent.width; height: parent.height;
-        background: WorkbenchStyle.surface;
-        outline-color: UiSurface.edge;
-        Text {
-            x: 16px; y: 8px;
-            width: parent.width - 64px - (root.remote-id == "" ? 0px : 108px);
-            height: 28px;
-            text: root.heading; color: WorkbenchStyle.text;
-            font-size: ImGuiFontStyle.prominent; font-weight: 600;
-            vertical-alignment: center; overflow: elide;
-        }
-        if root.remote-id != "": Text {
-            x: parent.width - 148px; y: 8px; width: 100px; height: 28px;
-            text: root.remote-id;
-            color: WorkbenchStyle.muted;
-            font-size: ImGuiFontStyle.body;
-            horizontal-alignment: right; vertical-alignment: center; overflow: elide;
-        }
-        IconButton {
-            x: parent.width - 40px; y: 8px; width: 28px; height: 28px;
-            icon: FontAwesomeIcons.xmark; icon-size: 14px;
-            icon-color: WorkbenchStyle.muted;
-            hover-background: WorkbenchStyle.hover-surface;
-            pressed-background: WorkbenchStyle.pressed-surface;
-            clicked => { root.dismissed(); }
-        }
-        SurfaceSeparator {
-            x: 16px; y: 40px; width: parent.width - 32px; height: 1px;
-            outline-color: UiSurface.separator;
-        }
-        Text {
-            x: 16px; y: 47px; width: parent.width - 32px; height: 18px;
-            text: root.entry.name; color: WorkbenchStyle.text;
-            font-size: ImGuiFontStyle.base; vertical-alignment: center; overflow: elide;
-        }
-        HorizontalLayout {
-            x: 16px; y: 68px; width: parent.width - 32px; height: 16px; spacing: 8px;
-            Text {
-                text: root.entry.status;
-                color: root.failed ? #d92d20 : root.completed ? WorkbenchStyle.success
-                    : root.transferring ? WorkbenchStyle.accent : WorkbenchStyle.muted;
-                font-size: ImGuiFontStyle.body; vertical-alignment: center; overflow: elide;
-            }
-            Text {
-                text: root.transferring ? round(root.entry.progress * 100) + "%  " + root.entry.speed : root.completed ? "100%" : "";
-                color: WorkbenchStyle.muted; font-size: ImGuiFontStyle.body;
-                horizontal-alignment: right; vertical-alignment: center;
-            }
-        }
+    private property <color> semantic-color: root.failed ? UuTheme.danger
+        : root.completed ? UuTheme.good-green
+        : root.transferring ? UuTheme.brand
+        : UuTheme.text-muted;
+    private property <color> tile-background: root.failed ? UuTheme.destructive-bg
+        : root.completed ? UuTheme.privacy-safe-bg
+        : root.cancelled ? UuTheme.input-idle
+        : UuTheme.brand-light;
+    private property <image> status-icon: root.failed ? UuIcons.toast-critical
+        : root.completed ? UuIcons.toast-success
+        : root.cancelled ? UuIcons.transfer-paused
+        : UuIcons.transfer-upload;
+    private property <float> clamped-progress: max(0.0, min(1.0, root.entry.progress));
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: UuTheme.surface;
+        border-radius: UuTheme.radius-popup;
+        border-width: 1px;
+        border-color: UuTheme.border-modal;
+        clip: true;
+
+        // 36×36 semantic status icon tile
         Rectangle {
-            x: 16px; y: 90px; width: parent.width - 32px; height: 6px;
-            background: WorkbenchStyle.separator; border-radius: 3px;
+            x: 14px;
+            y: 12px;
+            width: 36px;
+            height: 36px;
+            border-radius: 8px;
+            background: root.tile-background;
+            Image {
+                x: 7px; y: 7px;
+                width: 22px; height: 22px;
+                source: root.status-icon;
+                image-fit: contain;
+                accessible-role: none;
+            }
+        }
+
+        // Heading + remote device ID chip + file name
+        HorizontalLayout {
+            x: 60px;
+            y: 11px;
+            width: max(0px, parent.width - 98px);
+            height: 20px;
+            spacing: 6px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.heading;
+                color: UuTheme.text-heading;
+                font-size: UuTheme.font-secondary;
+                font-weight: 600;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.remote-id != "": VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: min(86px, remote-id-label.preferred-width + 12px);
+                    height: 18px;
+                    border-radius: 4px;
+                    background: UuTheme.input-idle;
+                    remote-id-label := Text {
+                        x: 6px;
+                        width: max(0px, parent.width - 12px);
+                        height: parent.height;
+                        text: root.remote-id;
+                        color: UuTheme.text-secondary;
+                        font-family: UuTheme.font-numeric;
+                        font-size: 11px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+        }
+
+        Text {
+            x: 60px;
+            y: 31px;
+            width: max(0px, parent.width - 76px);
+            height: 18px;
+            text: root.entry.name;
+            color: UuTheme.text-secondary;
+            font-size: UuTheme.font-caption;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+
+        // Clean 24×24 top-right close button
+        Rectangle {
+            x: parent.width - 34px;
+            y: 10px;
+            width: 24px;
+            height: 24px;
+            border-radius: UuTheme.radius-control;
+            background: close-touch.pressed ? UuTheme.pressed-fill
+                : close-touch.has-hover ? UuTheme.hover-fill : transparent;
+            animate background { duration: 100ms; }
+            accessible-role: button;
+            accessible-label: "Close";
+            accessible-action-default => { root.dismissed(); }
+            Text {
+                text: FontAwesomeIcons.xmark;
+                font-family: "Font Awesome 6 Free";
+                font-weight: 900;
+                font-size: 11px;
+                color: close-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            close-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.dismissed(); }
+            }
+        }
+
+        // Status + Barlow numeric speed & percentage row
+        HorizontalLayout {
+            x: 14px;
+            y: max(56px, parent.height - 70px);
+            width: max(0px, parent.width - 28px);
+            height: 18px;
+            spacing: 8px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.entry.status;
+                color: root.semantic-color;
+                font-size: 11px;
+                font-weight: 500;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.transferring && root.entry.speed != "": Text {
+                text: root.entry.speed;
+                color: UuTheme.text-secondary;
+                font-family: UuTheme.font-numeric;
+                font-size: 11px;
+                font-weight: 400;
+                vertical-alignment: center;
+            }
+
+            if root.transferring || root.completed: Text {
+                text: root.completed ? "100%" : round(root.clamped-progress * 100) + "%";
+                color: root.semantic-color;
+                font-family: UuTheme.font-numeric;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+        }
+
+        // #3A7BFC -> #5D9EFF gradient progress bar (rx=2)
+        Rectangle {
+            x: 14px;
+            y: max(78px, parent.height - 48px);
+            width: max(0px, parent.width - 28px);
+            height: 5px;
+            border-radius: 2px;
+            background: UuTheme.divider-solid;
+            clip: true;
+
             Rectangle {
                 x: 0px; y: 0px;
-                width: parent.width * max(0, min(1, root.entry.progress)); height: parent.height;
-                background: root.failed ? #d92d20 : root.completed ? WorkbenchStyle.success
-                    : root.cancelled ? WorkbenchStyle.muted : WorkbenchStyle.accent;
-                border-radius: 3px;
+                width: parent.width * root.clamped-progress;
+                height: parent.height;
+                border-radius: 2px;
+                background: root.failed ? UuTheme.danger
+                    : root.completed ? UuTheme.good-green
+                    : root.cancelled ? UuTheme.text-muted
+                    : @linear-gradient(90deg, #3a7bfc 0%, #5d9eff 100%);
+                animate width { duration: 120ms; }
             }
         }
+
+        // Footer: Barlow numeric size readout + compact tonal #DEEAFF Cancel button
         HorizontalLayout {
-            x: 16px; y: 100px; width: parent.width - 32px; height: 24px; spacing: 12px;
+            x: 14px;
+            y: max(92px, parent.height - 34px);
+            width: max(0px, parent.width - 28px);
+            height: 24px;
+            spacing: 10px;
+
             Text {
-                text: root.entry.size; color: WorkbenchStyle.muted;
-                font-size: ImGuiFontStyle.body; vertical-alignment: center; overflow: elide;
                 horizontal-stretch: 1;
+                text: root.entry.size;
+                color: UuTheme.text-muted;
+                font-family: UuTheme.font-numeric;
+                font-size: 11px;
+                vertical-alignment: center;
+                overflow: elide;
             }
-            if root.can-cancel: WorkbenchButton {
-                width: 72px; height: 24px; horizontal-stretch: 0;
-                text: root.cancel-text;
-                text-size: ImGuiFontStyle.base;
-                text-color: WorkbenchStyle.muted;
-                normal-outline-color: UiSurface.edge;
-                clicked => { root.cancel-requested(); }
+
+            if root.can-cancel: Rectangle {
+                width: max(60px, cancel-label.preferred-width + 20px);
+                height: 24px;
+                border-radius: UuTheme.radius-control;
+                background: cancel-touch.pressed ? UuTheme.brand-light-pressed
+                    : cancel-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light;
+                animate background { duration: 100ms; }
+                accessible-role: button;
+                accessible-label: root.cancel-text;
+                accessible-action-default => { root.cancel-requested(); }
+                cancel-label := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.cancel-text;
+                    color: UuTheme.brand-hover-solid;
+                    font-size: 11px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                cancel-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cancel-requested(); }
+                }
             }
         }
     }

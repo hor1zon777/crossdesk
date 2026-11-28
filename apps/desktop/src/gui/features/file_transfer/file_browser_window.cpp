@@ -57,7 +57,7 @@ FileBrowserWindow::FileBrowserWindow(FileTransferManager& transfers, std::string
       fa_solid_900_ttf, fa_solid_900_ttf_len);
   // Resolve the native frame at its final size while it is still hidden.
   // Otherwise show() applies the preferred size after we have centered it.
-  window_->window().set_size(slint::LogicalSize({900, 620}));
+  window_->window().set_size(slint::LogicalSize({962, 616}));
   window_->set_chinese(chinese_);
   UpdateActionLabels(language);
   SetPeerName("");

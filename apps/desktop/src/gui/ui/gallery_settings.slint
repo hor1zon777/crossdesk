@@ -1,50 +1,113 @@
-import { UiRadius } from "ui_radius.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { FlatSurface } from "ui_surface.slint";
 import { GalleryStrings } from "device_strings.slint";
-import { SettingsGroup, SettingsRow, SettingsSelect } from "settings_controls.slint";
+import { UuSettingsCard, SettingsSelect } from "settings_controls.slint";
+import { FontAwesomeIcons } from "common.slint";
 
 export component GallerySettings inherits Rectangle {
     in-out property <int> resolution-index: 0;
     in-out property <int> frame-rate-index: 0;
     in-out property <int> bandwidth-index: 3;
     in property <string> error;
-    SettingsGroup {
-        y: 0px; width: parent.width;
-        title: GalleryStrings.texts[145]; rows: 3;
-        SettingsRow {
-            label: GalleryStrings.texts[146];
-            label-reserve: self.width - 112px;
-            SettingsSelect {
-                border-radius: UiRadius.control;
-                x: 136px; y: 4px; width: parent.width - 150px;
-                current-index <=> root.resolution-index;
-                model: [GalleryStrings.texts[147],
-                    "320 × 180", "640 × 360", "1280 × 720", "1920 × 1080", "2560 × 1440", "3840 × 2160",
-                    GalleryStrings.texts[148]];
+
+    preferred-height: layout.preferred-height;
+    min-height: layout.preferred-height;
+    background: transparent;
+
+    layout := VerticalLayout {
+        width: parent.width;
+        padding: 0px;
+        spacing: UuTheme.card-gap;
+
+        Rectangle {
+            height: 24px;
+            Text {
+                x: 2px;
+                width: max(0px, parent.width - 4px);
+                height: parent.height;
+                text: GalleryStrings.texts[145];
+                font-size: UuTheme.font-caption;
+                font-weight: 600;
+                color: UuTheme.text-secondary;
+                vertical-alignment: center;
+                overflow: elide;
             }
         }
-        SettingsRow {
-            label: GalleryStrings.texts[149];
-            label-reserve: self.width - 112px;
+
+        UuSettingsCard {
+            title: GalleryStrings.texts[146];
+            fa-icon: FontAwesomeIcons.display;
             SettingsSelect {
-                border-radius: UiRadius.control;
-                x: 136px; y: 4px; width: parent.width - 150px;
+                width: 176px;
+                current-index <=> root.resolution-index;
+                model: [
+                    GalleryStrings.texts[147],
+                    "320 × 180",
+                    "640 × 360",
+                    "1280 × 720",
+                    "1920 × 1080",
+                    "2560 × 1440",
+                    "3840 × 2160",
+                    GalleryStrings.texts[148],
+                ];
+            }
+        }
+
+        UuSettingsCard {
+            title: GalleryStrings.texts[149];
+            fa-icon: FontAwesomeIcons.layer-group;
+            SettingsSelect {
+                width: 176px;
                 current-index <=> root.frame-rate-index;
                 model: [GalleryStrings.texts[150], "15 FPS", "30 FPS", "60 FPS"];
             }
         }
-        SettingsRow {
-            label: GalleryStrings.texts[151];
-            label-reserve: self.width - 112px; divider: false;
+
+        UuSettingsCard {
+            title: GalleryStrings.texts[151];
+            fa-icon: FontAwesomeIcons.signal;
             SettingsSelect {
-                border-radius: UiRadius.control;
-                x: 136px; y: 4px; width: parent.width - 150px;
+                width: 176px;
                 current-index <=> root.bandwidth-index;
                 model: ["2 Mbps", "5 Mbps", "10 Mbps", "20 Mbps", "50 Mbps", "100 Mbps"];
             }
         }
-    }
-    if root.error != "": Text {
-        x: 2px; y: 144px; width: parent.width - 4px; height: 32px;
-        text: root.error; color: #c53e3e; font-size: 11px; wrap: word-wrap;
+
+        if root.error != "": Rectangle {
+            height: error-banner.preferred-height + 8px;
+            error-banner := FlatSurface {
+                y: 8px;
+                width: parent.width;
+                height: error-row.preferred-height;
+                background: UuTheme.destructive-bg;
+                outline-color: UuTheme.danger;
+                border-radius: UuTheme.radius-control;
+                error-row := HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    padding-top: 8px;
+                    padding-bottom: 8px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 16px;
+                            height: 16px;
+                            source: UuIcons.toast-critical;
+                            image-fit: contain;
+                            accessible-role: none;
+                        }
+                    }
+                    Text {
+                        horizontal-stretch: 1;
+                        text: root.error;
+                        color: UuTheme.destructive;
+                        font-size: UuTheme.font-caption;
+                        wrap: word-wrap;
+                        vertical-alignment: center;
+                    }
+                }
+            }
+        }
     }
 }

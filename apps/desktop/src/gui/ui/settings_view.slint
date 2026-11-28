@@ -1,0 +1,633 @@
+import { UuTheme, UuIcons } from "theme.slint";
+import { UiStrings, AutostartStatus } from "main_types.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { TrustStrings } from "trusted_devices.slint";
+import { GallerySettings } from "gallery_settings.slint";
+import {
+    SettingsButton,
+    SettingsSelect,
+    UuSettingsCard,
+    UuSegmentTabs,
+} from "settings_controls.slint";
+import { FlatSurface, SurfaceSeparator } from "ui_surface.slint";
+import {
+    PrimaryButton,
+    SecondaryButton,
+    ToggleSwitch,
+    FontAwesomeIcons,
+} from "common.slint";
+import { ScrollView } from "std-widgets.slint";
+
+component SectionHeader inherits Rectangle {
+    in property <string> title;
+    height: 24px;
+    Text {
+        x: 2px;
+        width: max(0px, parent.width - 4px);
+        height: parent.height;
+        text: root.title;
+        font-size: UuTheme.font-caption;
+        font-weight: 600;
+        color: UuTheme.text-secondary;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+}
+
+export component SettingsView inherits Rectangle {
+    in property <bool> inline-mode: true;
+    in property <bool> window-active: true;
+    in-out property <int> current-tab: 0; // 0=General, 1=Video+DeskHub, 2=Security, 3=Network
+    in property <[string]> language-options;
+    in-out property <int> language-index: 12;
+    in-out property <int> codec-index: 0;
+    in-out property <bool> desktop-realtime-rate-control: true;
+    in-out property <bool> pause-video-when-minimized: true;
+    in property <bool> auto-virtual-display-available: false;
+    in-out property <bool> auto-virtual-display: true;
+    in-out property <bool> ip-direct-enabled-draft: true;
+    in-out property <bool> lan-listen-all-draft: true;
+    in-out property <bool> force-relay-enabled: false;
+    in-out property <bool> self-hosted-enabled: false;
+    in property <bool> privacy-setting-available: false;
+    in-out property <bool> privacy-on-connect-enabled: true;
+    in property <bool> privacy-black-screen-available: false;
+    in-out property <bool> privacy-black-screen: false;
+    in-out property <bool> privacy-local-unlock-allowed: true;
+    in property <bool> lock-on-disconnect-available: false;
+    in-out property <bool> lock-on-disconnect-enabled: true;
+    in-out property <bool> trusted-devices-only: false;
+    in property <bool> mac-permission-settings-visible: false;
+    in property <bool> portable-service-settings-visible: false;
+    in property <bool> portable-service-installed: false;
+    in property <bool> portable-service-needs-repair: false;
+    in property <bool> portable-service-installing: false;
+    in-out property <bool> save-remote-previews: true;
+    in-out property <string> file-save-path: "";
+    in property <bool> receive-folder-pending: false;
+    in-out property <bool> autostart-enabled: false;
+    in property <bool> autostart-available: true;
+    in property <bool> autostart-system-managed: false;
+    in property <AutostartStatus> autostart-status: AutostartStatus.checking;
+    in property <bool> service-autostart-platform: false;
+    in property <string> service-autostart-hint: "";
+    in-out property <bool> daemon-enabled: false;
+    in property <bool> settings-session-active: false;
+    in property <string> settings-save-error: "";
+    // DeskHub tab props
+    in-out property <int> gallery-resolution-draft: 0;
+    in-out property <int> gallery-frame-rate-draft: 0;
+    in-out property <int> gallery-bandwidth-draft: 3;
+    in property <string> gallery-settings-error: "";
+    // Callbacks
+    callback open-self-hosted();
+    callback open-trusted-devices();
+    callback open-permissions();
+    callback open-portable-service();
+    callback open-autostart-guide();
+    callback browse-save-path();
+    callback save();
+    callback cancel();
+
+    // Preserve C++ error-tab indices: visual [0,1,2,3] <-> logical [0=General, 2=Security, 3=Network, 1=Video+DeskHub].
+    private property <int> visual-tab: 0;
+    private property <bool> tab-initialized: false;
+    private property <bool> tab-anim-enabled: false;
+    private property <length> tab-enter-y: 0px;
+    private property <float> tab-enter-opacity: 1.0;
+    private property <string> autostart-status-text:
+        root.autostart-status == AutostartStatus.checking ? GalleryStrings.texts[58] :
+        root.autostart-status == AutostartStatus.enabled ? GalleryStrings.texts[59] :
+        root.autostart-status == AutostartStatus.disabled ? GalleryStrings.texts[60] :
+        root.autostart-status == AutostartStatus.unsupported ? GalleryStrings.texts[61] :
+        GalleryStrings.texts[62];
+    private property <length> side-margin: root.inline-mode ? UuTheme.workspace-margin : 24px;
+    private property <length> scrollbar-gutter: 22px;
+
+    pure function logical-to-visual(tab: int) -> int {
+        if tab == 0 { return 0; }
+        if tab == 2 { return 1; }
+        if tab == 3 { return 2; }
+        return 3;
+    }
+
+    pure function visual-to-logical(idx: int) -> int {
+        if idx == 0 { return 0; }
+        if idx == 1 { return 2; }
+        if idx == 2 { return 3; }
+        return 1;
+    }
+
+    tab-enter-timer := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.tab-anim-enabled = true;
+            root.tab-enter-y = 0px;
+            root.tab-enter-opacity = 1.0;
+        }
+    }
+
+    init => {
+        root.visual-tab = root.logical-to-visual(root.current-tab);
+        root.tab-initialized = true;
+    }
+
+    changed current-tab => {
+        root.visual-tab = root.logical-to-visual(root.current-tab);
+        settings-scroll.viewport-y = 0px;
+        if root.tab-initialized {
+            root.tab-anim-enabled = false;
+            root.tab-enter-y = 8px;
+            root.tab-enter-opacity = 0.45;
+            tab-enter-timer.running = true;
+            tab-enter-timer.restart();
+        }
+    }
+
+    background: root.inline-mode ? UuTheme.window-canvas : UuTheme.scrim;
+
+    if !root.inline-mode: TouchArea {
+        scroll-event(event) => { accept }
+    }
+
+    if !root.inline-mode: FocusScope {
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.cancel();
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    shell := FlatSurface {
+        x: root.inline-mode ? 0px : (parent.width - self.width) / 2;
+        y: root.inline-mode ? 0px : (parent.height - self.height) / 2;
+        width: root.inline-mode ? parent.width : min(660px, max(320px, parent.width - 32px));
+        height: root.inline-mode ? parent.height : min(560px, max(320px, parent.height - 24px));
+        background: UuTheme.window-canvas;
+        outline-enabled: !root.inline-mode;
+        outline-color: UuTheme.border-modal;
+        border-radius: root.inline-mode ? 0px : UuTheme.radius-modal;
+        clip: !root.inline-mode;
+
+        if !root.inline-mode: TouchArea {
+            scroll-event(event) => { accept }
+        }
+
+        // Top Header + Horizontal UU Segment Tabs
+        header := Rectangle {
+            x: 0px;
+            y: 0px;
+            width: parent.width;
+            height: root.inline-mode ? 96px : 90px;
+            background: UuTheme.window-canvas;
+
+            Text {
+                x: root.side-margin;
+                y: root.inline-mode ? 20px : 16px;
+                width: max(0px, parent.width - 2 * root.side-margin - (root.inline-mode ? 0px : 44px));
+                height: 28px;
+                text: UiStrings.settings;
+                font-size: UuTheme.font-hero;
+                font-weight: 600;
+                color: UuTheme.text-heading;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if !root.inline-mode: Rectangle {
+                x: parent.width - 40px;
+                y: 8px;
+                width: 32px;
+                height: 32px;
+                border-radius: UuTheme.radius-control;
+                background: modal-close-touch.pressed ? #a82316
+                    : modal-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                animate background { duration: 120ms; easing: ease-out-quad; }
+                accessible-role: button;
+                accessible-label: UiStrings.cancel;
+                accessible-action-default => { root.cancel(); }
+                Text {
+                    text: FontAwesomeIcons.xmark;
+                    font-family: "Font Awesome 6 Free";
+                    font-weight: 900;
+                    font-size: 12px;
+                    color: modal-close-touch.has-hover || modal-close-touch.pressed ? white : UuTheme.text-secondary;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    animate color { duration: 120ms; easing: ease-out-quad; }
+                    accessible-role: none;
+                }
+                modal-close-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.cancel(); }
+                }
+            }
+
+            UuSegmentTabs {
+                x: root.side-margin;
+                y: parent.height - self.height;
+                width: max(0px, parent.width - 2 * root.side-margin);
+                tabs: [
+                    GalleryStrings.texts[113],
+                    GalleryStrings.texts[120],
+                    GalleryStrings.texts[116],
+                    GalleryStrings.texts[115] + " · " + GalleryStrings.texts[54],
+                ];
+                current-index <=> root.visual-tab;
+                selected(idx) => {
+                    root.current-tab = root.visual-to-logical(idx);
+                }
+            }
+        }
+
+        // Scrollable 600px UU Card Stack
+        settings-scroll := ScrollView {
+            x: root.side-margin;
+            y: header.height + 12px;
+            width: max(0px, min(parent.width - root.side-margin - 4px,
+                parent.width - 2 * root.side-margin + root.scrollbar-gutter));
+            height: max(0px, footer-bar.y - self.y - 8px);
+            viewport-width: self.visible-width;
+            viewport-height: content-column.preferred-height;
+            horizontal-scrollbar-policy: always-off;
+            vertical-scrollbar-policy: as-needed;
+
+            Rectangle {
+                x: 0px;
+                y: root.tab-enter-y;
+                width: max(0px, settings-scroll.visible-width - root.scrollbar-gutter);
+                height: content-column.preferred-height;
+                opacity: root.tab-enter-opacity;
+                animate y { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); enabled: root.tab-anim-enabled; }
+                animate opacity { duration: 140ms; easing: ease-out-quad; enabled: root.tab-anim-enabled; }
+
+                content-column := VerticalLayout {
+                    width: parent.width;
+                    padding-top: 2px;
+                    padding-bottom: 16px;
+                    spacing: UuTheme.section-gap;
+                    alignment: start;
+
+                // ── Tab 0: 常规 (General) ──
+                if root.current-tab == 0: VerticalLayout {
+                    spacing: UuTheme.section-gap;
+
+                    VerticalLayout {
+                        spacing: UuTheme.card-gap;
+                        SectionHeader { title: GalleryStrings.texts[114]; }
+                        UuSettingsCard {
+                            title: UiStrings.language;
+                            fa-icon: FontAwesomeIcons.file-lines;
+                            SettingsSelect {
+                                width: 184px;
+                                model: root.language-options;
+                                current-index <=> root.language-index;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: UuTheme.card-gap;
+                        SectionHeader { title: GalleryStrings.texts[123]; }
+                        if !root.autostart-system-managed: UuSettingsCard {
+                            title: UiStrings.autostart;
+                            fa-icon: FontAwesomeIcons.circle-arrow-up;
+                            enabled: root.autostart-available && !root.settings-session-active;
+                            ToggleSwitch {
+                                checked <=> root.autostart-enabled;
+                                enabled: root.autostart-available && !root.settings-session-active;
+                            }
+                        }
+                        if root.autostart-system-managed: UuSettingsCard {
+                            title: UiStrings.autostart;
+                            description: root.autostart-status-text;
+                            fa-icon: FontAwesomeIcons.circle-arrow-up;
+                            ToggleSwitch {
+                                checked: root.autostart-status == AutostartStatus.enabled;
+                                toggle-on-click: false;
+                                clicked => { root.open-autostart-guide(); }
+                            }
+                        }
+                        UuSettingsCard {
+                            title: UiStrings.daemon;
+                            fa-icon: FontAwesomeIcons.bars;
+                            enabled: !root.settings-session-active;
+                            ToggleSwitch {
+                                checked <=> root.daemon-enabled;
+                                enabled: !root.settings-session-active;
+                            }
+                        }
+                        if root.service-autostart-platform && root.service-autostart-hint != "": Rectangle {
+                            height: hint-text.preferred-height + 8px;
+                            hint-text := Text {
+                                x: 4px;
+                                y: 4px;
+                                width: max(0px, parent.width - 8px);
+                                text: root.service-autostart-hint;
+                                font-size: UuTheme.font-caption;
+                                color: UuTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        spacing: UuTheme.card-gap;
+                        SectionHeader { title: GalleryStrings.texts[122]; }
+                        UuSettingsCard {
+                            title: UiStrings.save-remote-previews;
+                            fa-icon: FontAwesomeIcons.display;
+                            ToggleSwitch {
+                                checked <=> root.save-remote-previews;
+                            }
+                        }
+                        UuSettingsCard {
+                            title: UiStrings.file-save-path;
+                            description: root.file-save-path != "" ? root.file-save-path : "";
+                            fa-icon: FontAwesomeIcons.folder-open;
+                            enabled: !root.settings-session-active;
+                            SettingsButton {
+                                width: min(180px, max(96px, self.label-width));
+                                height: 28px;
+                                text: root.file-save-path == "" ? UiStrings.default-desktop : root.file-save-path;
+                                enabled: !root.settings-session-active;
+                                clicked => { root.browse-save-path(); }
+                            }
+                        }
+                    }
+                }
+
+                // ── Tab 2: 隐私保护 / 安全 (Security & Privacy) ──
+                if root.current-tab == 2: VerticalLayout {
+                    spacing: UuTheme.card-gap;
+                    SectionHeader { title: GalleryStrings.texts[120]; }
+
+                    UuSettingsCard {
+                        title: UiStrings.privacy-on-connect;
+                        fa-icon: FontAwesomeIcons.user-secret;
+                        enabled: root.privacy-setting-available;
+                        ToggleSwitch {
+                            checked <=> root.privacy-on-connect-enabled;
+                            enabled: root.privacy-setting-available;
+                        }
+                    }
+
+                    if root.privacy-black-screen-available: UuSettingsCard {
+                        title: UiStrings.privacy-black-screen;
+                        fa-icon: FontAwesomeIcons.eye-slash;
+                        ToggleSwitch {
+                            checked <=> root.privacy-black-screen;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: UiStrings.privacy-local-unlock;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        enabled: root.privacy-setting-available;
+                        ToggleSwitch {
+                            checked <=> root.privacy-local-unlock-allowed;
+                            enabled: root.privacy-setting-available;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: UiStrings.lock-on-disconnect;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        enabled: root.lock-on-disconnect-available;
+                        ToggleSwitch {
+                            checked <=> root.lock-on-disconnect-enabled;
+                            enabled: root.lock-on-disconnect-available;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: TrustStrings.only;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        ToggleSwitch {
+                            checked <=> root.trusted-devices-only;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: TrustStrings.title;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        SettingsButton {
+                            width: max(88px, self.label-width);
+                            height: 28px;
+                            text: TrustStrings.manage;
+                            clicked => { root.open-trusted-devices(); }
+                        }
+                    }
+
+                    if root.mac-permission-settings-visible: UuSettingsCard {
+                        title: UiStrings.system-permissions;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        SettingsButton {
+                            width: max(88px, self.label-width);
+                            height: 28px;
+                            text: TrustStrings.manage;
+                            clicked => { root.open-permissions(); }
+                        }
+                    }
+
+                    if root.portable-service-settings-visible: UuSettingsCard {
+                        title: UiStrings.service-settings-label;
+                        fa-icon: FontAwesomeIcons.shield-halved;
+                        SettingsButton {
+                            width: max(88px, self.label-width);
+                            height: 28px;
+                            text: root.portable-service-installed || root.portable-service-needs-repair
+                                ? UiStrings.repair-service : UiStrings.install-service;
+                            enabled: !root.portable-service-installing;
+                            clicked => { root.open-portable-service(); }
+                        }
+                    }
+                }
+
+                // ── Tab 3: 网络连接 (Network) ──
+                if root.current-tab == 3: VerticalLayout {
+                    spacing: UuTheme.card-gap;
+                    SectionHeader { title: GalleryStrings.texts[116]; }
+
+                    UuSettingsCard {
+                        title: GalleryStrings.texts[117];
+                        fa-icon: FontAwesomeIcons.signal;
+                        ToggleSwitch {
+                            checked <=> root.ip-direct-enabled-draft;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: GalleryStrings.texts[206];
+                        fa-icon: FontAwesomeIcons.signal;
+                        enabled: root.ip-direct-enabled-draft;
+                        ToggleSwitch {
+                            checked <=> root.lan-listen-all-draft;
+                            enabled: root.ip-direct-enabled-draft;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: UiStrings.force-relay;
+                        fa-icon: FontAwesomeIcons.signal;
+                        enabled: !root.settings-session-active;
+                        ToggleSwitch {
+                            checked <=> root.force-relay-enabled;
+                            enabled: !root.settings-session-active;
+                        }
+                    }
+
+                    UuSettingsCard {
+                        title: UiStrings.self-hosted;
+                        fa-icon: FontAwesomeIcons.code;
+                        enabled: !root.settings-session-active;
+                        SettingsButton {
+                            width: max(76px, self.label-width);
+                            height: 28px;
+                            text: GalleryStrings.texts[118];
+                            enabled: !root.settings-session-active;
+                            clicked => { root.open-self-hosted(); }
+                        }
+                        ToggleSwitch {
+                            checked <=> root.self-hosted-enabled;
+                            enabled: !root.settings-session-active;
+                        }
+                    }
+                }
+
+                // ── Tab 1: 视频与桌面墙 (Video & DeskHub) ──
+                if root.current-tab == 1: VerticalLayout {
+                    spacing: UuTheme.section-gap;
+
+                    VerticalLayout {
+                        spacing: UuTheme.card-gap;
+                        SectionHeader { title: GalleryStrings.texts[115]; }
+
+                        UuSettingsCard {
+                            title: UiStrings.codec;
+                            fa-icon: FontAwesomeIcons.display;
+                            enabled: !root.settings-session-active;
+                            SettingsSelect {
+                                width: 120px;
+                                enabled: !root.settings-session-active;
+                                model: [UiStrings.codec-h264, UiStrings.codec-av1, "H.265"];
+                                current-index <=> root.codec-index;
+                            }
+                        }
+
+                        UuSettingsCard {
+                            title: UiStrings.desktop-rate-control;
+                            description: UiStrings.desktop-rate-control-hint;
+                            fa-icon: FontAwesomeIcons.compress;
+                            ToggleSwitch {
+                                checked <=> root.desktop-realtime-rate-control;
+                            }
+                        }
+
+                        UuSettingsCard {
+                            title: UiStrings.pause-video-when-minimized;
+                            description: UiStrings.pause-video-when-minimized-hint;
+                            fa-icon: FontAwesomeIcons.minus;
+                            ToggleSwitch {
+                                checked <=> root.pause-video-when-minimized;
+                            }
+                        }
+
+                        if root.auto-virtual-display-available: UuSettingsCard {
+                            title: UiStrings.auto-virtual-display;
+                            fa-icon: FontAwesomeIcons.display;
+                            ToggleSwitch {
+                                checked <=> root.auto-virtual-display;
+                            }
+                        }
+                    }
+
+                    GallerySettings {
+                        resolution-index <=> root.gallery-resolution-draft;
+                        frame-rate-index <=> root.gallery-frame-rate-draft;
+                        bandwidth-index <=> root.gallery-bandwidth-draft;
+                        error: root.gallery-settings-error;
+                    }
+                }
+            }
+            }
+        }
+
+        // Bottom #F8FBFD Action Bar with inline settings-save-error banner + 68×32 Cancel / Save buttons
+        footer-bar := Rectangle {
+            x: 0px;
+            y: parent.height - self.height;
+            width: parent.width;
+            height: footer-layout.preferred-height;
+            background: UuTheme.window-canvas;
+
+            SurfaceSeparator {
+                x: 0px;
+                y: 0px;
+                width: parent.width;
+                outline-color: UuTheme.divider-solid;
+            }
+
+            footer-layout := VerticalLayout {
+                padding-left: root.side-margin;
+                padding-right: root.side-margin;
+                padding-top: root.settings-save-error != "" ? 12px : 16px;
+                padding-bottom: 16px;
+                spacing: 10px;
+
+                if root.settings-save-error != "": FlatSurface {
+                    height: save-err-row.preferred-height;
+                    background: UuTheme.destructive-bg;
+                    outline-color: UuTheme.danger;
+                    border-radius: UuTheme.radius-control;
+                    save-err-row := HorizontalLayout {
+                        padding-left: 12px;
+                        padding-right: 12px;
+                        padding-top: 8px;
+                        padding-bottom: 8px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                width: 16px;
+                                height: 16px;
+                                source: UuIcons.toast-critical;
+                                image-fit: contain;
+                                accessible-role: none;
+                            }
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.settings-save-error;
+                            color: UuTheme.destructive;
+                            font-size: UuTheme.font-caption;
+                            wrap: word-wrap;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+
+                HorizontalLayout {
+                    height: 32px;
+                    spacing: 10px;
+                    Rectangle { horizontal-stretch: 1; }
+                    SecondaryButton {
+                        text: UiStrings.cancel;
+                        clicked => { root.cancel(); }
+                    }
+                    PrimaryButton {
+                        text: GalleryStrings.texts[34];
+                        enabled: !root.receive-folder-pending;
+                        clicked => { root.save(); }
+                    }
+                }
+            }
+        }
+    }
+}

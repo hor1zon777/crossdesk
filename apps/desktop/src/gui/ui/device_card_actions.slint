@@ -1,22 +1,23 @@
+import { UuTheme } from "theme.slint";
 import { UiRadius } from "ui_radius.slint";
 import { IconButton, FontAwesomeIcons } from "common.slint";
 import { GalleryStrings } from "device_strings.slint";
 
 export global DeviceCardStyle {
-    out property <length> toolbar-width: 104px;
-    out property <color> offline-preview: #626870;
-    out property <color> offline-background: #e4e6e9;
-    out property <color> offline-border: #c9cdd2;
-    out property <color> offline-text: #68707a;
-    out property <color> offline-placeholder: #eceef1;
+    out property <length> toolbar-width: 108px;
+    out property <color> offline-preview: #2a2f38;
+    out property <color> offline-background: #f1f4f9;
+    out property <color> offline-border: #e0e4ea;
+    out property <color> offline-text: #8a8d91;
+    out property <color> offline-placeholder: #d0d2d6;
 }
 
 component CardAction inherits IconButton {
-    width: 26px; height: 23px;
+    width: 27px; height: 24px;
     border-radius: UiRadius.control;
     icon-size: 12px; icon-color: white;
-    hover-background: #ffffff2e;
-    pressed-background: #598cf273;
+    hover-background: #ffffff28;
+    pressed-background: #3a7bfc99;
     tooltip-above: true;
 }
 
@@ -29,8 +30,10 @@ export component DeviceCardActions inherits Rectangle {
     callback remove-device();
     callback connect-device();
     callback disconnect-device();
-    width: DeviceCardStyle.toolbar-width; height: 23px;
-    background: #4a4e55dc; border-radius: UiRadius.control;
+    width: DeviceCardStyle.toolbar-width; height: 24px;
+    background: #040b18cc; border-radius: UiRadius.control;
+    border-width: 1px; border-color: #ffffff1f;
+    animate background, border-color, opacity { duration: 140ms; easing: ease-out-quad; }
     HorizontalLayout {
         spacing: 0px;
         CardAction {
@@ -46,6 +49,7 @@ export component DeviceCardActions inherits Rectangle {
         CardAction {
             icon: FontAwesomeIcons.trash-can;
             tooltip: root.remove-label;
+            danger: true;
             clicked => { root.remove-device(); }
         }
         CardAction {

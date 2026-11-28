@@ -1,8 +1,7 @@
-import { DialogSurface, FontAwesomeIcons, IconButton } from "common.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
-import { UiSurface } from "ui_surface.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { FontAwesomeIcons } from "common.slint";
 
-// One quiet, receiving-side card for the whole clipboard selection.
+// UU NotifyBoxFrame desktop toast card for receiving clipboard file selections (344 × 112).
 export component ClipboardFileNotification inherits Window {
     title: "CrossDesk";
     icon: @image-url("../../../resources/linux/crossdesk_256x256.png");
@@ -21,73 +20,185 @@ export component ClipboardFileNotification inherits Window {
     in property <bool> failed;
     in property <bool> unavailable;
     callback action-requested;
-    private property <color> tone: root.failed ? #d92d20 : root.completed
-        ? WorkbenchStyle.success : root.active ? WorkbenchStyle.accent : WorkbenchStyle.muted;
 
-    DialogSurface {
-        width: parent.width; height: parent.height;
-        background: WorkbenchStyle.surface;
-        outline-color: UiSurface.edge;
+    private property <color> tone: root.failed ? UuTheme.danger
+        : root.unavailable ? UuTheme.warn-orange
+        : root.completed ? UuTheme.good-green
+        : root.active ? UuTheme.brand
+        : UuTheme.text-muted;
+    private property <color> tile-background: root.failed ? UuTheme.destructive-bg
+        : root.unavailable ? UuTheme.privacy-warn-bg
+        : root.completed ? UuTheme.privacy-safe-bg
+        : root.active ? UuTheme.brand-light
+        : UuTheme.input-idle;
+    private property <image> status-icon: root.unavailable ? UuIcons.toast-warning
+        : root.failed ? UuIcons.toast-critical
+        : root.completed ? UuIcons.toast-success
+        : root.active ? UuIcons.transfer-download
+        : UuIcons.toast-info;
+    private property <float> clamped-progress: max(0.0, min(1.0, root.progress));
+
+    Rectangle {
+        width: parent.width;
+        height: parent.height;
+        background: UuTheme.surface;
+        border-radius: UuTheme.radius-popup;
+        border-width: 1px;
+        border-color: UuTheme.border-modal;
+        clip: true;
+
+        // 36×36 semantic status icon tile
         Rectangle {
-            x: 14px; y: 14px; width: 32px; height: 32px;
+            x: 14px;
+            y: 12px;
+            width: 36px;
+            height: 36px;
             border-radius: 8px;
-            background: root.failed ? #fff0ee : root.completed ? #e9f6ef : #edf2ff;
-            Text {
-                text: root.completed ? FontAwesomeIcons.check : FontAwesomeIcons.copy;
-                font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 15px;
-                color: root.tone;
-                horizontal-alignment: center; vertical-alignment: center;
+            background: root.tile-background;
+            Image {
+                x: 7px; y: 7px;
+                width: 22px; height: 22px;
+                source: root.status-icon;
+                image-fit: contain;
+                accessible-role: none;
             }
         }
+
+        // Heading
         Text {
-            x: 56px; y: 14px; width: parent.width - 100px; height: 19px;
-            text: root.heading; color: WorkbenchStyle.text;
-            font-size: 13px; font-weight: 600; overflow: elide; vertical-alignment: center;
+            x: 60px;
+            y: 11px;
+            width: max(0px, parent.width - 100px);
+            height: 19px;
+            text: root.heading;
+            color: UuTheme.text-heading;
+            font-size: UuTheme.font-secondary;
+            font-weight: 600;
+            overflow: elide;
+            vertical-alignment: center;
         }
+
+        // Current file name or FUSE unavailable explanation
         Text {
-            x: root.unavailable ? 16px : 56px;
-            y: root.unavailable ? 48px : 35px;
-            width: parent.width - (root.unavailable ? 32px : 74px);
-            height: root.unavailable ? 30px : 16px;
-            text: root.detail; color: WorkbenchStyle.muted;
-            font-size: 11px; overflow: elide; vertical-alignment: center;
+            x: 60px;
+            y: 31px;
+            width: max(0px, parent.width - 74px);
+            height: root.unavailable ? 32px : 17px;
+            text: root.detail;
+            color: UuTheme.text-secondary;
+            font-size: 11px;
+            overflow: elide;
+            vertical-alignment: root.unavailable ? top : center;
             wrap: root.unavailable ? word-wrap : no-wrap;
         }
-        IconButton {
-            x: parent.width - 38px; y: 10px; width: 26px; height: 26px;
-            icon: FontAwesomeIcons.xmark; icon-size: 12px;
-            tooltip: root.action-label;
-            icon-color: WorkbenchStyle.muted;
-            hover-background: WorkbenchStyle.hover-surface;
-            pressed-background: WorkbenchStyle.pressed-surface;
+
+        // Clean 24×24 top-right close/action button
+        Rectangle {
+            x: parent.width - 34px;
+            y: 10px;
+            width: 24px;
+            height: 24px;
+            border-radius: UuTheme.radius-control;
+            background: close-touch.pressed ? UuTheme.pressed-fill
+                : close-touch.has-hover ? UuTheme.hover-fill : transparent;
+            animate background { duration: 100ms; }
             accessible-role: button;
             accessible-label: root.action-label;
             accessible-action-default => { root.action-requested(); }
-            clicked => { root.action-requested(); }
+            Text {
+                text: FontAwesomeIcons.xmark;
+                font-family: "Font Awesome 6 Free";
+                font-weight: 900;
+                font-size: 11px;
+                color: close-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                accessible-role: none;
+            }
+            close-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.action-requested(); }
+            }
         }
+
+        // #3A7BFC -> #5D9EFF gradient progress bar (rx=2)
         Rectangle {
             visible: !root.unavailable;
-            x: 16px; y: 65px; width: parent.width - 32px; height: 4px;
-            border-radius: 2px; background: WorkbenchStyle.separator;
+            x: 14px;
+            y: max(58px, parent.height - 46px);
+            width: max(0px, parent.width - 28px);
+            height: 5px;
+            border-radius: 2px;
+            background: UuTheme.divider-solid;
+            clip: true;
+
             Rectangle {
                 x: 0px; y: 0px;
-                width: parent.width * max(0, min(1, root.progress)); height: parent.height;
-                border-radius: 2px; background: root.tone;
+                width: parent.width * root.clamped-progress;
+                height: parent.height;
+                border-radius: 2px;
+                background: root.failed ? UuTheme.danger
+                    : root.completed ? UuTheme.good-green
+                    : root.active ? @linear-gradient(90deg, #3a7bfc 0%, #5d9eff 100%)
+                    : UuTheme.text-muted;
                 animate width { duration: 120ms; }
             }
         }
-        Text {
-            x: 16px; y: 80px; width: parent.width - (root.unavailable ? 32px : 82px);
-            height: root.unavailable ? 28px : 16px;
-            text: root.summary; color: WorkbenchStyle.muted;
-            font-size: 11px; overflow: elide; vertical-alignment: center;
-            wrap: root.unavailable ? word-wrap : no-wrap;
-        }
-        Text {
-            x: parent.width - 64px; y: 80px; width: 48px; height: 16px;
-            text: root.active || root.completed ? round(root.progress * 100) + "%" : "";
-            color: root.tone; font-size: 11px; font-weight: 600;
-            horizontal-alignment: right; vertical-alignment: center;
+
+        // Bottom summary + Barlow percentage + compact tonal Cancel pill
+        HorizontalLayout {
+            x: 14px;
+            y: root.unavailable ? max(66px, parent.height - 38px) : max(70px, parent.height - 32px);
+            width: max(0px, parent.width - 28px);
+            height: root.unavailable ? 30px : 22px;
+            spacing: 8px;
+
+            Text {
+                horizontal-stretch: 1;
+                text: root.summary;
+                color: UuTheme.text-secondary;
+                font-size: 11px;
+                overflow: elide;
+                vertical-alignment: center;
+                wrap: root.unavailable ? word-wrap : no-wrap;
+            }
+
+            if !root.unavailable && (root.active || root.completed): Text {
+                text: root.completed ? "100%" : round(root.clamped-progress * 100) + "%";
+                color: root.tone;
+                font-family: UuTheme.font-numeric;
+                font-size: 12px;
+                font-weight: 600;
+                vertical-alignment: center;
+            }
+
+            if root.active && !root.unavailable && root.action-label != "": Rectangle {
+                width: max(52px, action-pill-label.preferred-width + 16px);
+                height: 22px;
+                border-radius: UuTheme.radius-control;
+                background: action-pill-touch.pressed ? UuTheme.brand-light-pressed
+                    : action-pill-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light;
+                animate background { duration: 100ms; }
+                accessible-role: button;
+                accessible-label: root.action-label;
+                accessible-action-default => { root.action-requested(); }
+                action-pill-label := Text {
+                    width: parent.width;
+                    height: parent.height;
+                    text: root.action-label;
+                    color: UuTheme.brand-hover-solid;
+                    font-size: 11px;
+                    font-weight: 600;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+                action-pill-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.action-requested(); }
+                }
+            }
         }
     }
 }

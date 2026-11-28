@@ -77,26 +77,32 @@ int main() {
   };
   settle();
   const float top = stream->get_video_area_top();
-  // The initial control is only the logo. Wait for the toolbar reveal before
-  // clicking network status, just as a user does in a new session.
-  const slint::LogicalPosition logo({19, top + 19});
-  stream->window().dispatch_pointer_move_event(logo);
-  stream->window().dispatch_pointer_press_event(logo, slint::PointerEventButton::Left);
-  stream->window().dispatch_pointer_release_event(logo, slint::PointerEventButton::Left);
-  settle(20);
+  const auto click_point = [&](float x, float y) {
+    const slint::LogicalPosition pt({x, y});
+    stream->window().dispatch_pointer_move_event(pt);
+    stream->window().dispatch_pointer_press_event(pt, slint::PointerEventButton::Left);
+    stream->window().dispatch_pointer_release_event(pt, slint::PointerEventButton::Left);
+    settle(20);
+  };
   for (bool dock_right : {false, true}) {
     if (dock_right) {
-      stream->invoke_begin_control_drag(5, 20);
-      stream->invoke_move_control_drag(1275, 20);
+      // Drag the 44x44 floating ball from the left edge to the right edge.
+      stream->invoke_begin_control_drag(30, 34);
+      stream->invoke_move_control_drag(1250, 34);
       stream->invoke_end_control_drag();
       settle();
     }
-    // With privacy visible and no Windows shortcuts, the toolbar is 344 px.
-    // Its logo moves to the trailing edge when docked on the right.
-    const int control_x = dock_right ? int(stream->get_video_area_width()) - 344 : 0;
-    const slint::LogicalPosition button({float(control_x + (dock_right ? 214 : 250)), top + 19});
+    // Open the frosted Control Center menu by clicking the docked 44x44 floating ball.
+    const float ball_x = dock_right ? 1250.0f : 30.0f;
+    click_point(ball_x, top + 34.0f);
+    // Inside Control Center (menu-x = 60 left-docked, 956 right-docked; y = 12):
+    // Settings (34) + sep (1) + Mouse (34) + sep (1) + Audio (34) + File (34) -> Stats row center y = 12 + 189 = 201.
+    const int menu_x = dock_right ? 956 : 60;
+    const slint::LogicalPosition button({float(menu_x + 120), top + 201.0f});
+    // Detached StatisticsPanel HUD (width 352, y = 12..246): x = 916 when left-docked, 594 when right-docked menu open.
+    const int stats_x = dock_right ? 594 : 916;
     stream->window().dispatch_pointer_move_event(button);
-    settle(35); // Include the tooltip that appears before the click.
+    settle(15);
     for (bool expanded : {true, false, true, false}) {
       stream->window().dispatch_pointer_press_event(button, slint::PointerEventButton::Left);
       stream->window().dispatch_pointer_release_event(button, slint::PointerEventButton::Left);
@@ -106,10 +112,10 @@ int main() {
                   << dock_right << '\n';
         return 1;
       }
-      for (int y : {65, 195}) {
-        const auto pixel = adapter.pixels[(int(top) + y) * 1280 + control_x + 4];
-        const bool painted = pixel.r >= 240 && pixel.g >= 240 && pixel.b >= 240;
-        const bool cleared = pixel.r == 0 && pixel.g == 0 && pixel.b == 0;
+      for (int y : {30, 180}) {
+        const auto pixel = adapter.pixels[(int(top) + y) * 1280 + stats_x + 12];
+        const bool painted = pixel.r >= 220 && pixel.g >= 220 && pixel.b >= 220;
+        const bool cleared = pixel.r == 17 && pixel.g == 17 && pixel.b == 17;
         if (expanded ? !painted : !cleared) {
           std::cerr << "Stats must fully " << (expanded ? "expand" : "collapse")
                     << " without pointer movement; dock_right=" << dock_right
@@ -117,7 +123,7 @@ int main() {
                     << int(pixel.g) << ',' << int(pixel.b) << '\n';
           return 1;
         }
-        if (stream->invoke_is_local_control_area(control_x + 4, y) != expanded) {
+        if (stream->invoke_is_local_control_area(float(stats_x + 12), float(y)) != expanded) {
           std::cerr << "Stats input area must match the rendered panel\n";
           return 1;
         }

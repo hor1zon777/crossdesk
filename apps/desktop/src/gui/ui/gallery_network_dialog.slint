@@ -1,8 +1,9 @@
+import { UuTheme, UuIcons } from "theme.slint";
 import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
 import { GalleryStrings } from "device_strings.slint";
 import { EndpointPopup } from "detail_popup.slint";
-import { CompactButton, ScrollingText, HoverTooltip } from "common.slint";
+import { SecondaryButton, ScrollingText, HoverTooltip, FontAwesomeIcons } from "common.slint";
 import { ScrollView } from "std-widgets.slint";
 
 export struct GalleryNetworkDevice {
@@ -28,19 +29,52 @@ component NetworkRow inherits Rectangle {
     in property <bool> heading: false;
     out property <bool> mode-hovered: mode-hover.has-hover;
     out property <length> mode-center-x: mode-badge.absolute-position.x - root.absolute-position.x + mode-badge.width / 2;
-    // Keep the same column geometry in the header and every row. Grouping
-    // related values leaves room for device names even in the 640px window.
+
+    // Derive semantic signal tier from formatted RTT ("<1 ms", "42 ms", "120 ms", "—")
+    // and packet loss ("0.0%", "2.3%", "—"): 2=good, 1=mid, 0=weak, -1=unknown.
+    pure function signal-tier(latency: string, loss: string) -> int {
+        let lat-level = latency == "" || latency == "—" ? -1
+            : latency == "<1 ms" ? 2
+            : latency.character-count <= 4 ? 2
+            : latency.character-count == 5 ? (latency < "60 ms" ? 2 : 1)
+            : latency.character-count == 6 ? (latency < "150 ms" ? 1 : 0)
+            : 0;
+        let loss-level = loss == "" || loss == "—" || loss == "0.0%" ? 2
+            : loss.character-count > 4 || loss >= "5.0%" ? 0
+            : loss >= "1.0%" ? 1 : 2;
+        if lat-level < 0 { return loss == "" || loss == "—" ? -1 : loss-level; }
+        return min(lat-level, loss-level);
+    }
+
+    private property <int> tier: root.heading ? -1 : root.signal-tier(root.device.video-latency, root.device.loss);
+    private property <bool> has-endpoints: !root.heading && root.device.local-endpoint != "" && root.device.remote-endpoint != "";
+    private property <color> signal-accent: root.tier >= 2 ? UuTheme.good-green
+        : root.tier == 1 ? UuTheme.warn-orange
+        : root.tier == 0 ? UuTheme.danger : UuTheme.text-secondary;
+    private property <color> signal-pill-bg: root.tier >= 2 ? UuTheme.privacy-safe-bg
+        : root.tier == 1 ? UuTheme.privacy-warn-bg
+        : root.tier == 0 ? UuTheme.destructive-bg : UuTheme.panel-bg;
+
+    // Keep identical column geometry in the header and every data row.
     HorizontalLayout {
         x: 0px; y: 0px; width: parent.width; height: parent.height;
-        padding-left: 12px; padding-right: 12px; spacing: 10px;
+        padding-left: 14px; padding-right: 14px; spacing: 10px;
+
+        // Column 1: Device identity + ID + Mode / Encryption badges
         identity := Rectangle {
             horizontal-stretch: 1;
+            min-width: 140px;
+
             device-name := Text {
-                y: root.heading ? 0px : 8px; height: root.heading ? parent.height : 20px;
-                width: parent.width; text: root.device.name;
-                font-size: root.heading ? 11px : 12px; font-weight: 600;
-                color: root.heading ? #6b7785 : #293746;
-                vertical-alignment: center; overflow: elide;
+                y: root.heading ? 0px : 8px;
+                height: root.heading ? parent.height : 20px;
+                width: parent.width;
+                text: root.device.name;
+                font-size: root.heading ? 11px : 13px;
+                font-weight: 600;
+                color: root.heading ? UuTheme.text-secondary : UuTheme.text-heading;
+                vertical-alignment: center;
+                overflow: elide;
             }
             name-hover := TouchArea {
                 y: 8px; height: 20px; width: parent.width;
@@ -48,175 +82,311 @@ component NetworkRow inherits Rectangle {
             }
             HorizontalLayout {
                 visible: !root.heading;
-                x: 0px; y: 30px; width: parent.width; height: 17px; spacing: 4px;
+                x: 0px; y: 31px; width: parent.width; height: 18px; spacing: 5px;
                 id-text := Text {
-                    text: root.device.id; font-size: 10px; color: #7a8490;
+                    text: root.device.id;
+                    font-family: UuTheme.font-numeric;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: UuTheme.text-secondary;
                     min-width: 0px;
-                    max-width: max(0px, parent.width - mode-badge.width - encryption-badge.width - 12px);
-                    vertical-alignment: center; overflow: elide;
+                    max-width: max(0px, parent.width - mode-badge.width - encryption-badge.width - 14px);
+                    vertical-alignment: center;
+                    overflow: elide;
                 }
                 mode-badge := Rectangle {
                     width: min(mode-text.preferred-width + 12px,
                         max(0px, parent.width - encryption-badge.width - 8px));
-                    background: #edf2f7; border-radius: 3px;
+                    height: 18px;
+                    background: mode-hover.has-hover ? UuTheme.brand-light : UuTheme.panel-bg;
+                    border-width: 1px;
+                    border-color: mode-hover.has-hover ? UuTheme.brand-light-hover : UuTheme.divider-solid;
+                    border-radius: UuTheme.radius-xs;
+                    animate background, border-color { duration: 100ms; }
                     mode-text := Text {
-                        x: 6px; width: parent.width - 12px; height: parent.height;
-                        text: root.device.mode; font-size: 10px; color: #586f87;
-                        horizontal-alignment: center; vertical-alignment: center; overflow: elide;
+                        x: 6px; width: max(0px, parent.width - 12px); height: parent.height;
+                        text: root.device.mode;
+                        font-size: 10px;
+                        font-weight: 500;
+                        color: mode-hover.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
                     mode-hover := TouchArea {
-                        enabled: !root.heading && root.device.local-endpoint != "" && root.device.remote-endpoint != "";
-                        mouse-cursor: default;
+                        enabled: root.has-endpoints;
+                        mouse-cursor: root.has-endpoints ? pointer : default;
                     }
                 }
                 encryption-badge := Rectangle {
-                    width: encryption-text.preferred-width + 12px;
-                    background: !root.device.encryption-known ? #f0f2f5
-                        : root.device.encryption-enabled ? #e8f5ec : #fff3df;
-                    border-radius: 3px;
+                    width: encryption-text.preferred-width + 22px;
+                    height: 18px;
+                    background: !root.device.encryption-known ? UuTheme.panel-bg
+                        : root.device.encryption-enabled ? UuTheme.privacy-safe-bg : UuTheme.privacy-warn-bg;
+                    border-radius: UuTheme.radius-xs;
+                    Rectangle {
+                        x: 5px; y: (parent.height - 5px) / 2;
+                        width: 5px; height: 5px; border-radius: 2.5px;
+                        background: !root.device.encryption-known ? UuTheme.text-muted
+                            : root.device.encryption-enabled ? UuTheme.good-green : UuTheme.warn-orange;
+                    }
                     encryption-text := Text {
-                        x: 6px; width: parent.width - 12px; height: parent.height;
+                        x: 13px; width: max(0px, parent.width - 18px); height: parent.height;
                         text: !root.device.encryption-known
                             ? GalleryStrings.texts[38]
                             : root.device.encryption-enabled
                                 ? GalleryStrings.texts[39]
                                 : GalleryStrings.texts[40];
-                        color: !root.device.encryption-known ? #7a8490
-                            : root.device.encryption-enabled ? #18794e : #8a6428;
-                        font-size: 10px; horizontal-alignment: center;
-                        vertical-alignment: center; overflow: elide;
+                        color: !root.device.encryption-known ? UuTheme.text-secondary
+                            : root.device.encryption-enabled ? #007a4d : #a65900;
+                        font-size: 10px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                        overflow: elide;
                     }
                 }
                 Rectangle { horizontal-stretch: 1; }
             }
         }
-        Rectangle {
-            width: max(108px, root.width * 0.19);
-            Text {
-                y: root.heading ? 0px : 8px; height: root.heading ? parent.height : 20px;
-                width: parent.width;
-                text: root.heading ? GalleryStrings.texts[41] : root.device.resolution;
-                font-size: root.heading ? 11px : 12px; font-weight: root.heading ? 600 : 400;
-                color: root.heading ? #6b7785 : #293746;
-                vertical-alignment: center; overflow: elide;
-            }
-            if !root.heading: Text {
-                y: 30px; height: 17px; width: parent.width;
-                text: root.device.fps; font-size: 11px; color: #7a8490;
-                vertical-alignment: center; overflow: elide;
+
+        // Column header divider
+        if root.heading: Rectangle {
+            width: 1px;
+            Rectangle {
+                y: 8px; width: 1px; height: parent.height - 16px;
+                background: UuTheme.divider-solid;
             }
         }
+
+        // Column 2: Resolution & FPS
         Rectangle {
-            width: max(100px, root.width * 0.18);
+            width: max(106px, root.width * 0.18);
+            Text {
+                y: root.heading ? 0px : 8px;
+                height: root.heading ? parent.height : 20px;
+                width: parent.width;
+                text: root.heading ? GalleryStrings.texts[41] : root.device.resolution;
+                font-family: root.heading ? "" : UuTheme.font-numeric;
+                font-size: root.heading ? 11px : 13px;
+                font-weight: 600;
+                color: root.heading ? UuTheme.text-secondary : UuTheme.text-heading;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            if !root.heading: Text {
+                y: 31px; height: 18px; width: parent.width;
+                text: root.device.fps;
+                font-family: UuTheme.font-numeric;
+                font-size: 11px;
+                font-weight: 600;
+                color: UuTheme.text-secondary;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+        }
+
+        if root.heading: Rectangle {
+            width: 1px;
+            Rectangle {
+                y: 8px; width: 1px; height: parent.height - 16px;
+                background: UuTheme.divider-solid;
+            }
+        }
+
+        // Column 3: Bandwidth (Inbound / Outbound)
+        Rectangle {
+            width: max(102px, root.width * 0.17);
             if root.heading: Text {
-                x: 0px; width: parent.width;
+                x: 0px; width: parent.width; height: parent.height;
                 text: GalleryStrings.texts[42];
-                font-size: 11px; font-weight: 600; color: #6b7785;
+                font-size: 11px; font-weight: 600; color: UuTheme.text-secondary;
                 vertical-alignment: center; overflow: elide;
             }
             if !root.heading: Text {
                 x: 0px; y: 8px; height: 20px; width: 14px;
-                text: "↓"; color: #2676b9; font-size: 12px; vertical-alignment: center;
+                text: "↓"; color: UuTheme.brand; font-size: 12px; font-weight: 700;
+                vertical-alignment: center;
             }
             if !root.heading: Text {
-                x: 17px; y: 8px; height: 20px; width: parent.width - 17px;
-                text: root.device.inbound; color: #293746; font-size: 12px;
+                x: 15px; y: 8px; height: 20px; width: max(0px, parent.width - 15px);
+                text: root.device.inbound;
+                font-family: UuTheme.font-numeric;
+                font-size: 13px; font-weight: 600; color: UuTheme.text-heading;
                 vertical-alignment: center; overflow: elide;
             }
             if !root.heading: Text {
-                x: 0px; y: 30px; height: 17px; width: 14px;
-                text: "↑"; color: #7a8490; font-size: 11px; vertical-alignment: center;
+                x: 0px; y: 31px; height: 18px; width: 14px;
+                text: "↑"; color: UuTheme.good-green; font-size: 11px; font-weight: 700;
+                vertical-alignment: center;
             }
             if !root.heading: Text {
-                x: 17px; y: 30px; height: 17px; width: parent.width - 17px;
-                text: root.device.outbound; color: #7a8490; font-size: 11px;
-                vertical-alignment: center; overflow: elide;
-            }
-        }
-        Rectangle {
-            width: max(94px, root.width * 0.16);
-            Text {
-                y: root.heading ? 0px : 8px; height: root.heading ? parent.height : 20px;
-                width: parent.width;
-                text: root.heading ? GalleryStrings.texts[43] : root.device.video-latency;
-                font-size: root.heading ? 11px : 12px; font-weight: root.heading ? 600 : 400;
-                color: root.heading ? #6b7785 : #293746;
-                vertical-alignment: center; overflow: elide;
-            }
-            if !root.heading: Text {
-                y: 30px; height: 17px; width: parent.width;
-                text: GalleryStrings.texts[44] + root.device.loss;
-                font-size: 11px; color: #7a8490;
+                x: 15px; y: 31px; height: 18px; width: max(0px, parent.width - 15px);
+                text: root.device.outbound;
+                font-family: UuTheme.font-numeric;
+                font-size: 11px; font-weight: 600; color: UuTheme.text-secondary;
                 vertical-alignment: center; overflow: elide;
             }
         }
-    }
-    if !root.heading && name-hover.has-hover && device-name.preferred-width > identity.width: HoverTooltip {
-        x: 12px; y: 32px; z: 10;
-        available-width: root.width - 24px;
-        text: root.device.name; wrap: no-wrap;
-    }
-    if !root.heading: HorizontalLayout {
-        x: 12px; y: 52px; width: parent.width - 24px; height: 20px;
-        spacing: 12px;
-        Rectangle {
-            width: (parent.width - 12px) / 2;
-            encoder-label := Text {
-                height: parent.height; width: self.preferred-width;
-                text: GalleryStrings.texts[45];
-                font-size: 10px; color: #586f87; vertical-alignment: center;
-            }
-            ScrollingText {
-                x: encoder-label.width; width: max(0px, parent.width - self.x); height: parent.height;
-                text: root.device.encoder; font-size: 10px; text-color: #586f87;
+
+        if root.heading: Rectangle {
+            width: 1px;
+            Rectangle {
+                y: 8px; width: 1px; height: parent.height - 16px;
+                background: UuTheme.divider-solid;
             }
         }
+
+        // Column 4: Live RTT Signal Badge & Packet Loss
         Rectangle {
-            width: (parent.width - 12px) / 2;
-            decoder-label := Text {
-                height: parent.height; width: self.preferred-width;
-                text: GalleryStrings.texts[46];
-                font-size: 10px; color: #586f87; vertical-alignment: center;
+            width: max(108px, root.width * 0.18);
+            if root.heading: Text {
+                y: 0px; height: parent.height; width: parent.width;
+                text: GalleryStrings.texts[43];
+                font-size: 11px; font-weight: 600; color: UuTheme.text-secondary;
+                vertical-alignment: center; overflow: elide;
             }
-            ScrollingText {
-                x: decoder-label.width; width: max(0px, parent.width - self.x); height: parent.height;
-                text: root.device.decoder; font-size: 10px; text-color: #586f87;
+            if !root.heading: Rectangle {
+                x: 0px; y: 7px;
+                width: min(parent.width, latency-text.preferred-width + (root.tier >= 0 ? 38px : 18px));
+                height: 22px;
+                border-radius: 11px;
+                background: root.signal-pill-bg;
+                HorizontalLayout {
+                    padding-left: 7px; padding-right: 7px; spacing: 5px; alignment: start;
+                    if root.tier >= 0: VerticalLayout {
+                        alignment: center;
+                        Image {
+                            width: 14px; height: 14px;
+                            source: UuIcons.signal-icon(root.tier);
+                            image-fit: contain;
+                        }
+                    }
+                    latency-text := Text {
+                        text: root.device.video-latency;
+                        font-family: UuTheme.font-numeric;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: root.signal-accent;
+                        vertical-alignment: center;
+                        overflow: elide;
+                    }
+                }
+            }
+            if !root.heading: HorizontalLayout {
+                x: 2px; y: 31px; width: max(0px, parent.width - 2px); height: 18px; spacing: 3px;
+                alignment: start;
+                loss-prefix := Text {
+                    text: GalleryStrings.texts[44];
+                    font-size: 11px; color: UuTheme.text-secondary;
+                    vertical-alignment: center;
+                }
+                Text {
+                    text: root.device.loss;
+                    font-family: UuTheme.font-numeric;
+                    font-size: 11px;
+                    font-weight: 600;
+                    color: root.device.loss == "—" || root.device.loss == "0.0%"
+                        ? UuTheme.text-secondary
+                        : root.device.loss.character-count > 4 || root.device.loss >= "5.0%"
+                            ? UuTheme.danger : UuTheme.warn-orange;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
             }
         }
     }
 
+    if !root.heading && name-hover.has-hover && device-name.preferred-width > identity.width: HoverTooltip {
+        x: 14px; y: 32px; z: 10;
+        available-width: root.width - 28px;
+        text: root.device.name; wrap: no-wrap;
+    }
+
+    // Encoder / Decoder codec strip
+    if !root.heading: Rectangle {
+        x: 14px; y: 54px; width: parent.width - 28px; height: 22px;
+        border-radius: UuTheme.radius-xs;
+        background: UuTheme.surface-subtle;
+        HorizontalLayout {
+            padding-left: 8px; padding-right: 8px; spacing: 12px;
+            Rectangle {
+                horizontal-stretch: 1;
+                encoder-label := Text {
+                    height: parent.height; width: self.preferred-width;
+                    text: GalleryStrings.texts[45];
+                    font-size: 10px; color: UuTheme.text-secondary; vertical-alignment: center;
+                }
+                ScrollingText {
+                    x: encoder-label.width + 2px; width: max(0px, parent.width - self.x); height: parent.height;
+                    text: root.device.encoder; font-size: 10px; font-weight: 500; text-color: UuTheme.text-heading;
+                }
+            }
+            Rectangle {
+                width: 1px;
+                Rectangle { y: 5px; width: 1px; height: parent.height - 10px; background: UuTheme.divider-solid; }
+            }
+            Rectangle {
+                horizontal-stretch: 1;
+                decoder-label := Text {
+                    height: parent.height; width: self.preferred-width;
+                    text: GalleryStrings.texts[46];
+                    font-size: 10px; color: UuTheme.text-secondary; vertical-alignment: center;
+                }
+                ScrollingText {
+                    x: decoder-label.width + 2px; width: max(0px, parent.width - self.x); height: parent.height;
+                    text: root.device.decoder; font-size: 10px; font-weight: 500; text-color: UuTheme.text-heading;
+                }
+            }
+        }
+    }
 }
 
 component NetworkEmptyState inherits Rectangle {
     VerticalLayout {
         alignment: center; spacing: 8px;
+        HorizontalLayout {
+            alignment: center;
+            Image {
+                width: 24px; height: 24px;
+                source: UuIcons.signal-strong;
+                opacity: 0.4;
+                image-fit: contain;
+            }
+        }
         Text {
             text: GalleryStrings.texts[47];
-            font-size: 13px; color: #596878; horizontal-alignment: center;
+            font-size: 13px; font-weight: 500; color: UuTheme.text-heading;
+            horizontal-alignment: center;
         }
         Text {
             text: GalleryStrings.texts[48];
-            font-size: 11px; color: #8a95a1; horizontal-alignment: center;
+            font-size: 12px; color: UuTheme.text-secondary;
+            horizontal-alignment: center;
         }
     }
 }
 
 export component GalleryNetworkDialog inherits Rectangle {
     in property <[GalleryNetworkDevice]> devices;
-    private property <length> row-height: 78px;
-    private property <length> list-height: max(2, min(root.devices.length, 6)) * root.row-height;
+    private property <length> row-height: 82px;
+    private property <length> list-height: max(2, min(root.devices.length, 5)) * root.row-height;
     private property <int> hovered-index: -1;
     private property <length> hovered-badge-x;
     callback close();
-    background: #00000042;
+
+    background: UuTheme.scrim;
     TouchArea { clicked => { root.close(); } }
-    FlatSurface {
+
+    dialog-card := FlatSurface {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
-        width: min(760px, parent.width - 32px);
-        height: min(120px + root.list-height, parent.height - 32px);
-        background: white; border-radius: UiRadius.surface;
-        outline-color: UiSurface.edge;
+        width: min(760px, max(320px, parent.width - 32px));
+        height: min(176px + root.list-height, max(260px, parent.height - 32px));
+        background: UuTheme.surface;
+        border-radius: UuTheme.radius-modal;
+        outline-color: UuTheme.border-modal;
+        clip: true;
+
         TouchArea {}
         FocusScope {
             init => { self.focus(); }
@@ -225,64 +395,180 @@ export component GalleryNetworkDialog inherits Rectangle {
                 accept
             }
         }
-        Text {
-            x: 20px; y: 17px; width: parent.width - 120px; height: 24px;
-            text: GalleryStrings.texts[49];
-            font-size: 17px; font-weight: 600; color: #293746;
-        }
-        CompactButton {
-            border-radius: UiRadius.control;
-            x: parent.width - 80px; y: 17px; width: 60px; height: 26px;
-            text: GalleryStrings.texts[50]; clicked => { root.close(); }
-        }
-        Text {
-            x: 20px; y: 48px; width: parent.width - 40px; height: 18px;
-            text: GalleryStrings.texts[51] + root.devices.length
-                + GalleryStrings.texts[52];
-            font-size: 11px; color: #7a8490; overflow: elide;
-        }
-        NetworkRow {
-            x: 12px; y: 78px; width: parent.width - 38px; height: 30px;
-            heading: true; background: #f3f5f8; border-radius: UiRadius.control;
-            device: {
-                name: GalleryStrings.texts[53],
-            };
-        }
-        list := ScrollView {
-            x: 12px; y: 108px; width: parent.width - 24px;
-            height: parent.height - self.y - 12px;
-            viewport-width: self.width - 14px;
-            viewport-height: max(self.height, root.devices.length * root.row-height);
-            horizontal-scrollbar-policy: always-off;
-            changed viewport-y => { root.hovered-index = -1; }
-            for device[index] in root.devices: NetworkRow {
-                y: index * root.row-height; width: list.viewport-width; height: root.row-height;
-                changed mode-hovered => {
-                    if self.mode-hovered {
-                        root.hovered-index = index;
-                        root.hovered-badge-x = self.mode-center-x;
-                    } else if root.hovered-index == index {
-                        root.hovered-index = -1;
+
+        // Top Fluent Header
+        Rectangle {
+            x: 0px; y: 0px; width: parent.width; height: 64px;
+            background: UuTheme.surface;
+
+            HorizontalLayout {
+                x: 20px; y: 12px; width: max(0px, parent.width - 72px); height: 26px;
+                spacing: 8px;
+                VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: 18px; height: 18px;
+                        source: UuIcons.signal-strong;
+                        image-fit: contain;
                     }
                 }
-                device: device; background: mod(index, 2) == 0 ? white : #f8fafc;
-                SurfaceSeparator { y: parent.height - 1px; height: 1px; outline-color: UiSurface.separator; }
+                Text {
+                    text: GalleryStrings.texts[49];
+                    font-size: UuTheme.font-title;
+                    font-weight: 600;
+                    color: UuTheme.text-heading;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+                Rectangle {
+                    y: 2px;
+                    width: max(24px, count-badge.preferred-width + 14px);
+                    height: 22px;
+                    border-radius: 11px;
+                    background: UuTheme.brand-light;
+                    count-badge := Text {
+                        text: "" + root.devices.length;
+                        font-family: UuTheme.font-numeric;
+                        font-size: 12px;
+                        font-weight: 600;
+                        color: UuTheme.brand-hover-solid;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+            }
+
+            Text {
+                x: 20px; y: 40px; width: parent.width - 40px; height: 18px;
+                text: GalleryStrings.texts[51] + root.devices.length + GalleryStrings.texts[52];
+                font-size: 12px; color: UuTheme.text-secondary; overflow: elide;
+                vertical-alignment: center;
+            }
+
+            // Windows 11 Fluent top-right close button
+            Rectangle {
+                x: parent.width - 44px; y: 0px;
+                width: 44px; height: 32px;
+                border-top-right-radius: 6px;
+                background: close-touch.pressed ? #a82316
+                    : close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                animate background { duration: 100ms; }
+                accessible-role: button;
+                accessible-label: GalleryStrings.texts[50];
+                accessible-action-default => { root.close(); }
+                Text {
+                    text: FontAwesomeIcons.xmark;
+                    font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 12px;
+                    color: close-touch.has-hover || close-touch.pressed ? white : UuTheme.text-secondary;
+                    horizontal-alignment: center; vertical-alignment: center;
+                }
+                close-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.close(); }
+                }
             }
         }
+
+        // Table container with #FAFAFA header and #E9ECF1 dividers
+        table-box := FlatSurface {
+            x: 16px; y: 68px;
+            width: parent.width - 32px;
+            height: max(80px, parent.height - 68px - 60px);
+            background: UuTheme.surface;
+            outline-color: UuTheme.border-solid;
+            border-radius: UuTheme.radius-control;
+            clip: true;
+
+            table-header := Rectangle {
+                x: 1px; y: 1px;
+                width: parent.width - 2px; height: 32px;
+                background: #fafafa;
+                NetworkRow {
+                    x: 0px; y: 0px;
+                    width: parent.width - 14px; height: parent.height;
+                    heading: true;
+                    device: { name: GalleryStrings.texts[53] };
+                }
+                SurfaceSeparator {
+                    x: 0px; y: parent.height - 1px;
+                    width: parent.width; height: 1px;
+                    outline-color: UuTheme.divider-solid;
+                }
+            }
+
+            list := ScrollView {
+                x: 1px; y: 33px;
+                width: parent.width - 2px;
+                height: max(0px, parent.height - 34px);
+                viewport-width: max(0px, self.width - 14px);
+                viewport-height: max(self.height, root.devices.length * root.row-height);
+                horizontal-scrollbar-policy: always-off;
+                changed viewport-y => { root.hovered-index = -1; }
+
+                for device[index] in root.devices: NetworkRow {
+                    y: index * root.row-height;
+                    width: list.viewport-width;
+                    height: root.row-height;
+                    device: device;
+                    background: mod(index, 2) == 0 ? UuTheme.surface : UuTheme.surface-subtle;
+                    changed mode-hovered => {
+                        if self.mode-hovered {
+                            root.hovered-index = index;
+                            root.hovered-badge-x = self.mode-center-x;
+                        } else if root.hovered-index == index {
+                            root.hovered-index = -1;
+                        }
+                    }
+                    SurfaceSeparator {
+                        x: 0px; y: parent.height - 1px;
+                        width: parent.width; height: 1px;
+                        outline-color: UuTheme.divider-solid;
+                    }
+                }
+            }
+
+            if root.devices.length == 0: NetworkEmptyState {
+                x: list.x; y: list.y; width: list.width; height: list.height;
+            }
+        }
+
+        // Two-zone UU Fluent #F8FBFD footer
+        SurfaceSeparator {
+            x: 0px; y: parent.height - 52px;
+            width: parent.width; height: 1px;
+            outline-color: UuTheme.divider-solid;
+        }
+        Rectangle {
+            x: 0px; y: parent.height - 51px;
+            width: parent.width; height: 51px;
+            background: UuTheme.window-canvas;
+            border-bottom-left-radius: 6px;
+            border-bottom-right-radius: 6px;
+            SecondaryButton {
+                x: parent.width - self.width - 20px;
+                y: (parent.height - self.height) / 2;
+                width: max(76px, close-measure.preferred-width + 28px);
+                height: 32px;
+                text: GalleryStrings.texts[50];
+                clicked => { root.close(); }
+                close-measure := Text { visible: false; text: GalleryStrings.texts[50]; font-size: 13px; }
+            }
+        }
+
+        // Floating EndpointPopup on mode badge hover
         if root.hovered-index >= 0 && root.hovered-index < root.devices.length
             && root.devices[root.hovered-index].local-endpoint != ""
             && root.devices[root.hovered-index].remote-endpoint != "": EndpointPopup {
+            z: 20;
             available-width: parent.width - 16px;
-            x: clamp(list.x + root.hovered-badge-x - self.width / 2, 8px, parent.width - self.width - 8px);
-            private property <length> badge-y: list.y + list.viewport-y + root.hovered-index * root.row-height + 30px;
-            y: self.badge-y - self.height - 4px;
+            x: clamp(table-box.x + list.x + root.hovered-badge-x - self.width / 2, 8px, parent.width - self.width - 8px);
+            private property <length> badge-y: table-box.y + list.y + list.viewport-y + root.hovered-index * root.row-height + 31px;
+            y: max(8px, self.badge-y - self.height - 6px);
             local-label: GalleryStrings.texts[213];
             local-address: root.devices[root.hovered-index].local-endpoint;
             remote-label: GalleryStrings.texts[214];
             remote-address: root.devices[root.hovered-index].remote-endpoint;
-        }
-        if root.devices.length == 0: NetworkEmptyState {
-            x: list.x; y: list.y; width: list.width; height: list.height;
         }
     }
 }

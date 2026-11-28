@@ -124,19 +124,21 @@ bool ConfigureDocumentationDemo(
   struct DemoDevice {
     const char *id;
     const char *name;
+    const char *platform;
     const char *thumbnail;
   };
   const DemoDevice devices[] = {
-      {"987654321", "Dev Workstation", "fixtures/source.png"},
-      {"246813579", "Office PC", "fixtures/website.png"},
-      {"135792468", "Home Laptop", "web-client.png"},
-      {"864209753", "Studio Mac", "fixtures/source.png"},
-      {"753198642", "Build Server", "fixtures/website.png"},
-      {"642087531", "Test Device", "web-client.png"},
+      {"987654321", "Dev Workstation", "windows", "fixtures/source.png"},
+      {"246813579", "Office PC", "macos", "fixtures/website.png"},
+      {"135792468", "Home Laptop", "linux", "web-client.png"},
+      {"864209753", "Studio Mac", "macos", "fixtures/source.png"},
+      {"753198642", "Build Server", "linux", "fixtures/website.png"},
+      {"642087531", "Test Device", "windows", "web-client.png"},
   };
   std::vector<crossdesk::ui::RecentConnection> connections;
   for (const auto &device : devices) {
-    if (connections.size() == 3 && options.page != "main-recent-overflow" &&
+    if (connections.size() == 3 && !options.page.starts_with("gallery") &&
+        options.page != "main-recent-overflow" &&
         options.page != "main-recent-scrolled") {
       break;
     }
@@ -151,6 +153,7 @@ bool ConfigureDocumentationDemo(
     connection.remote_id = device.id;
     connection.display_name = device.name;
     connection.host_name = device.name;
+    connection.platform = device.platform;
     connection.online = true;
     connection.thumbnail = thumbnail;
     connection.has_thumbnail = true;
@@ -423,16 +426,98 @@ void ConfigureServerCapturePage(
       slint::Size<float>{225.0f, server->get_content_height()}));
 }
 
+int CaptureFileBrowserDemo(const CaptureOptions &options) {
+  auto files = crossdesk::ui::FileBrowserWindow::create();
+  if (!RegisterFontAwesome(files->window())) return 2;
+  const bool zh = options.language == 0;
+  files->set_chinese(zh);
+  files->set_peer_name("Office PC");
+  files->set_local_role(zh ? "控制端" : "Controller");
+  files->set_remote_role(zh ? "被控端" : "Host");
+  files->set_local_path("C:\\Users\\Demo\\Documents");
+  files->set_local_current_path("C:\\Users\\Demo\\Documents");
+  files->set_remote_path("/home/demo/Documents");
+  files->set_remote_current_path("/home/demo/Documents");
+  files->set_local_up(true);
+  files->set_remote_up(true);
+  files->set_local_status(zh ? "5 个项目" : "5 items");
+  files->set_remote_status(zh ? "5 个项目" : "5 items");
+  std::vector<crossdesk::ui::BrowserEntry> local, remote;
+  const char *names[] = {"Design assets", "Release notes.md", "Roadmap.pdf", "Demo_Preview.png", "Screenshots.zip"};
+  const char *sizes[] = {"—", "12 KB", "248 KB", "1.6 MB", "8.4 MB"};
+  for (int pane = 0; pane < 2; ++pane) {
+    auto &entries = pane == 0 ? local : remote;
+    for (int i = 0; i < 5; ++i) {
+      crossdesk::ui::BrowserEntry entry{};
+      entry.name = names[i];
+      entry.path = slint::SharedString((std::string(pane == 0 ? "C:\\Users\\Demo\\Documents\\" : "/home/demo/Documents/") + names[i]).c_str());
+      entry.directory = i == 0;
+      entry.selected = pane == 0 && i == 2;
+      entry.size = sizes[i];
+      entry.modified = "2026-11-28 10:30";
+      entries.push_back(entry);
+    }
+  }
+  files->set_local_entries(std::make_shared<slint::VectorModel<crossdesk::ui::BrowserEntry>>(local));
+  files->set_remote_entries(std::make_shared<slint::VectorModel<crossdesk::ui::BrowserEntry>>(remote));
+  for (int pane = 0; pane < 2; ++pane) {
+    std::vector<crossdesk::ui::BrowserTreeEntry> tree;
+    const char *tree_names[] = {"Demo", "Desktop", "Documents", "Downloads"};
+    for (int i = 0; i < 4; ++i) {
+      crossdesk::ui::BrowserTreeEntry entry{};
+      entry.name = tree_names[i];
+      entry.depth = i == 0 ? 0 : 1;
+      entry.path = slint::SharedString((std::string(pane == 0 ? "C:\\Users\\Demo" : "/home/demo") + (i == 0 ? "" : std::string("/") + tree_names[i])).c_str());
+      entry.expanded = i == 0;
+      entry.selected = i == 2;
+      tree.push_back(entry);
+    }
+    auto model = std::make_shared<slint::VectorModel<crossdesk::ui::BrowserTreeEntry>>(tree);
+    if (pane == 0) files->set_local_tree(model); else files->set_remote_tree(model);
+  }
+  files->set_local_selected(1);
+  files->set_transfer_ready(true);
+  files->set_can_upload(true);
+  files->set_tasks_expanded(true);
+  crossdesk::ui::BrowserTask task1{};
+  task1.id = 1; task1.name = "Roadmap.pdf"; task1.size = "248 KB";
+  task1.detail = zh ? "发送到远端" : "Send to remote";
+  task1.status = zh ? "已完成" : "Completed";
+  task1.progress = 1.0f;
+  crossdesk::ui::BrowserTask task2{};
+  task2.id = 2; task2.name = "Screenshots.zip"; task2.size = "8.4 MB";
+  task2.detail = zh ? "发送到远端 · 4.2 MB/s" : "Send to remote · 4.2 MB/s";
+  task2.status = zh ? "传输中" : "Transferring";
+  task2.progress = 0.64f;
+  files->set_tasks(std::make_shared<slint::VectorModel<crossdesk::ui::BrowserTask>>(std::vector{task1, task2}));
+  files->set_task_summary(zh ? "2 个任务 · 已完成 1" : "2 tasks · 1 completed");
+  files->window().set_size(slint::LogicalSize({962.0f, 616.0f}));
+  files->show();
+  bool saved = false;
+  slint::Timer timer;
+  timer.start(slint::TimerMode::SingleShot, std::chrono::milliseconds(300), [&] {
+    saved = WriteWindowSnapshot(files->window(), options.snapshot_path.c_str());
+    slint::quit_event_loop();
+  });
+  slint::run_event_loop();
+  return saved ? 0 : 7;
+}
+
 int RunCaptureMode(
     const CaptureOptions &options,
     slint::ComponentHandle<crossdesk::ui::MainWindow> &window,
     slint::ComponentHandle<crossdesk::ui::StreamWindow> &stream,
     slint::ComponentHandle<crossdesk::ui::ServerWindow> &server) {
+  if (options.page == "files" && !options.snapshot_path.empty()) {
+    return CaptureFileBrowserDemo(options);
+  }
   window->on_format_remote_id([](slint::SharedString id) { return id; });
   ConfigureMainCapturePage(window, options);
   if (!ConfigureDocumentationDemo(window, options)) {
     return 8;
   }
+  window->window().set_size(slint::LogicalSize(slint::Size<float>{
+      window->get_minimum_window_width(), window->get_minimum_window_height()}));
   // Preview DeskHub with the same demo images, without opening any sessions.
   if (options.page.starts_with("gallery")) {
     window->set_gallery_mode(true);
@@ -512,13 +597,33 @@ int RunCaptureMode(
       }
       stream->set_frame(frame);
       stream->set_session_title("Office PC (246813579)");
+      stream->set_displays(
+          std::make_shared<slint::VectorModel<slint::SharedString>>(
+              std::vector<slint::SharedString>{"Display 1", "Display 2"}));
+      stream->set_stats_fps("60");
+      stream->set_stats_resolution("1920x1080");
+      stream->set_stats_connection_latency("12 ms");
+      stream->set_stats_video_latency("8 ms");
+      stream->set_stats_connection_mode("Direct");
+      stream->set_stats_encryption_enabled(true);
+      stream->set_privacy_visible(true);
       stream->set_privacy_can_toggle(true);
-      stream->set_privacy_off(true);
+      stream->set_privacy_active(true);
+      stream->set_privacy_off(false);
+      stream->set_privacy_status_text(crossdesk::ui_localization::Text(
+          crossdesk::localization::Literal("隐私屏：已开启", options.language)));
+      stream->set_secure_attention_supported(true);
       stream->window().set_size(
-          slint::LogicalSize(slint::Size<float>{960.0f, 600.0f}));
+          slint::LogicalSize(slint::Size<float>{1280.0f, 720.0f}));
     }
     if (options.page == "stream-video-settings") {
       stream->set_video_settings_enabled(true);
+      stream->set_remote_resolution_visible(true);
+      stream->set_remote_resolution_enabled(true);
+      stream->set_remote_resolutions(
+          std::make_shared<slint::VectorModel<slint::SharedString>>(
+              std::vector<slint::SharedString>{"1280 × 720", "1920 × 1080", "2560 × 1440"}));
+      stream->set_remote_resolution_index(1);
       stream->set_video_menu_open(true);
     }
     if (options.page == "stream-update" || options.page == "stream-update-legacy") {
@@ -547,7 +652,16 @@ int RunCaptureMode(
     slint::Timer pointer_move_timer;
     snapshot_timer.start(slint::TimerMode::SingleShot,
                          std::chrono::milliseconds(250), [&] {
-      if (options.page == "main-device-tooltip" ||
+      if (options.page == "device-detail") {
+        // Click the first device ("Dev Workstation", Item 1 below "全部设备") in the 240px UU sidebar
+        // (y = bar + 196..232, center bar + 214) to open the 600x292 Hero Device Detail page.
+        const float bar = window->get_custom_titlebar() ? 48.0f : 40.0f;
+        const slint::LogicalPosition first_device({120.0f, bar + 214.0f});
+        window->window().dispatch_pointer_move_event(first_device);
+        window->window().dispatch_pointer_press_event(first_device, slint::PointerEventButton::Left);
+        window->window().dispatch_pointer_release_event(first_device, slint::PointerEventButton::Left);
+        window->window().dispatch_pointer_move_event(slint::LogicalPosition({2.0f, 2.0f}));
+      } else if (options.page == "main-device-tooltip" ||
           options.page == "main-device-tooltip-moved" ||
           options.page == "main-device-tooltip-edge" ||
           options.page == "main-device-tooltip-exit") {
@@ -672,7 +786,11 @@ bool VerifyMainWindowGeometry() {
     crossdesk::gallery::WindowState placement;
     const float width = component->get_minimum_window_width();
     const float height = component->get_minimum_window_height();
-    if (width != 640.0f || height != 472.0f) return false;
+    if (width != 920.0f || height != 632.0f) return false;
+    component->set_custom_titlebar(true);
+    const float win_height = component->get_minimum_window_height();
+    if (win_height != 680.0f) return false;
+    component->set_custom_titlebar(false);
     if (restore) {
       placement.BeginRestore();
       placement.PrepareForShow(
@@ -717,6 +835,8 @@ bool VerifyMainWindowGeometry() {
 // callbacks directly: overlapping surfaces must not swallow these actions.
 bool VerifyWorkbenchActions() {
   auto window = crossdesk::ui::MainWindow::create();
+  crossdesk::ui_localization::ApplyMainWindowStrings(window, 0);
+  window->set_language_index(0);
   const float width = window->get_minimum_window_width();
   window->window().set_size(
       slint::LogicalSize(slint::Size<float>{width, window->get_minimum_window_height()}));
@@ -737,42 +857,46 @@ bool VerifyWorkbenchActions() {
   window->on_connect_requested([&](slint::SharedString id) {
     if (id == "987 654 321") ++connections;
   });
-  click(width / 2 - 48, 150);
-  click(width / 2 - 118, 216);
-  click(width / 2 - 80, 216);
-  click(width / 2 - 42, 216);
+  // UU Remote Assist Card 1 (920x632, 40px inline utility bar, 240px sidebar, 40px margin):
+  // Local ID Copy at (595, 184); Password Eye/Refresh/Edit at (777, 184), (809, 184), (841, 184).
+  click(595.0f, 184.0f);
+  click(777.0f, 184.0f);
+  click(809.0f, 184.0f);
+  click(841.0f, 184.0f);
   if (copies != 1 || visibility_changes != 1 || refreshes != 1 ||
       !window->get_reset_password_open()) return false;
   window->set_reset_password_open(false);
   window->set_password_change_pending(true);
-  click(width / 2 - 80, 216);
-  click(width / 2 - 42, 216);
+  click(809.0f, 184.0f);
+  click(841.0f, 184.0f);
   if (refreshes != 1 || window->get_reset_password_open()) return false;
-  click(width * 0.75f - 6, 216);
+  // UU Remote Assist Card 2: Connect button at (804, 332).
+  click(804.0f, 332.0f);
   // Space activates the focused primary button; pending state blocks repeats.
   window->window().dispatch_key_press_event(" ");
   window->window().dispatch_key_release_event(" ");
   if (connections != 2) return false;
   window->set_connection_pending(true);
-  click(width * 0.75f - 6, 216);
+  click(804.0f, 332.0f);
   if (connections != 2) return false;
   window->set_connection_pending(false);
-  click(width - 38, 20);
-  click(width - 78, 56);
+  // More menu in 40px inline utility bar -> Settings row (y=65).
+  click(width - 28.0f, 20.0f);
+  click(width - 80.0f, 65.0f);
   if (!window->get_settings_open()) return false;
-  // Both tabs must remain at the same position, including with a save error.
-  click(width / 2 + 87, 89);
+  // Inline 4-tab SettingsView (UuSegmentTabs at y=118): visual tab 3 (logical 1) at x=560, tab 0 at x=298.
+  click(560.0f, 118.0f);
   if (window->get_settings_tab() != 1) return false;
-  click(width / 2 - 87, 89);
+  click(298.0f, 118.0f);
   if (window->get_settings_tab() != 0) return false;
-  click(width / 2 + 87, 89);
+  click(560.0f, 118.0f);
   window->set_gallery_settings_error("Unable to save settings. Please try again.");
-  click(width / 2 - 87, 89);
+  click(298.0f, 118.0f);
   if (window->get_settings_tab() != 0) return false;
   window->set_gallery_settings_error("");
   window->set_settings_open(false);
-  // DeskHub follows the ID/IP mode switch when direct IP connections are enabled.
-  click(window->get_ip_direct_enabled() ? 204 : 60, 20);
+  // DeskHub quick-launch item in 240px left sidebar (Section 1 item 2 at x=120, y=138).
+  click(120.0f, 138.0f);
   if (!gallery_opened) return false;
   crossdesk::ui::RecentConnection device{};
   device.remote_id = "987654321";
@@ -785,7 +909,8 @@ bool VerifyWorkbenchActions() {
   window->on_recent_connect([&](slint::SharedString id) {
     recent_connected = id == "987654321";
   });
-  click(100, 344);
+  // Recent Connections Row 1 Connect button (width 72 at x=756..828, y=444..472 -> center 792, 458).
+  click(792.0f, 458.0f);
   if (!recent_connected) return false;
   bool password_submitted = false, cancelled = false;
   window->on_connection_submit_password([&](slint::SharedString value, bool) {
@@ -795,8 +920,9 @@ bool VerifyWorkbenchActions() {
   window->set_connection_password("654321");
   window->set_connection_password_required(true);
   window->set_connection_dialog_open(true);
-  click(width / 2 + 62, 312);
-  click(width / 2 - 62, 312);
+  // 448px UuFluentModal centered in 920x632: OK at (626, 400), Cancel at (548, 400).
+  click(626.0f, 400.0f);
+  click(548.0f, 400.0f);
   if (!password_submitted || !cancelled) return false;
   window->set_connection_dialog_open(false);
 
@@ -814,7 +940,8 @@ bool VerifyWorkbenchActions() {
   });
   window->set_alias_input("");
   window->set_alias_open(true);
-  click(width / 2, 238);
+  // Edit Alias UuFluentModal input box centered at (460, 300).
+  click(460.0f, 300.0f);
   type("Office\n");
   if (!renamed || window->get_alias_open()) {
     std::cerr << "Alias editor did not accept the typed name; text="
@@ -831,7 +958,8 @@ bool VerifyWorkbenchActions() {
   window->set_gallery_mode(true);
   window->window().set_size(slint::LogicalSize(slint::Size<float>{width, 448.0f}));
   window->set_gallery_adding(true);
-  click(width / 2, 142);
+  // DeskHub Add Device UuFluentModal Row 1 input box at (500, 145).
+  click(500.0f, 145.0f);
   type("123456789\n123456\nLab\n");
   if (!added || window->get_gallery_adding()) {
     std::cerr << "Add-device editors did not retain Enter focus traversal\n";
@@ -858,29 +986,32 @@ bool VerifySystemShortcutMenu() {
     stream->window().dispatch_pointer_press_event(point, slint::PointerEventButton::Left);
     stream->window().dispatch_pointer_release_event(point, slint::PointerEventButton::Left);
   };
-  // The toolbar starts collapsed. Reveal it before targeting its buttons.
-  click(19, 19);
-  settle();
+  // Open the frosted Control Center menu from the 44x44 floating ball (center 30, 34).
   stream->set_secure_attention_supported(true);
+  click(30.0f, 34.0f);
   settle();
-  click(90, 19);
-  if (!stream->invoke_is_local_control_area(90, 90)) return false;
-  click(90, 68);
+  // Windows shortcut buttons ["Ctrl+Alt+Del", "Win+L"] sit at y=141 (centers x=131, x=246).
+  if (!stream->invoke_is_local_control_area(131.0f, 141.0f)) return false;
+  click(131.0f, 141.0f);
+  settle();
 
-  // Switching away from a Windows host hides the entire shortcut entry and
-  // closes an open menu; its former rows must no longer dispatch commands.
-  click(90, 19);
-  if (!stream->invoke_is_local_control_area(90, 90)) return false;
+  // Switching away from a Windows host hides the shortcut row inside Control Center.
+  click(30.0f, 34.0f);
+  settle();
   stream->set_secure_attention_supported(false);
   settle();
-  if (stream->invoke_is_local_control_area(90, 90)) return false;
-  click(90, 98);
+  click(246.0f, 141.0f);
+  settle();
   if (commands != std::vector<std::string>{"Ctrl+Alt+Del"}) return false;
 
-  stream->set_secure_attention_supported(true);
+  // Close & re-open with secure-attention-supported enabled to dispatch Win+L.
+  click(900.0f, 300.0f);
   settle();
-  click(90, 19);
-  click(90, 98);
+  stream->set_secure_attention_supported(true);
+  click(30.0f, 34.0f);
+  settle();
+  click(246.0f, 141.0f);
+  settle();
   return commands == std::vector<std::string>{"Ctrl+Alt+Del", "Win+L"};
 }
 
@@ -981,9 +1112,10 @@ int main() {
     }
   }
   window->set_settings_open(true);
-  window->set_about_open(true);
   assert(window->get_settings_open());
+  window->set_about_open(true);
   assert(window->get_about_open());
+  assert(!window->get_settings_open());
   if (window->get_update_open()) {
     std::cerr << "The update dialog must stay closed before an update is found\n";
     return 8;
@@ -1216,8 +1348,9 @@ int main() {
   }
 
   stream->set_remote_update_visible(true);
+  // Centered 448px UuFluentModal inside 1280x680 video area: Primary "Got it" button at (806, top + 396).
   const auto notice_button = slint::LogicalPosition(slint::Point<float>{
-      764.0f, stream->get_video_area_top() + notice_y - 24.0f + 124.0f});
+      806.0f, stream->get_video_area_top() + 396.0f});
   stream->window().dispatch_pointer_press_event(
       notice_button, slint::PointerEventButton::Left);
   stream->window().dispatch_pointer_release_event(

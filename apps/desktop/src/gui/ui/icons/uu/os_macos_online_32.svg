@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="32" height="32" viewBox="0 0 32 32" fill="none">
+<defs>
+  <linearGradient id="mac_on_32" x1="5" y1="6" x2="27" y2="23" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#4891FF"/>
+    <stop offset="1" stop-color="#1E74F6"/>
+  </linearGradient>
+</defs>
+<rect x="5" y="6" width="22" height="16" rx="2.8" fill="url(#mac_on_32)"/>
+<rect x="10.5" y="18.4" width="11" height="1.8" rx="0.9" fill="#FFFFFF" fill-opacity="0.88"/>
+<circle cx="16" cy="12.8" r="2.6" fill="#FFFFFF" fill-opacity="0.95"/>
+<path d="M2.5 23.4C2.5 22.9 2.9 22.5 3.4 22.5H28.6C29.1 22.5 29.5 22.9 29.5 23.4V23.8C29.5 24.9 28.6 25.8 27.5 25.8H4.5C3.4 25.8 2.5 24.9 2.5 23.8V23.4Z" fill="#3A7BFC"/>
+</svg>

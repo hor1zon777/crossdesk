@@ -1,9 +1,10 @@
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { SettingsButton } from "settings_controls.slint";
+import { UuStatusPill } from "workbench_controls.slint";
 import { ScrollView } from "std-widgets.slint";
-import { FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
+import { FlatSurface, SurfaceSeparator } from "ui_surface.slint";
 import { RoundedLineEdit } from "rounded_line_edit.slint";
+import { SecondaryButton, FontAwesomeIcons } from "common.slint";
 
 export struct TrustedDeviceEntry {
     remote-id: string,
@@ -33,14 +34,24 @@ export global TrustStrings {
     in property <string> close: "Close";
 }
 
-component FingerprintBlock inherits Rectangle {
+component FingerprintBlock inherits FlatSurface {
     in property <string> fingerprint;
-    background: #f0f4fa; border-radius: UiRadius.control;
+    background: UuTheme.panel-bg;
+    outline-color: UuTheme.divider-solid;
+    border-radius: UuTheme.radius-control;
     height: content.preferred-height;
+
     content := VerticalLayout {
-        width: parent.width; height: self.preferred-height;
+        width: parent.width;
+        height: self.preferred-height;
         padding: 10px;
-        Text { text: root.fingerprint; color: #465a76; font-size: 11px; wrap: word-wrap; }
+        Text {
+            text: root.fingerprint;
+            color: UuTheme.text-heading;
+            font-family: UuTheme.font-numeric;
+            font-size: UuTheme.font-caption;
+            wrap: word-wrap;
+        }
     }
 }
 
@@ -50,55 +61,107 @@ component DeviceRow inherits FlatSurface {
     in property <bool> confirming: false;
     private property <bool> fingerprint-open: false;
     callback action;
+
     height: content.preferred-height;
-    background: white; outline-color: UiSurface.edge;
-    border-radius: UiRadius.control;
+    background: UuTheme.surface;
+    outline-color: UuTheme.border-solid;
+    border-radius: UuTheme.radius-control;
+
     content := VerticalLayout {
-        width: parent.width; height: self.preferred-height;
-        padding: 12px; spacing: 8px;
-        padding-top: root.confirming ? 12px : 8px;
-        padding-bottom: root.confirming ? 12px : 8px;
+        width: parent.width;
+        height: self.preferred-height;
+        padding-left: 14px;
+        padding-right: 14px;
+        padding-top: root.confirming ? 12px : 10px;
+        padding-bottom: root.confirming ? 12px : 10px;
+        spacing: 8px;
+
         HorizontalLayout {
-            spacing: 6px;
+            spacing: 8px;
             VerticalLayout {
-                spacing: 2px; horizontal-stretch: 1; min-width: 0px;
+                alignment: center;
+                Rectangle {
+                    width: 28px;
+                    height: 28px;
+                    border-radius: 6px;
+                    background: root.confirming ? UuTheme.brand-light : UuTheme.panel-bg;
+                    Text {
+                        text: FontAwesomeIcons.shield-halved;
+                        font-family: "Font Awesome 6 Free";
+                        font-weight: 900;
+                        font-size: 13px;
+                        color: root.confirming ? UuTheme.brand : UuTheme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+            VerticalLayout {
+                spacing: 2px;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                alignment: center;
                 Text {
                     text: root.device.display-name;
-                    font-size: root.confirming ? 13px : 12px; font-weight: root.confirming ? 600 : 500;
-                    color: WorkbenchStyle.text; overflow: elide;
+                    font-size: root.confirming ? UuTheme.font-body : UuTheme.font-secondary;
+                    font-weight: root.confirming ? 600 : 500;
+                    color: UuTheme.text-heading;
+                    overflow: elide;
                 }
                 Text {
                     text: "ID: " + (root.device.device-id == "" ? "—" : root.device.device-id);
-                    font-size: 11px; color: WorkbenchStyle.muted; overflow: elide;
+                    font-family: root.device.device-id == "" ? "" : UuTheme.font-numeric;
+                    font-size: UuTheme.font-caption;
+                    color: UuTheme.text-secondary;
+                    overflow: elide;
                 }
             }
-            if !root.confirming: SettingsButton {
-                width: min(144px, self.label-width); height: 28px; quiet: true;
-                text-size: 11px;
-                text: root.fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
-                clicked => { root.fingerprint-open = !root.fingerprint-open; }
+            if !root.confirming: VerticalLayout {
+                alignment: center;
+                SettingsButton {
+                    width: min(144px, self.label-width);
+                    height: 28px;
+                    quiet: true;
+                    text-size: 11px;
+                    text: root.fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
+                    clicked => { root.fingerprint-open = !root.fingerprint-open; }
+                }
             }
-            if !root.confirming: SettingsButton {
-                width: min(128px, max(64px, self.label-width)); height: 28px;
-                text-size: 11px;
-                quiet: true; text: root.action-text;
-                destructive: true;
-                clicked => { root.action(); }
+            if !root.confirming: VerticalLayout {
+                alignment: center;
+                SettingsButton {
+                    width: min(128px, max(64px, self.label-width));
+                    height: 28px;
+                    text-size: 11px;
+                    quiet: true;
+                    text: root.action-text;
+                    destructive: true;
+                    clicked => { root.action(); }
+                }
             }
         }
+
         if root.confirming || root.fingerprint-open: FingerprintBlock {
             fingerprint: root.device.fingerprint;
         }
+
         if root.confirming: HorizontalLayout {
             spacing: 12px;
             Text {
-                text: TrustStrings.confirm; font-size: 11px;
-                color: WorkbenchStyle.muted; wrap: word-wrap;
-                horizontal-stretch: 1; min-width: 0px; vertical-alignment: center;
+                text: TrustStrings.confirm;
+                font-size: UuTheme.font-caption;
+                color: UuTheme.text-secondary;
+                wrap: word-wrap;
+                horizontal-stretch: 1;
+                min-width: 0px;
+                vertical-alignment: center;
             }
             SettingsButton {
-                width: min(parent.width * 0.6, max(112px, self.label-width)); height: 30px;
-                primary: true; text: root.action-text;
+                width: min(parent.width * 0.6, max(96px, self.label-width));
+                height: 30px;
+                primary: true;
+                text: root.action-text;
                 clicked => { root.action(); }
             }
         }
@@ -117,143 +180,303 @@ export component TrustedDevicesDialog inherits Rectangle {
     private property <bool> local-fingerprint-open: false;
     callback close;
     callback action(string, string, string);
-    background: #15223835;
-    TouchArea { }
+
+    background: UuTheme.scrim;
+    TouchArea { scroll-event(event) => { accept } }
     forward-focus: focus;
+
     focus := FocusScope {
         key-pressed(event) => {
             if event.text == Key.Escape { root.close(); return accept; }
             return reject;
         }
     }
-    dialog := SettingsDialog {
-        // Reserve the full 14px Fluent scrollbar plus an 8px content gap.
+
+    dialog := FlatSurface {
         private property <length> scrollbar-gutter: 22px;
-        x: (parent.width - self.width) / 2; y: (parent.height - self.height) / 2;
-        width: min(540px, parent.width - 32px);
-        height: min(400px, parent.height - 32px);
-        min-width: 0px; max-width: parent.width - 32px;
-        min-height: 0px; max-height: parent.height - 32px;
-        title: TrustStrings.title; close-label: TrustStrings.close;
-        close => { root.close(); }
-        ScrollView {
-            x: 24px; y: 64px;
-            // Extend into the right margin to preserve the existing card width.
-            width: parent.width - 56px + dialog.scrollbar-gutter;
-            height: parent.height - 84px;
-            horizontal-scrollbar-policy: always-off;
-            vertical-scrollbar-policy: as-needed;
-            viewport-width: self.visible-width;
-            viewport-height: content.preferred-height;
-            content := VerticalLayout {
-                x: 0px; y: 0px;
-                width: max(0px, parent.visible-width - dialog.scrollbar-gutter); height: self.preferred-height;
-                spacing: 16px; padding: 0px; alignment: start;
-                FlatSurface {
-                    background: #f1f6ff; outline-color: #d7e3f7; border-radius: UiRadius.surface;
-                    height: add-content.preferred-height;
-                    add-content := VerticalLayout {
-                        width: parent.width; height: self.preferred-height; padding: 14px; spacing: 10px;
-                        Text {
-                            text: TrustStrings.import-title; font-size: 14px; font-weight: 600;
-                            color: WorkbenchStyle.text; min-width: 0px; wrap: word-wrap;
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            RoundedLineEdit {
-                                horizontal-stretch: 1; height: 32px; text <=> root.pairing-input;
-                                placeholder-text: TrustStrings.placeholder; surrounding-background: #f1f6ff;
-                                edited => { root.action("edit", "", ""); }
-                                accepted => { root.action("import", "", ""); }
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        width: min(540px, max(300px, parent.width - 32px));
+        height: min(468px, max(280px, parent.height - 32px));
+        background: UuTheme.window-canvas;
+        outline-color: UuTheme.border-modal;
+        border-radius: UuTheme.radius-modal;
+        clip: true;
+
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            padding: 0px;
+            spacing: 0px;
+
+            // Header zone (#FFFFFF)
+            Rectangle {
+                height: 52px;
+                background: UuTheme.surface;
+                Text {
+                    x: 24px;
+                    y: 12px;
+                    width: max(0px, parent.width - 76px);
+                    height: 28px;
+                    text: TrustStrings.title;
+                    font-size: UuTheme.font-title;
+                    font-weight: 600;
+                    color: UuTheme.text-heading;
+                    overflow: elide;
+                    vertical-alignment: center;
+                }
+                Rectangle {
+                    x: parent.width - 40px;
+                    y: 10px;
+                    width: 32px;
+                    height: 32px;
+                    border-radius: UuTheme.radius-control;
+                    background: close-touch.pressed ? #a82316
+                        : close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                    animate background { duration: 100ms; }
+                    accessible-role: button;
+                    accessible-label: TrustStrings.close;
+                    accessible-action-default => { root.close(); }
+                    Text {
+                        text: FontAwesomeIcons.xmark;
+                        font-family: "Font Awesome 6 Free";
+                        font-weight: 900;
+                        font-size: 12px;
+                        color: close-touch.has-hover || close-touch.pressed ? white : UuTheme.text-secondary;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    close-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.close(); }
+                    }
+                }
+            }
+            SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+
+            // Scrollable UU card stack
+            Rectangle {
+                vertical-stretch: 1;
+                background: UuTheme.window-canvas;
+                ScrollView {
+                    x: 24px;
+                    y: 12px;
+                    width: max(0px, parent.width - 48px + dialog.scrollbar-gutter);
+                    height: max(0px, parent.height - 20px);
+                    horizontal-scrollbar-policy: always-off;
+                    vertical-scrollbar-policy: as-needed;
+                    viewport-width: self.visible-width;
+                    viewport-height: content.preferred-height;
+
+                    content := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: max(0px, parent.visible-width - dialog.scrollbar-gutter);
+                        height: self.preferred-height;
+                        spacing: 14px;
+                        padding-top: 2px;
+                        padding-bottom: 8px;
+                        alignment: start;
+
+                        // Add trusted device card
+                        FlatSurface {
+                            background: UuTheme.pale-blue;
+                            outline-color: UuTheme.brand-light-hover;
+                            border-radius: UuTheme.radius-control;
+                            height: add-content.preferred-height;
+                            add-content := VerticalLayout {
+                                width: parent.width;
+                                height: self.preferred-height;
+                                padding: 14px;
+                                spacing: 10px;
+                                Text {
+                                    text: TrustStrings.import-title;
+                                    font-size: UuTheme.font-body;
+                                    font-weight: 600;
+                                    color: UuTheme.text-heading;
+                                    min-width: 0px;
+                                    wrap: word-wrap;
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    RoundedLineEdit {
+                                        horizontal-stretch: 1;
+                                        height: 34px;
+                                        text <=> root.pairing-input;
+                                        placeholder-text: TrustStrings.placeholder;
+                                        surrounding-background: UuTheme.pale-blue;
+                                        error: root.error != "";
+                                        edited => { root.action("edit", "", ""); }
+                                        accepted => { root.action("import", "", ""); }
+                                    }
+                                    SettingsButton {
+                                        width: max(68px, self.label-width);
+                                        height: 34px;
+                                        primary: true;
+                                        text: TrustStrings.add;
+                                        enabled: root.pairing-input != "" && root.local-fingerprint != "";
+                                        clicked => { root.action("import", "", ""); }
+                                    }
+                                }
+                                if root.error != "": Text {
+                                    text: root.error;
+                                    color: UuTheme.destructive;
+                                    font-size: UuTheme.font-caption;
+                                    wrap: word-wrap;
+                                }
+                                if root.notice != "": Text {
+                                    text: root.notice;
+                                    color: UuTheme.good-green;
+                                    font-size: UuTheme.font-caption;
+                                    wrap: word-wrap;
+                                }
                             }
-                            SettingsButton {
-                                width: max(64px, self.label-width); height: 32px; primary: true;
-                                text: TrustStrings.add; enabled: root.pairing-input != "" && root.local-fingerprint != "";
-                                clicked => { root.action("import", "", ""); }
+                        }
+
+                        // Saved trusted devices list
+                        VerticalLayout {
+                            spacing: UuTheme.card-gap;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: TrustStrings.saved;
+                                    font-size: UuTheme.font-secondary;
+                                    font-weight: 600;
+                                    color: UuTheme.text-heading;
+                                    vertical-alignment: center;
+                                }
+                                UuStatusPill {
+                                    height: 20px;
+                                    text: "" + root.devices.length;
+                                    pill-background: UuTheme.brand-light;
+                                    text-color: UuTheme.brand-hover-solid;
+                                    show-dot: false;
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                            }
+
+                            if root.devices.length == 0: FlatSurface {
+                                height: 52px;
+                                background: UuTheme.surface;
+                                outline-color: UuTheme.border-solid;
+                                border-radius: UuTheme.radius-control;
+                                Text {
+                                    x: 14px;
+                                    width: max(0px, parent.width - 28px);
+                                    height: parent.height;
+                                    text: TrustStrings.empty;
+                                    font-size: UuTheme.font-caption;
+                                    color: UuTheme.text-muted;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    wrap: word-wrap;
+                                }
+                            }
+
+                            for device in root.devices: DeviceRow {
+                                device: device;
+                                action-text: TrustStrings.remove;
+                                action => { root.action("remove", device.remote-id, device.public-key); }
                             }
                         }
-                        if root.error != "": Text {
-                            text: root.error; color: #b33c39; font-size: 11px; wrap: word-wrap;
-                        }
-                        if root.notice != "": Text {
-                            text: root.notice; color: #28734a; font-size: 11px; wrap: word-wrap;
-                        }
-                    }
-                }
-                VerticalLayout {
-                    spacing: 6px;
-                    Rectangle {
-                        // Align mixed font sizes by their baselines rather than their top edges.
-                        private property <length> baseline: max(saved-title.font-metrics.ascent, saved-count.font-metrics.ascent);
-                        height: max(saved-title.y + saved-title.preferred-height, saved-count.y + saved-count.preferred-height);
-                        saved-title := Text {
-                            x: 0px; width: self.preferred-width; height: self.preferred-height;
-                            y: parent.baseline - self.font-metrics.ascent;
-                            text: TrustStrings.saved; font-size: 13px; font-weight: 600; color: WorkbenchStyle.text;
-                        }
-                        saved-count := Text {
-                            x: saved-title.preferred-width + 6px;
-                            width: self.preferred-width; height: self.preferred-height;
-                            y: parent.baseline - self.font-metrics.ascent;
-                            text: "" + root.devices.length; font-size: 12px; color: WorkbenchStyle.muted;
-                        }
-                    }
-                    if root.devices.length == 0: FlatSurface {
-                        height: 48px; background: white;
-                        outline-color: UiSurface.edge; border-radius: UiRadius.control;
-                        Text {
-                            x: 14px; width: parent.width - 28px; height: parent.height;
-                            text: TrustStrings.empty; font-size: 12px; color: WorkbenchStyle.muted;
-                            horizontal-alignment: center; vertical-alignment: center; wrap: word-wrap;
-                        }
-                    }
-                    for device in root.devices: DeviceRow {
-                        device: device; action-text: TrustStrings.remove;
-                        action => { root.action("remove", device.remote-id, device.public-key); }
-                    }
-                }
-                if root.candidates.length > 0: VerticalLayout {
-                    spacing: 8px;
-                    Text { text: TrustStrings.candidates; font-size: 13px; font-weight: 600; color: WorkbenchStyle.text; wrap: word-wrap; }
-                    for device in root.candidates: DeviceRow {
-                        device: device; confirming: true; action-text: TrustStrings.trust;
-                        action => { root.action("add", device.remote-id, device.public-key); }
-                    }
-                }
-                FlatSurface {
-                    height: sharing-content.preferred-height; background: white;
-                    outline-color: UiSurface.edge; border-radius: UiRadius.control;
-                    sharing-content := VerticalLayout {
-                        width: parent.width; height: self.preferred-height; padding: 14px; spacing: 8px;
-                        HorizontalLayout {
-                            spacing: 12px;
+
+                        // Connected candidates available to trust
+                        if root.candidates.length > 0: VerticalLayout {
+                            spacing: 6px;
                             Text {
-                                horizontal-stretch: 1; min-width: 0px;
-                                text: TrustStrings.sharing; font-size: 13px; font-weight: 600;
-                                color: WorkbenchStyle.text; wrap: word-wrap; vertical-alignment: center;
+                                text: TrustStrings.candidates;
+                                font-size: UuTheme.font-secondary;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                wrap: word-wrap;
                             }
-                            SettingsButton {
-                                width: min(160px, self.label-width); height: 30px; text: TrustStrings.copy;
-                                enabled: root.local-fingerprint != ""; clicked => { root.action("copy", "", ""); }
-                            }
-                        }
-                        HorizontalLayout {
-                            spacing: 8px;
-                            SettingsButton {
-                                width: self.label-width; height: 22px; quiet: true; align-left: true;
-                                text: root.local-fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
-                                enabled: root.local-fingerprint != "";
-                                clicked => { root.local-fingerprint-open = !root.local-fingerprint-open; }
-                            }
-                            Text {
-                                text: root.copy-error != "" ? root.copy-error : root.copy-notice;
-                                color: root.copy-error != "" ? #b33c39 : #28734a; font-size: 11px;
-                                horizontal-stretch: 1; min-width: 0px; wrap: word-wrap;
-                                horizontal-alignment: right; vertical-alignment: center;
+                            for device in root.candidates: DeviceRow {
+                                device: device;
+                                confirming: true;
+                                action-text: TrustStrings.trust;
+                                action => { root.action("add", device.remote-id, device.public-key); }
                             }
                         }
-                        if root.local-fingerprint-open: FingerprintBlock {
-                            fingerprint: root.local-fingerprint;
+
+                        // Local pairing info card
+                        FlatSurface {
+                            height: sharing-content.preferred-height;
+                            background: UuTheme.surface;
+                            outline-color: UuTheme.border-solid;
+                            border-radius: UuTheme.radius-control;
+                            sharing-content := VerticalLayout {
+                                width: parent.width;
+                                height: self.preferred-height;
+                                padding: 14px;
+                                spacing: 8px;
+                                HorizontalLayout {
+                                    spacing: 12px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        text: TrustStrings.sharing;
+                                        font-size: UuTheme.font-secondary;
+                                        font-weight: 600;
+                                        color: UuTheme.text-heading;
+                                        wrap: word-wrap;
+                                        vertical-alignment: center;
+                                    }
+                                    SettingsButton {
+                                        width: min(168px, max(96px, self.label-width));
+                                        height: 30px;
+                                        text: TrustStrings.copy;
+                                        enabled: root.local-fingerprint != "";
+                                        clicked => { root.action("copy", "", ""); }
+                                    }
+                                }
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    SettingsButton {
+                                        width: self.label-width;
+                                        height: 24px;
+                                        quiet: true;
+                                        align-left: true;
+                                        text: root.local-fingerprint-open ? TrustStrings.hide-fingerprint : TrustStrings.show-fingerprint;
+                                        enabled: root.local-fingerprint != "";
+                                        clicked => { root.local-fingerprint-open = !root.local-fingerprint-open; }
+                                    }
+                                    Text {
+                                        text: root.copy-error != "" ? root.copy-error : root.copy-notice;
+                                        color: root.copy-error != "" ? UuTheme.destructive : UuTheme.good-green;
+                                        font-size: UuTheme.font-caption;
+                                        horizontal-stretch: 1;
+                                        min-width: 0px;
+                                        wrap: word-wrap;
+                                        horizontal-alignment: right;
+                                        vertical-alignment: center;
+                                    }
+                                }
+                                if root.local-fingerprint-open: FingerprintBlock {
+                                    fingerprint: root.local-fingerprint;
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Lower #F8FBFD footer
+            SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+            Rectangle {
+                height: 58px;
+                background: UuTheme.window-canvas;
+                border-bottom-left-radius: 6px;
+                border-bottom-right-radius: 6px;
+                HorizontalLayout {
+                    padding-left: 24px;
+                    padding-right: 24px;
+                    Rectangle { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            text: TrustStrings.close;
+                            clicked => { root.close(); }
                         }
                     }
                 }

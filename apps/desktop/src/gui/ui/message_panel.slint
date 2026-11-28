@@ -1,9 +1,13 @@
-import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
 import { ScrollView } from "std-widgets.slint";
-import { IconButton, FontAwesomeIcons, ControlStyle } from "common.slint";
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import {
+    IconButton,
+    PrimaryButton,
+    SecondaryButton,
+    FontAwesomeIcons
+} from "common.slint";
+import { WorkbenchButton } from "workbench_controls.slint";
 import "../assets/fonts/message_spacing.ttf";
 
 export struct AnnouncementItem {
@@ -32,7 +36,11 @@ export global MessageStrings {
     in-out property <string> cancel: "Cancel";
 }
 
-export component MessagePanel inherits SettingsDialog {
+export component MessagePanel inherits Rectangle {
+    in property <bool> inline-mode: false;
+    in property <string> title: MessageStrings.messages;
+    in property <string> close-label: MessageStrings.close;
+    in property <bool> show-close-button: !root.inline-mode;
     in property <[AnnouncementItem]> items;
     in property <int> unread-count;
     in property <int> total;
@@ -53,15 +61,62 @@ export component MessagePanel inherits SettingsDialog {
     callback delete-message(string, string);
     callback load-more;
     callback read-all;
+    callback close();
+
     private property <string> notice-text: root.delete-failed ? MessageStrings.delete-error
         : root.read-save-failed ? MessageStrings.read-save-error : "";
     private property <string> pending-delete-id;
     private property <string> pending-delete-revision;
+    private property <bool> can-read-all: root.loaded && !root.loading && root.unread-count > 0;
+    private property <bool> detail-initialized: false;
+    private property <bool> detail-anim-enabled: false;
+    private property <length> detail-enter-y: 0px;
+    private property <float> detail-enter-opacity: 1.0;
+    private property <length> side-margin: root.inline-mode
+        ? max(20px, (root.width - UuTheme.column-width) / 2) : 20px;
+    private property <length> header-height: root.inline-mode ? 60px : 52px;
+    private property <length> footer-height: root.inline-mode ? 0px : 56px;
+
+    detail-enter-timer := Timer {
+        interval: 16ms;
+        running: false;
+        triggered => {
+            self.running = false;
+            root.detail-anim-enabled = true;
+            root.detail-enter-y = 0px;
+            root.detail-enter-opacity = 1.0;
+        }
+    }
+
+    init => {
+        root.detail-initialized = true;
+    }
+
+    changed selected-id => {
+        if root.detail-initialized && root.selected-id != "" {
+            root.detail-anim-enabled = false;
+            root.detail-enter-y = 8px;
+            root.detail-enter-opacity = 0.45;
+            detail-enter-timer.running = true;
+            detail-enter-timer.restart();
+        }
+    }
+
+    background: root.inline-mode ? UuTheme.window-canvas : UuTheme.surface;
+    border-width: root.inline-mode ? 0px : 1px;
+    border-color: root.inline-mode ? transparent : UuTheme.border-modal;
+    border-radius: root.inline-mode ? 0px : UuTheme.radius-modal;
+    clip: true;
+
     function request-delete(id: string, revision: string) {
         root.pending-delete-id = id;
         root.pending-delete-revision = revision;
         confirmation-keys.focus();
     }
+
+    // Absorb pointer clicks inside modal card so scrim behind does not dismiss.
+    if !root.inline-mode: TouchArea { }
+
     confirmation-keys := FocusScope {
         width: 0px; height: 0px;
         key-pressed(event) => {
@@ -73,72 +128,255 @@ export component MessagePanel inherits SettingsDialog {
             return reject;
         }
     }
-    title: MessageStrings.messages;
-    close-label: MessageStrings.close;
-    badge-count: root.unread-count;
-    badge-label: MessageStrings.unread + " " + root.unread-count;
-    header-status: root.loading ? MessageStrings.loading : "";
-    action-text: MessageStrings.read-all;
-    action-enabled: root.loaded && !root.loading && root.unread-count > 0;
-    action => { root.read-all(); }
-    notice := Rectangle {
-        x: 24px; y: root.content-top; width: parent.width - 48px;
-        height: root.notice-text == "" ? 0px : notice-label.preferred-height + 20px;
-        visible: root.notice-text != "";
-        border-radius: UiRadius.control; background: #fef2f2;
-        notice-label := Text {
-            x: 10px; y: 10px; width: parent.width - 20px;
-            height: self.preferred-height;
-            text: root.notice-text; font-size: 12px; wrap: word-wrap; color: #b3261e;
+
+    // Header strip (clean workspace title in inline-mode, Fluent modal header in modal mode)
+    Rectangle {
+        x: 0px; y: 0px;
+        width: parent.width;
+        height: root.header-height;
+        background: root.inline-mode ? transparent : UuTheme.surface;
+
+        HorizontalLayout {
+            x: root.side-margin;
+            y: root.inline-mode ? 16px : 10px;
+            width: max(0px, parent.width - 2 * root.side-margin - (!root.inline-mode && root.show-close-button ? 34px : 0px));
+            height: 32px;
+            spacing: 10px;
+
+            if root.inline-mode: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: 20px; height: 20px;
+                    source: UuIcons.nav-messages-active;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+
+            Text {
+                text: root.title;
+                font-size: UuTheme.font-title;
+                font-weight: 700;
+                color: UuTheme.text-heading;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+
+            if root.unread-count > 0: VerticalLayout {
+                alignment: center;
+                Rectangle {
+                    width: max(22px, count-label.preferred-width + 12px);
+                    height: 20px;
+                    border-radius: 10px;
+                    background: UuTheme.danger;
+                    accessible-role: AccessibleRole.text;
+                    accessible-label: MessageStrings.unread + " " + root.unread-count;
+                    count-label := Text {
+                        text: "" + root.unread-count;
+                        color: white;
+                        font-family: UuTheme.font-numeric;
+                        font-size: 11px;
+                        font-weight: 600;
+                        horizontal-alignment: center;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                }
+            }
+
+            Rectangle { horizontal-stretch: 1; }
+
+            if root.loading: Text {
+                text: MessageStrings.loading;
+                color: UuTheme.text-secondary;
+                font-size: UuTheme.font-caption;
+                vertical-alignment: center;
+            }
+
+            VerticalLayout {
+                alignment: center;
+                WorkbenchButton {
+                    width: max(88px, read-all-metrics.preferred-width + 22px);
+                    height: 28px;
+                    text: MessageStrings.read-all;
+                    text-size: UuTheme.font-caption;
+                    primary: true;
+                    soft: true;
+                    enabled: root.can-read-all;
+                    clicked => { root.read-all(); }
+                    read-all-metrics := Text {
+                        visible: false;
+                        text: MessageStrings.read-all;
+                        font-size: UuTheme.font-caption;
+                        font-weight: 600;
+                    }
+                }
+            }
+        }
+
+        // Top-right Windows 11 Fluent modal close button (#C42B1C hover)
+        if !root.inline-mode && root.show-close-button: Rectangle {
+            x: parent.width - 44px;
+            y: 0px;
+            width: 44px;
+            height: 32px;
+            border-top-right-radius: 6px;
+            background: modal-close-touch.pressed ? #a82316
+                : modal-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+            animate background { duration: 120ms; easing: ease-out-quad; }
+            accessible-role: button;
+            accessible-label: root.close-label;
+            accessible-action-default => { root.close(); }
+            Text {
+                text: FontAwesomeIcons.xmark;
+                font-family: "Font Awesome 6 Free";
+                font-weight: 900;
+                font-size: 12px;
+                color: modal-close-touch.has-hover || modal-close-touch.pressed ? white : UuTheme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                animate color { duration: 120ms; easing: ease-out-quad; }
+                accessible-role: none;
+            }
+            modal-close-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.close(); }
+            }
         }
     }
-    message-content := FlatSurface {
-        x: 24px; y: root.content-top + (root.notice-text == "" ? 0px : notice.height + 12px);
-        width: parent.width - 48px; height: parent.height - self.y - 24px;
-        background: WorkbenchStyle.surface;
-        border-radius: UiRadius.surface; outline-color: UiSurface.edge;
-        if root.items.length > 0 || root.selected-id != "": Rectangle {
-            x: 1px; y: 1px; width: content-divider.x - 1px; height: parent.height - 2px;
-            background: WorkbenchStyle.field-surface;
-            border-top-left-radius: UiRadius.surface - 1px;
-            border-bottom-left-radius: UiRadius.surface - 1px;
+
+    // Error notice banner
+    notice := FlatSurface {
+        x: root.side-margin;
+        y: root.header-height + 4px;
+        width: max(0px, parent.width - 2 * root.side-margin);
+        height: root.notice-text == "" ? 0px : max(36px, notice-label.preferred-height + 16px);
+        visible: root.notice-text != "";
+        border-radius: UuTheme.radius-control;
+        background: UuTheme.destructive-bg;
+        outline-color: #fa4b5a55;
+        Image {
+            x: 10px;
+            y: (parent.height - self.height) / 2;
+            width: 16px; height: 16px;
+            source: UuIcons.toast-critical;
+            image-fit: contain;
+            accessible-role: none;
         }
+        notice-label := Text {
+            x: 34px;
+            y: (parent.height - self.height) / 2;
+            width: max(0px, parent.width - 44px);
+            height: self.preferred-height;
+            text: root.notice-text;
+            font-size: UuTheme.font-caption;
+            wrap: word-wrap;
+            color: UuTheme.destructive;
+        }
+    }
+
+    // Airy master-detail card container (600px wide in inline-mode)
+    message-content := FlatSurface {
+        x: root.side-margin;
+        y: root.header-height + 4px + (root.notice-text == "" ? 0px : notice.height + 10px);
+        width: max(0px, parent.width - 2 * root.side-margin);
+        height: max(0px, parent.height - self.y - (root.inline-mode ? 24px : root.footer-height + 14px));
+        background: UuTheme.surface;
+        border-radius: UuTheme.radius-control;
+        outline-color: UuTheme.border;
+        clip: true;
+
+        // Subtle cool-tinted master list pane background
+        if root.items.length > 0 || root.selected-id != "": Rectangle {
+            x: 1px; y: 1px;
+            width: content-divider.x - 1px;
+            height: max(0px, parent.height - 2px);
+            background: UuTheme.surface-subtle;
+            border-top-left-radius: UuTheme.radius-control - 1px;
+            border-bottom-left-radius: UuTheme.radius-control - 1px;
+        }
+
+        // Left announcement list
         announcement-list := Rectangle {
-            x: 8px; y: 8px; width: 176px; height: parent.height - 16px;
+            x: 8px; y: 8px;
+            width: root.inline-mode ? 196px : 184px;
+            height: max(0px, parent.height - 16px);
+
             announcements-scroll := ScrollView {
                 width: parent.width; height: parent.height;
-                viewport-width: self.width - 10px;
+                viewport-width: max(0px, self.width - 8px);
                 viewport-height: announcement-entries.preferred-height;
                 horizontal-scrollbar-policy: always-off;
                 vertical-scrollbar-policy: as-needed;
+
                 announcement-entries := VerticalLayout {
-                    width: announcements-scroll.viewport-width; spacing: 10px; padding: 0px;
+                    width: announcements-scroll.viewport-width;
+                    spacing: UuTheme.card-gap;
+                    padding: 0px;
                     alignment: start;
-                    for item in root.items: FlatSurface {
-                        height: 64px;
-                        background: root.selected-id == item.id
-                            ? (entry-touch.pressed ? ControlStyle.selected-pressed : entry-touch.has-hover ? ControlStyle.selected-hover : ControlStyle.selected)
-                            : entry-touch.pressed ? WorkbenchStyle.pressed-surface
-                            : entry-touch.has-hover ? WorkbenchStyle.hover-surface : WorkbenchStyle.surface;
-                        border-radius: UiRadius.control;
-                        outline-color: root.selected-id == item.id ? UiSurface.focus : UiSurface.edge;
-                        Text {
-                            x: 10px; y: 9px; width: parent.width - 30px; height: 20px;
-                            text: item.title; overflow: elide; font-size: 13px;
-                            font-weight: item.read ? 400 : 600;
-                            color: root.selected-id == item.id ? ControlStyle.selected-text : WorkbenchStyle.text;
-                            vertical-alignment: center;
-                        }
-                        if !item.read: Rectangle {
-                            x: parent.width - 15px; y: 16px; width: 6px; height: 6px;
-                            border-radius: 3px; background: WorkbenchStyle.accent;
+
+                    for item in root.items: item-row := Rectangle {
+                        private property <bool> is-selected: root.selected-id == item.id;
+                        height: 60px;
+                        border-radius: UuTheme.radius-control;
+                        background: item-row.is-selected
+                            ? (entry-touch.pressed ? UuTheme.brand-light-pressed
+                                : entry-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light)
+                            : entry-touch.pressed ? UuTheme.pressed-fill
+                            : entry-touch.has-hover ? UuTheme.hover-fill : UuTheme.surface;
+                        border-width: item-row.is-selected ? 0px : 1px;
+                        border-color: entry-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.border-subtle;
+                        animate background, border-color { duration: 120ms; easing: ease-out-quad; }
+
+                        // Signature UU 3px #3A7BFC left active indicator bar
+                        Rectangle {
+                            x: 0px;
+                            y: (parent.height - self.height) / 2;
+                            width: 3px;
+                            height: item-row.is-selected ? 24px : 0px;
+                            border-radius: 1.5px;
+                            background: UuTheme.brand;
+                            opacity: item-row.is-selected ? 1.0 : 0.0;
+                            animate height { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                            animate opacity { duration: 120ms; easing: ease-out-quad; }
                             accessible-role: none;
                         }
+
                         Text {
-                            x: 10px; y: 35px; width: parent.width - 20px; height: 18px;
-                            text: item.date; color: WorkbenchStyle.muted; font-size: 11px;
-                            overflow: elide; vertical-alignment: center;
+                            x: 12px; y: 9px;
+                            width: max(0px, parent.width - (item.read ? 22px : 32px));
+                            height: 20px;
+                            text: item.title;
+                            overflow: elide;
+                            font-size: UuTheme.font-secondary;
+                            font-weight: item-row.is-selected || !item.read ? 600 : 400;
+                            color: item-row.is-selected ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
                         }
+
+                        // #FA4B5A unread indicator dot
+                        if !item.read: Rectangle {
+                            x: parent.width - 16px;
+                            y: 16px;
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: UuTheme.danger;
+                            accessible-role: none;
+                        }
+
+                        Text {
+                            x: 12px; y: 34px;
+                            width: max(0px, parent.width - 22px);
+                            height: 16px;
+                            text: item.date;
+                            color: UuTheme.text-muted;
+                            font-size: 11px;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+
                         accessible-role: button;
                         accessible-label: item.title + " " + (item.read ? MessageStrings.read : MessageStrings.unread);
                         accessible-action-default => { root.open-message(item.id, item.revision); }
@@ -150,83 +388,210 @@ export component MessagePanel inherits SettingsDialog {
                 }
             }
         }
-        if root.items.length == 0 && root.total == 0 && root.loaded && root.connected && !root.loading && !root.failed: Text {
-            x: 24px; width: parent.width - 48px; height: parent.height;
-            text: MessageStrings.empty; wrap: word-wrap;
-            color: WorkbenchStyle.muted; font-size: 13px;
-            horizontal-alignment: center; vertical-alignment: center;
+
+        // Empty state (no announcements)
+        if root.items.length == 0 && root.total == 0 && root.loaded && root.connected && !root.loading && !root.failed: VerticalLayout {
+            x: 24px; y: 0px;
+            width: max(0px, parent.width - 48px);
+            height: parent.height;
+            alignment: center;
+            spacing: 10px;
+            HorizontalLayout {
+                alignment: center;
+                Image {
+                    width: 28px; height: 28px;
+                    source: UuIcons.nav-messages;
+                    image-fit: contain;
+                    opacity: 0.45;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                text: MessageStrings.empty;
+                wrap: word-wrap;
+                color: UuTheme.text-muted;
+                font-size: UuTheme.font-secondary;
+                horizontal-alignment: center;
+            }
         }
+
         content-divider := SurfaceSeparator {
             x: announcement-list.x + announcement-list.width + 8px;
-            y: 1px; width: 1px; height: parent.height - 2px;
-            vertical: true; outline-color: UiSurface.separator;
+            y: 1px;
+            width: 1px;
+            height: max(0px, parent.height - 2px);
+            vertical: true;
+            outline-color: UuTheme.divider-solid;
             visible: root.items.length > 0 || root.selected-id != "";
             accessible-role: none;
         }
+
+        // Right detail reading pane
         announcement-details := Rectangle {
-            x: content-divider.x + 17px; y: 16px;
-            width: parent.width - self.x - 16px; height: parent.height - 32px;
+            x: content-divider.x + 17px;
+            y: 16px;
+            width: max(0px, parent.width - self.x - 16px);
+            height: max(0px, parent.height - 32px);
             clip: true;
-            if root.selected-id == "" && root.items.length > 0: Text {
+
+            if root.selected-id == "" && root.items.length > 0: VerticalLayout {
                 width: parent.width; height: parent.height;
-                text: MessageStrings.select-message; color: WorkbenchStyle.muted; font-size: 13px;
-                wrap: word-wrap; horizontal-alignment: center; vertical-alignment: center;
+                alignment: center;
+                spacing: 10px;
+                HorizontalLayout {
+                    alignment: center;
+                    Image {
+                        width: 28px; height: 28px;
+                        source: UuIcons.nav-messages;
+                        image-fit: contain;
+                        opacity: 0.4;
+                        accessible-role: none;
+                    }
+                }
+                Text {
+                    text: MessageStrings.select-message;
+                    color: UuTheme.text-muted;
+                    font-size: UuTheme.font-secondary;
+                    wrap: word-wrap;
+                    horizontal-alignment: center;
+                }
             }
+
             if root.selected-id != "": details-scroll := ScrollView {
                 width: parent.width; height: parent.height;
-                viewport-width: self.width - 12px;
+                viewport-width: max(0px, self.width - 10px);
                 viewport-height: details-content.preferred-height;
                 horizontal-scrollbar-policy: always-off;
                 vertical-scrollbar-policy: as-needed;
-                details-content := VerticalLayout {
-                    width: details-scroll.viewport-width; padding: 0px; padding-bottom: 4px;
-                    spacing: 14px; alignment: start;
-                    Rectangle {
-                        height: max(28px, selected-heading.preferred-height);
-                        selected-heading := VerticalLayout {
-                            x: 0px; y: 0px;
-                            width: parent.width - 40px; height: self.preferred-height;
-                            padding: 0px; spacing: 6px;
-                            Text {
-                                vertical-stretch: 0; text: root.selected-title; wrap: word-wrap;
-                                font-size: 16px; font-weight: 600; color: WorkbenchStyle.text;
+
+                Rectangle {
+                    x: 0px;
+                    y: root.detail-enter-y;
+                    width: details-scroll.viewport-width;
+                    height: details-content.preferred-height;
+                    opacity: root.detail-enter-opacity;
+                    animate y { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); enabled: root.detail-anim-enabled; }
+                    animate opacity { duration: 140ms; easing: ease-out-quad; enabled: root.detail-anim-enabled; }
+
+                    details-content := VerticalLayout {
+                        width: parent.width;
+                        padding: 0px;
+                        padding-bottom: 6px;
+                        spacing: 14px;
+                        alignment: start;
+
+                        Rectangle {
+                            height: max(30px, selected-heading.preferred-height);
+                            selected-heading := VerticalLayout {
+                                x: 0px; y: 0px;
+                                width: max(0px, parent.width - 38px);
+                                height: self.preferred-height;
+                                padding: 0px;
+                                spacing: 5px;
+                                Text {
+                                    vertical-stretch: 0;
+                                    text: root.selected-title;
+                                    wrap: word-wrap;
+                                    font-size: UuTheme.font-title;
+                                    font-weight: 600;
+                                    color: UuTheme.text-heading;
+                                }
+                                Text {
+                                    vertical-stretch: 0;
+                                    text: root.selected-date;
+                                    accessible-label: root.selected-date + " · " + (root.selected-read ? MessageStrings.read : MessageStrings.unread);
+                                    color: UuTheme.text-muted;
+                                    font-size: 11px;
+                                    wrap: word-wrap;
+                                }
                             }
-                            Text {
-                                vertical-stretch: 0; text: root.selected-date;
-                                accessible-label: root.selected-date + " · " + (root.selected-read ? MessageStrings.read : MessageStrings.unread);
-                                color: WorkbenchStyle.muted; font-size: 11px; wrap: word-wrap;
+
+                            IconButton {
+                                x: parent.width - self.width;
+                                y: 0px;
+                                width: 28px; height: 28px;
+                                icon: FontAwesomeIcons.trash-can;
+                                icon-size: 12px;
+                                icon-color: UuTheme.text-secondary;
+                                danger: true;
+                                normal-background: UuTheme.input-idle;
+                                accessible-role: button;
+                                accessible-label: MessageStrings.delete-message + " " + root.selected-title;
+                                accessible-action-default => { root.request-delete(root.selected-id, root.selected-revision); }
+                                clicked => { root.request-delete(root.selected-id, root.selected-revision); }
                             }
                         }
-                        IconButton {
-                            x: parent.width - self.width; y: 0px; width: 28px; height: 28px;
-                            icon: FontAwesomeIcons.trash-can; icon-size: 12px;
-                            icon-color: WorkbenchStyle.muted; danger: true;
-                            normal-background: ControlStyle.surface;
-                            accessible-role: button;
-                            accessible-label: MessageStrings.delete-message + " " + root.selected-title;
-                            accessible-action-default => { root.request-delete(root.selected-id, root.selected-revision); }
-                            clicked => { root.request-delete(root.selected-id, root.selected-revision); }
+
+                        SurfaceSeparator { height: 1px; outline-color: UuTheme.divider-solid; }
+
+                        if root.connected && root.failed: HorizontalLayout {
+                            alignment: start;
+                            WorkbenchButton {
+                                width: max(84px, retry-metrics.preferred-width + 24px);
+                                height: 30px;
+                                text: MessageStrings.retry;
+                                text-size: UuTheme.font-caption;
+                                primary: true;
+                                soft: true;
+                                clicked => { root.open-message(root.selected-id, root.selected-revision); }
+                                retry-metrics := Text {
+                                    visible: false;
+                                    text: MessageStrings.retry;
+                                    font-size: UuTheme.font-caption;
+                                    font-weight: 600;
+                                }
+                            }
                         }
-                    }
-                    SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
-                    if root.connected && root.failed: SettingsButton {
-                        text: MessageStrings.retry;
-                        clicked => { root.open-message(root.selected-id, root.selected-revision); }
-                    }
-                    StyledText {
-                        vertical-stretch: 0;
-                        text: root.selected-body;
-                        default-color: WorkbenchStyle.text; default-font-size: 13px;
-                        // Metrics-only family provides 1.5em line height; visible
-                        // glyphs continue to use Slint's normal font fallback.
-                        default-font-family: "CrossDesk Message Spacing";
-                        link-color: WorkbenchStyle.accent;
-                        link-clicked(url) => { root.open-link(url); }
+
+                        StyledText {
+                            vertical-stretch: 0;
+                            text: root.selected-body;
+                            default-color: UuTheme.text-primary;
+                            default-font-size: UuTheme.font-secondary;
+                            // Metrics-only family provides 1.5em line height; visible
+                            // glyphs continue to use Slint's normal font fallback.
+                            default-font-family: "CrossDesk Message Spacing";
+                            link-color: UuTheme.brand;
+                            link-clicked(url) => { root.open-link(url); }
+                        }
                     }
                 }
             }
         }
     }
+
+    // Two-zone modal lower #F8FBFD footer (modal mode only)
+    if !root.inline-mode: SurfaceSeparator {
+        x: 1px;
+        y: parent.height - root.footer-height - 1px;
+        width: max(0px, parent.width - 2px);
+        outline-color: UuTheme.divider-solid;
+    }
+    if !root.inline-mode: Rectangle {
+        x: 1px;
+        y: parent.height - root.footer-height;
+        width: max(0px, parent.width - 2px);
+        height: root.footer-height - 1px;
+        background: UuTheme.window-canvas;
+        border-bottom-left-radius: 6px;
+        border-bottom-right-radius: 6px;
+
+        HorizontalLayout {
+            padding-left: 20px;
+            padding-right: 20px;
+            spacing: 10px;
+            Rectangle { horizontal-stretch: 1; }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: MessageStrings.close;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+
+    // Auto-pagination timer when scrolling near bottom of announcement list
     Timer {
         interval: 100ms;
         running: root.connected && !root.loading && !root.failed
@@ -235,37 +600,123 @@ export component MessagePanel inherits SettingsDialog {
             && announcements-scroll.viewport-height + announcements-scroll.viewport-y <= announcements-scroll.height + 80px;
         triggered => { root.load-more(); }
     }
+
+    // Delete confirmation two-zone UU Fluent modal with #C94032 destructive action
     if root.pending-delete-id != "": Rectangle {
-        background: #15223850; border-radius: root.border-radius; z: 30;
+        background: UuTheme.scrim;
+        border-radius: root.border-radius;
+        z: 30;
         TouchArea { clicked => { confirmation-keys.focus(); } }
-        SettingsDialog {
+
+        FlatSurface {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            width: min(360px, root.width - 48px);
-            height: self.content-top + confirmation-content.preferred-height + 24px;
-            title: MessageStrings.delete-title;
-            close-label: MessageStrings.cancel;
-            close => { root.pending-delete-id = ""; }
-            confirmation-content := VerticalLayout {
-                x: 24px; y: parent.content-top; width: parent.width - 48px;
-                height: self.preferred-height;
-                padding: 0px; spacing: 24px;
-                Text { text: MessageStrings.delete-confirmation; font-size: 13px; color: WorkbenchStyle.text; wrap: word-wrap; }
-                HorizontalLayout {
-                    alignment: end; spacing: 8px;
-                    cancel-delete-button := SettingsButton {
-                        width: 88px; text: MessageStrings.cancel;
-                        accessible-role: button; accessible-label: MessageStrings.cancel;
-                        accessible-action-default => { cancel-delete-button.clicked(); }
-                        clicked => { root.pending-delete-id = ""; }
+            width: min(380px, max(260px, root.width - 48px));
+            height: 48px + confirmation-body.preferred-height + 24px + 58px;
+            background: UuTheme.surface;
+            outline-color: UuTheme.border-modal;
+            border-radius: UuTheme.radius-modal;
+            clip: true;
+
+            TouchArea { }
+
+            VerticalLayout {
+                padding: 0px;
+                spacing: 0px;
+
+                // Modal header
+                Rectangle {
+                    height: 48px;
+                    Text {
+                        x: 20px; y: 12px;
+                        width: max(0px, parent.width - 68px);
+                        height: 26px;
+                        text: MessageStrings.delete-title;
+                        font-size: UuTheme.font-title;
+                        font-weight: 600;
+                        color: UuTheme.text-heading;
+                        overflow: elide;
+                        vertical-alignment: center;
                     }
-                    confirm-delete-button := SettingsButton {
-                        width: 88px; text: MessageStrings.delete-message; primary: true;
-                        accessible-role: button; accessible-label: MessageStrings.delete-title;
-                        accessible-action-default => { confirm-delete-button.clicked(); }
-                        clicked => {
-                            root.delete-message(root.pending-delete-id, root.pending-delete-revision);
-                            root.pending-delete-id = "";
+                    Rectangle {
+                        x: parent.width - 44px;
+                        y: 0px;
+                        width: 44px; height: 32px;
+                        border-top-right-radius: 6px;
+                        background: confirm-close-touch.pressed ? #a82316
+                            : confirm-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                        animate background { duration: 120ms; easing: ease-out-quad; }
+                        accessible-role: button;
+                        accessible-label: MessageStrings.cancel;
+                        accessible-action-default => { root.pending-delete-id = ""; }
+                        Text {
+                            text: FontAwesomeIcons.xmark;
+                            font-family: "Font Awesome 6 Free";
+                            font-weight: 900;
+                            font-size: 12px;
+                            color: confirm-close-touch.has-hover || confirm-close-touch.pressed ? white : UuTheme.text-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                            animate color { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: none;
+                        }
+                        confirm-close-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => { root.pending-delete-id = ""; }
+                        }
+                    }
+                }
+
+                // Upper #FFFFFF body
+                confirmation-body := VerticalLayout {
+                    padding-left: 20px;
+                    padding-right: 20px;
+                    padding-top: 4px;
+                    padding-bottom: 20px;
+                    Text {
+                        text: MessageStrings.delete-confirmation;
+                        font-size: UuTheme.font-secondary;
+                        color: UuTheme.text-primary;
+                        wrap: word-wrap;
+                    }
+                }
+
+                // Lower #F8FBFD action footer
+                SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                Rectangle {
+                    height: 56px;
+                    background: UuTheme.window-canvas;
+                    border-bottom-left-radius: 6px;
+                    border-bottom-right-radius: 6px;
+
+                    HorizontalLayout {
+                        padding-left: 20px;
+                        padding-right: 20px;
+                        spacing: 10px;
+                        alignment: end;
+                        VerticalLayout {
+                            alignment: center;
+                            cancel-delete-button := SecondaryButton {
+                                text: MessageStrings.cancel;
+                                accessible-role: button;
+                                accessible-label: MessageStrings.cancel;
+                                accessible-action-default => { cancel-delete-button.clicked(); }
+                                clicked => { root.pending-delete-id = ""; }
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            confirm-delete-button := PrimaryButton {
+                                text: MessageStrings.delete-message;
+                                destructive: true;
+                                accessible-role: button;
+                                accessible-label: MessageStrings.delete-title;
+                                accessible-action-default => { confirm-delete-button.clicked(); }
+                                clicked => {
+                                    root.delete-message(root.pending-delete-id, root.pending-delete-revision);
+                                    root.pending-delete-id = "";
+                                }
+                            }
                         }
                     }
                 }

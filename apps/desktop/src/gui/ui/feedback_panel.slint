@@ -1,9 +1,7 @@
+import { UuTheme, UuIcons } from "theme.slint";
 import { ScrollView } from "std-widgets.slint";
-import { SettingsDialog, SettingsButton } from "settings_controls.slint";
-import { AboutNavigationGroup, AboutNavigationRow, AboutRowSeparator } from "about_panel.slint";
-import { SurfaceSeparator, UiSurface } from "ui_surface.slint";
-import { UiRadius } from "ui_radius.slint";
-import { WorkbenchStyle } from "workbench_controls.slint";
+import { SurfaceSeparator, FlatSurface } from "ui_surface.slint";
+import { PrimaryButton, SecondaryButton, FontAwesomeIcons } from "common.slint";
 
 export global FeedbackStrings {
     in-out property <string> title: "Feedback & suggestions";
@@ -16,83 +14,379 @@ export global FeedbackStrings {
     in-out property <string> close: "Close";
 }
 
-export component FeedbackPanel inherits SettingsDialog {
+export component FeedbackPanel inherits Rectangle {
+    in property <bool> inline-mode: false;
+    in property <string> title: FeedbackStrings.title;
+    in property <string> close-label: FeedbackStrings.close;
+    in property <bool> show-close-button: !root.inline-mode;
     in property <bool> exporting: false;
     in property <string> status;
     in property <bool> succeeded: false;
     in property <string> saved-path;
-    out property <length> preferred-dialog-height: root.content-top
-        + content.preferred-height + 16px + footer.preferred-height + 24px;
+    out property <length> preferred-dialog-height: root.header-height + 8px
+        + content.preferred-height + 16px + root.footer-height + 2px;
     callback open-github;
     callback export-logs;
-    title: FeedbackStrings.title;
-    close-label: FeedbackStrings.close;
+    callback close();
+
+    private property <length> side-margin: root.inline-mode
+        ? max(20px, (root.width - UuTheme.column-width) / 2) : 24px;
+    private property <length> header-height: root.inline-mode ? 60px : 52px;
+    private property <length> footer-height: root.inline-mode ? 0px : 58px;
+
+    background: root.inline-mode ? UuTheme.window-canvas : UuTheme.surface;
+    border-width: root.inline-mode ? 0px : 1px;
+    border-color: root.inline-mode ? transparent : UuTheme.border-modal;
+    border-radius: root.inline-mode ? 0px : UuTheme.radius-modal;
+    clip: true;
+
+    if !root.inline-mode: TouchArea { }
+
+    // Top Header
+    Rectangle {
+        x: 0px; y: 0px;
+        width: parent.width;
+        height: root.header-height;
+        background: root.inline-mode ? transparent : UuTheme.surface;
+
+        HorizontalLayout {
+            x: root.side-margin;
+            y: root.inline-mode ? 16px : 10px;
+            width: max(0px, parent.width - 2 * root.side-margin - (!root.inline-mode && root.show-close-button ? 34px : 0px));
+            height: 32px;
+            spacing: 10px;
+
+            if root.inline-mode: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: 20px; height: 20px;
+                    source: UuIcons.nav-about-active;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+
+            Text {
+                text: root.title;
+                font-size: UuTheme.font-title;
+                font-weight: 700;
+                color: UuTheme.text-heading;
+                vertical-alignment: center;
+                overflow: elide;
+                horizontal-stretch: 1;
+            }
+        }
+
+        if !root.inline-mode && root.show-close-button: Rectangle {
+            x: parent.width - 44px;
+            y: 0px;
+            width: 44px; height: 32px;
+            border-top-right-radius: 6px;
+            background: fb-close-touch.pressed ? #a82316
+                : fb-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+            animate background { duration: 120ms; easing: ease-out-quad; }
+            accessible-role: button;
+            accessible-label: root.close-label;
+            accessible-action-default => { root.close(); }
+            Text {
+                text: FontAwesomeIcons.xmark;
+                font-family: "Font Awesome 6 Free";
+                font-weight: 900;
+                font-size: 12px;
+                color: fb-close-touch.has-hover || fb-close-touch.pressed ? white : UuTheme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                animate color { duration: 120ms; easing: ease-out-quad; }
+                accessible-role: none;
+            }
+            fb-close-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.close(); }
+            }
+        }
+    }
+
+    // Body cards
     ScrollView {
-        x: 24px; y: root.content-top;
-        width: parent.width - 48px + 22px;
-        height: footer.y - self.y - 16px;
+        x: root.side-margin;
+        y: root.header-height + 4px;
+        width: max(0px, parent.width - 2 * root.side-margin + 18px);
+        height: max(0px, parent.height - self.y - (root.inline-mode ? 20px : root.footer-height + 12px));
         viewport-width: self.visible-width;
         viewport-height: content.preferred-height;
         horizontal-scrollbar-policy: always-off;
         vertical-scrollbar-policy: as-needed;
+
         content := VerticalLayout {
-            width: parent.width; height: self.preferred-height;
-            padding: 0px; padding-right: 22px; spacing: 16px;
-            AboutNavigationGroup {
-                AboutNavigationRow {
-                    grouped: true;
-                    title: FeedbackStrings.github;
-                    subtitle: FeedbackStrings.github-hint;
-                    external: true;
-                    clicked => { root.open-github(); }
+            width: parent.width;
+            height: self.preferred-height;
+            padding: 0px;
+            padding-right: 18px;
+            padding-bottom: 4px;
+            spacing: 12px;
+
+            // Stacked 600px UU white cards (4px gap)
+            VerticalLayout {
+                padding: 0px;
+                spacing: UuTheme.card-gap;
+
+                // Card 1: GitHub feedback
+                FlatSurface {
+                    height: max(68px, github-row.preferred-height + 28px);
+                    background: github-touch.pressed ? UuTheme.pressed-fill
+                        : github-touch.has-hover ? UuTheme.card-hover : UuTheme.surface;
+                    border-radius: UuTheme.radius-control;
+                    outline-color: github-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.border;
+                    animate background, outline-color { duration: 140ms; easing: ease-out-quad; }
+                    accessible-role: button;
+                    accessible-label: FeedbackStrings.github + ", " + FeedbackStrings.github-hint;
+                    accessible-action-default => { root.open-github(); }
+
+                    github-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.open-github(); }
+                    }
+
+                    github-row := HorizontalLayout {
+                        x: 16px; y: 14px;
+                        width: max(0px, parent.width - 32px);
+                        height: self.preferred-height;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 32px; height: 32px;
+                                border-radius: 6px;
+                                background: github-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.code;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 13px;
+                                    color: UuTheme.brand;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text {
+                                text: FeedbackStrings.github;
+                                font-size: UuTheme.font-body;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: FeedbackStrings.github-hint;
+                                font-size: UuTheme.font-caption;
+                                color: UuTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 28px; height: 28px;
+                                border-radius: UuTheme.radius-control;
+                                background: github-touch.has-hover ? UuTheme.brand-light : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.arrow-up-right-from-square;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: github-touch.has-hover ? UuTheme.brand : UuTheme.text-tertiary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+                    }
                 }
-                AboutRowSeparator { }
-                AboutNavigationRow {
-                    grouped: true;
-                    title: root.exporting ? FeedbackStrings.exporting : FeedbackStrings.export;
-                    subtitle: FeedbackStrings.export-hint;
-                    enabled: !root.exporting;
-                    clicked => { root.export-logs(); }
+
+                // Card 2: Export diagnostic log ZIP with #3A7BFC primary action
+                FlatSurface {
+                    height: max(72px, export-row.preferred-height + 28px);
+                    background: UuTheme.surface;
+                    border-radius: UuTheme.radius-control;
+                    outline-color: export-card-hover.has-hover ? #cdd6e2 : UuTheme.border;
+                    animate outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                    export-card-hover := TouchArea {
+                        accessible-role: none;
+                    }
+
+                    export-row := HorizontalLayout {
+                        x: 16px; y: 14px;
+                        width: max(0px, parent.width - 32px);
+                        height: self.preferred-height;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 32px; height: 32px;
+                                border-radius: 6px;
+                                background: export-card-hover.has-hover ? UuTheme.brand-light : UuTheme.panel-bg;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.file-lines;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 14px;
+                                    color: export-card-hover.has-hover ? UuTheme.brand : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                    accessible-role: none;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 3px;
+                            Text {
+                                text: FeedbackStrings.export;
+                                font-size: UuTheme.font-body;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                wrap: word-wrap;
+                            }
+                            Text {
+                                text: FeedbackStrings.export-hint;
+                                font-size: UuTheme.font-caption;
+                                color: UuTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            PrimaryButton {
+                                width: min(148px, max(86px, export-btn-metrics.preferred-width + 24px));
+                                height: 32px;
+                                text: root.exporting ? FeedbackStrings.exporting : FeedbackStrings.export;
+                                text-size: UuTheme.font-caption;
+                                enabled: !root.exporting;
+                                clicked => { root.export-logs(); }
+                                export-btn-metrics := Text {
+                                    visible: false;
+                                    text: root.exporting ? FeedbackStrings.exporting : FeedbackStrings.export;
+                                    font-size: UuTheme.font-caption;
+                                    font-weight: 600;
+                                }
+                            }
+                        }
+                    }
                 }
             }
-            Text {
-                text: FeedbackStrings.attachment-hint;
-                color: WorkbenchStyle.muted;
-                font-size: 12px; wrap: word-wrap;
+
+            // Helpful pale-blue tip strip
+            FlatSurface {
+                height: max(38px, tip-label.preferred-height + 18px);
+                background: UuTheme.pale-blue;
+                outline-color: UuTheme.brand-light-hover;
+                border-radius: UuTheme.radius-control;
+                Image {
+                    x: 12px;
+                    y: (parent.height - self.height) / 2;
+                    width: 18px; height: 18px;
+                    source: UuIcons.toast-info;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+                tip-label := Text {
+                    x: 38px;
+                    y: (parent.height - self.height) / 2;
+                    width: max(0px, parent.width - 50px);
+                    height: self.preferred-height;
+                    text: FeedbackStrings.attachment-hint;
+                    color: UuTheme.text-heading;
+                    font-size: UuTheme.font-caption;
+                    wrap: word-wrap;
+                }
             }
-            if root.status != "": Rectangle {
+
+            // Semantic export result notice (#00B675 success / #FA4B5A error)
+            if root.status != "": FlatSurface {
                 height: result.preferred-height + 24px;
-                background: root.succeeded ? #e9f6ef : #fef2f2;
-                border-radius: UiRadius.control;
+                background: root.succeeded ? UuTheme.privacy-safe-bg : UuTheme.destructive-bg;
+                outline-color: root.succeeded ? #00b67560 : #fa4b5a60;
+                border-radius: UuTheme.radius-control;
+
+                Image {
+                    x: 12px; y: 12px;
+                    width: 18px; height: 18px;
+                    source: root.succeeded ? UuIcons.toast-success : UuIcons.toast-critical;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+
                 result := VerticalLayout {
-                    x: 12px; y: 12px; width: parent.width - 24px;
-                    height: self.preferred-height; padding: 0px; spacing: 6px;
+                    x: 38px; y: 12px;
+                    width: max(0px, parent.width - 50px);
+                    height: self.preferred-height;
+                    padding: 0px;
+                    spacing: 4px;
                     Text {
                         text: root.status;
-                        color: root.succeeded ? WorkbenchStyle.success : #b3261e;
-                        font-size: 12px; wrap: word-wrap;
+                        color: root.succeeded ? UuTheme.good-green : UuTheme.danger;
+                        font-size: UuTheme.font-caption;
+                        font-weight: 600;
+                        wrap: word-wrap;
                         accessible-role: text;
                     }
                     if root.saved-path != "": Text {
-                        text: root.saved-path; color: WorkbenchStyle.muted;
-                        font-size: 11px; wrap: char-wrap;
+                        text: root.saved-path;
+                        color: UuTheme.text-secondary;
+                        font-size: 11px;
+                        wrap: char-wrap;
                     }
                 }
             }
         }
     }
-    footer := VerticalLayout {
-        x: 24px; y: parent.height - self.height - 24px;
-        width: parent.width - 48px; height: self.preferred-height;
-        spacing: 16px;
-        SurfaceSeparator { height: 1px; outline-color: UiSurface.separator; }
+
+    // Two-zone modal lower #F8FBFD footer (modal mode only)
+    if !root.inline-mode: SurfaceSeparator {
+        x: 1px;
+        y: parent.height - root.footer-height - 1px;
+        width: max(0px, parent.width - 2px);
+        outline-color: UuTheme.divider-solid;
+    }
+    if !root.inline-mode: Rectangle {
+        x: 1px;
+        y: parent.height - root.footer-height;
+        width: max(0px, parent.width - 2px);
+        height: root.footer-height - 1px;
+        background: UuTheme.window-canvas;
+        border-bottom-left-radius: 6px;
+        border-bottom-right-radius: 6px;
+
         HorizontalLayout {
+            padding-left: 24px;
+            padding-right: 24px;
+            spacing: 10px;
             alignment: end;
-            SettingsButton {
-                width: max(80px, self.label-width);
-                text: FeedbackStrings.close;
-                primary: true;
-                clicked => { root.close(); }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    text: FeedbackStrings.close;
+                    clicked => { root.close(); }
+                }
             }
         }
     }

@@ -1,24 +1,27 @@
+import { UuTheme } from "theme.slint";
 import { FlatSurface, UiSurface } from "ui_surface.slint";
 import { LineEdit } from "std-widgets.slint";
 import { UiRadius } from "ui_radius.slint";
 import { ControlStyle } from "common.slint";
 
-// Retain the standard editor's selection, clipboard, clear button and input
-// method support. Its frame receives the shared field tint and rounded shape.
+// Retain the standard editor's selection, clipboard, clear button and IME support,
+// wrapped in UU Fluent Light chrome (white surface, rx=4, 2px #0B66DD focus bottom bar).
 export component RoundedLineEdit inherits Rectangle {
     in-out property <string> text;
     in property <string> placeholder-text;
     in property <InputType> input-type: InputType.text;
     in property <bool> enabled: true;
-    in property <length> font-size: 12px;
-    in property <color> normal-outline-color: UiSurface.edge;
+    in property <length> font-size: 13px;
+    in property <color> normal-outline-color: UuTheme.border-solid;
     in property <float> tint-opacity: 1;
-    in property <brush> surrounding-background: white;
+    in property <brush> surrounding-background: UuTheme.surface;
+    in property <bool> error: false;
     callback accepted();
     callback edited();
-    height: 30px;
+    height: 32px;
     border-radius: UiRadius.control;
-    background: white;
+    background: root.enabled ? UuTheme.surface : UuTheme.disabled-fill;
+    animate background { duration: 120ms; easing: ease-out-quad; }
     clip: true;
     forward-focus: editor;
 
@@ -33,16 +36,14 @@ export component RoundedLineEdit inherits Rectangle {
         accepted => { root.accepted(); }
         edited => { root.edited(); }
     }
-    // Fluent's LineEdit paints its own background and exposes no fill override.
-    // A visual-only tint preserves the standard editor and its built-in actions.
     Rectangle {
         width: parent.width; height: parent.height;
         opacity: root.tint-opacity;
         background: !root.enabled ? transparent
             : editor.has-focus ? ControlStyle.input-focus-tint : ControlStyle.input-tint;
     }
-    // The software renderer clips children to rectangular bounds. Mask the
-    // standard editor's corners before drawing the focus outline on top.
+    // Software renderer clips children to rectangular bounds; mask corners before
+    // painting the crisp Fluent border and bottom focus accent.
     Rectangle {
         x: -root.border-radius; y: -root.border-radius;
         width: parent.width + 2 * root.border-radius;
@@ -55,8 +56,33 @@ export component RoundedLineEdit inherits Rectangle {
         width: parent.width; height: parent.height;
         border-radius: root.border-radius;
         clip: true;
-        outline-color: editor.has-focus ? UiSurface.focus : root.normal-outline-color;
-        outline-focused: editor.has-focus;
+        outline-color: root.error ? UuTheme.danger
+            : editor.has-focus ? UuTheme.border-solid : root.normal-outline-color;
+        outline-focused: false;
         background: transparent;
+        animate outline-color { duration: 120ms; easing: ease-out-quad; }
+    }
+    // Signature Windows 11 / UU Fluent idle 1px bottom bevel + center-expanding 2px focus/error bar.
+    if root.enabled: Rectangle {
+        x: 1px;
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 2px);
+        height: 1px;
+        border-radius: 1px;
+        background: UuTheme.border-input-bottom;
+        accessible-role: none;
+    }
+    if root.enabled: Rectangle {
+        private property <bool> accent-active: editor.has-focus || root.error;
+        width: self.accent-active ? max(0px, parent.width - 2px) : 0px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 2px;
+        height: 2px;
+        border-radius: 1px;
+        background: root.error ? UuTheme.danger : UuTheme.brand-hover-solid;
+        opacity: self.accent-active ? 1.0 : 0.0;
+        animate width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate background, opacity { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
     }
 }

@@ -1,23 +1,37 @@
+import { UuTheme } from "theme.slint";
+
 // Flat surfaces share solid outlines in software and GPU renderers.
-// Interaction states use their actual colors, including focus and validation.
+// Mapped onto UuTheme tokens for cohesive UU Fluent Light styling.
 export global UiSurface {
-    out property <color> edge: #d7dfe9;
-    out property <color> hover: #8eabd2;
-    out property <color> focus: #3564e3;
-    out property <color> error: #d65252;
-    out property <color> separator: #e1e7ef;
+    out property <color> edge: UuTheme.border-solid;
+    out property <color> hover: UuTheme.brand-light-hover;
+    out property <color> focus: UuTheme.brand-hover-solid;
+    out property <color> error: UuTheme.danger;
+    out property <color> separator: UuTheme.divider-solid;
 }
 
 export component FlatSurface inherits Rectangle {
     in property <color> outline-color: UiSurface.edge;
     in property <bool> outline-enabled: true;
     in property <bool> outline-focused: false;
+    in property <bool> fluent-bevel: false;
+    in property <color> bevel-color: UuTheme.border-bevel-bottom;
     border-width: !root.outline-enabled ? 0px : root.outline-focused ? 2px : 1px;
     border-color: root.outline-color;
     border-top-left-radius: root.border-radius;
     border-top-right-radius: root.border-radius;
     border-bottom-left-radius: root.border-radius;
     border-bottom-right-radius: root.border-radius;
+
+    // Optional Windows 11 Fluent 1px bottom bevel accent.
+    if root.fluent-bevel && root.outline-enabled && !root.outline-focused: Rectangle {
+        x: min(root.border-radius, 2px);
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 2 * min(root.border-radius, 2px));
+        height: 1px;
+        background: root.bevel-color;
+        accessible-role: none;
+    }
 
     @children
 }

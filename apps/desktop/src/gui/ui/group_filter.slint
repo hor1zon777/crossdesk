@@ -1,7 +1,8 @@
+import { UuTheme } from "theme.slint";
 import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
 import { ScrollView } from "std-widgets.slint";
-import { FontAwesomeIcons, ControlStyle, IconButton } from "common.slint";
+import { FontAwesomeIcons, ControlStyle, ButtonStyle, IconButton } from "common.slint";
 
 // Shared by history and DeskHub; system choices precede the named groups.
 export component GroupFilter inherits FlatSurface {
@@ -14,11 +15,11 @@ export component GroupFilter inherits FlatSurface {
     in property <length> popup-min-width: 0px;
     in property <length> text-size: 12px;
     in property <int> text-weight: 400;
-    in property <color> text-color: #30343b;
-    in property <color> normal-background: ControlStyle.surface;
-    in property <color> normal-outline-color: UiSurface.edge;
-    in property <color> hover-outline-color: UiSurface.hover;
-    in property <color> focus-outline-color: UiSurface.focus;
+    in property <color> text-color: UuTheme.text-heading;
+    in property <color> normal-background: UuTheme.surface;
+    in property <color> normal-outline-color: UuTheme.border-solid;
+    in property <color> hover-outline-color: ButtonStyle.hover-border;
+    in property <color> focus-outline-color: UuTheme.brand-hover-solid;
     in-out property <int> current-index: 0;
     out property <bool> has-focus: trigger-focus.has-focus || popup.is-open;
     out property <bool> has-hover: root.enabled && trigger-touch.has-hover && !popup.is-open;
@@ -28,8 +29,8 @@ export component GroupFilter inherits FlatSurface {
     in property <string> delete-label;
     callback delete-requested(string);
     private property <bool> has-divider: root.system-count > 0 && root.model.length > root.system-count;
-    private property <length> list-height: root.model.length * 26px + (root.has-divider ? 6px : 0px);
-    private property <length> visible-height: min(root.list-height, 162px);
+    private property <length> list-height: root.model.length * 28px + (root.has-divider ? 6px : 0px);
+    private property <length> visible-height: min(root.list-height, 174px);
     // Fluent's scrollbar expands to 14px over the viewport on hover.
     // Leave a 4px gap between its full track and the option rows.
     private property <length> scrollbar-gutter: root.list-height > root.visible-height ? 18px : 0px;
@@ -43,16 +44,17 @@ export component GroupFilter inherits FlatSurface {
     }
 
     width: 155px; height: 28px;
-    background: root.embedded ? (root.enabled && trigger-touch.has-hover ? ControlStyle.hover : transparent)
+    background: root.embedded ? (root.enabled && trigger-touch.has-hover ? UuTheme.hover-fill : transparent)
         : !root.enabled ? ControlStyle.disabled
-        : trigger-touch.pressed || popup.is-open ? ControlStyle.pressed
-        : trigger-touch.has-hover ? ControlStyle.hover : root.normal-background;
+        : trigger-touch.pressed || popup.is-open ? ButtonStyle.pressed
+        : trigger-touch.has-hover ? ButtonStyle.hover : root.normal-background;
     outline-enabled: !root.embedded;
     outline-focused: popup.is-open || trigger-focus.has-focus;
+    fluent-bevel: !root.embedded && root.enabled && !popup.is-open && !trigger-focus.has-focus;
     outline-color: popup.is-open || trigger-focus.has-focus ? root.focus-outline-color
         : trigger-touch.has-hover ? root.hover-outline-color : root.normal-outline-color;
     border-radius: UiRadius.control;
-    animate background, outline-color { duration: 100ms; easing: ease-out; }
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
     forward-focus: trigger-focus;
     accessible-role: combobox;
     accessible-enabled: root.enabled;
@@ -61,10 +63,10 @@ export component GroupFilter inherits FlatSurface {
     accessible-value: root.model[root.current-index];
 
     function reveal-selection() {
-        let top = root.current-index * 26px + (root.has-divider && root.current-index >= root.system-count ? 6px : 0px);
+        let top = root.current-index * 28px + (root.has-divider && root.current-index >= root.system-count ? 6px : 0px);
         if top < -root.scroll-y { root.scroll-y = -top; }
-        if top + 26px > -root.scroll-y + root.visible-height {
-            root.scroll-y = root.visible-height - top - 26px;
+        if top + 28px > -root.scroll-y + root.visible-height {
+            root.scroll-y = root.visible-height - top - 28px;
         }
         root.scroll-y = clamp(root.scroll-y, min(0px, root.visible-height - root.list-height), 0px);
     }
@@ -126,7 +128,7 @@ export component GroupFilter inherits FlatSurface {
             ? (root.embedded ? 26px : 36px) : (root.embedded ? 16px : 20px));
         height: parent.height;
         text: root.model[root.current-index];
-        color: root.enabled ? root.text-color : #92979f;
+        color: root.enabled ? root.text-color : UuTheme.text-muted;
         font-size: root.text-size; font-weight: root.text-weight;
         overflow: elide; vertical-alignment: center;
         accessible-role: none;
@@ -135,10 +137,12 @@ export component GroupFilter inherits FlatSurface {
         x: parent.width - (root.embedded ? 16px : 25px);
         width: root.embedded ? 10px : 16px; height: parent.height;
         text: FontAwesomeIcons.angle-down; font-family: "Font Awesome 6 Free";
-        font-weight: 900; font-size: 10px; color: #858c96;
+        font-weight: 900; font-size: 10px;
+        color: !root.enabled ? UuTheme.text-disabled : popup.is-open ? UuTheme.brand-hover-solid : UuTheme.text-tertiary;
         horizontal-alignment: center; vertical-alignment: center;
         transform-rotation: popup.is-open ? 180deg : 0deg;
-        animate transform-rotation { duration: 140ms; easing: ease-out; }
+        animate transform-rotation { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate color { duration: 120ms; easing: ease-out-quad; }
         accessible-role: none;
     }
     trigger-focus := FocusScope {
@@ -161,9 +165,9 @@ export component GroupFilter inherits FlatSurface {
                 y: (1 - root.popup-progress) * -4px;
                 width: parent.width; height: parent.height;
                 opacity: root.popup-progress;
-                background: white;
+                background: UuTheme.menu-surface;
                 clip: true;
-                outline-color: root.normal-outline-color; border-radius: UiRadius.menu;
+                outline-color: UuTheme.border-solid; border-radius: UiRadius.menu;
                 list := ScrollView {
                     x: 4px; y: 4px; width: parent.width - 8px; height: parent.height - 8px;
                     viewport-width: self.visible-width;
@@ -175,46 +179,60 @@ export component GroupFilter inherits FlatSurface {
                         x: 0px; y: 0px;
                         width: max(0px, list.viewport-width - root.scrollbar-gutter); height: root.list-height;
                         if root.has-divider: SurfaceSeparator {
-                            x: 6px; y: root.system-count * 26px + 3px;
-                            width: parent.width - 12px; height: 1px; outline-color: UiSurface.separator;
+                            x: 6px; y: root.system-count * 28px + 3px;
+                            width: parent.width - 12px; height: 1px; outline-color: UuTheme.divider-solid;
                         }
                         for choice[index] in root.model: Rectangle {
                             private property <bool> renamable: root.rename-label != "" && index >= root.system-count;
                             private property <bool> deletable: root.delete-label != "" && index >= root.system-count;
                             private property <length> actions-width: (self.renamable ? 24px : 0px) + (self.deletable ? 24px : 0px);
-                            y: index * 26px + (root.has-divider && index >= root.system-count ? 6px : 0px);
-                            width: parent.width; height: 26px; border-radius: UiRadius.control;
+                            y: index * 28px + (root.has-divider && index >= root.system-count ? 6px : 0px);
+                            width: parent.width; height: 28px; border-radius: UiRadius.control;
                             background: index == root.current-index
-                                ? (option-touch.pressed ? ControlStyle.selected-pressed : option-touch.has-hover ? ControlStyle.selected-hover : ControlStyle.selected)
-                                : option-touch.pressed ? ControlStyle.pressed : option-touch.has-hover ? ControlStyle.hover : transparent;
-                            animate background { duration: 100ms; easing: ease-out; }
+                                ? (option-touch.pressed ? UuTheme.brand-light-pressed : option-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light)
+                                : option-touch.pressed ? UuTheme.pressed-fill : option-touch.has-hover ? UuTheme.hover-fill : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
                             accessible-role: list-item;
                             accessible-label: choice;
+                            // UU Fluent 3×14 #3A7BFC left active indicator bar
+                            Rectangle {
+                                x: 2px;
+                                y: (parent.height - self.height) / 2;
+                                width: 3px;
+                                height: index == root.current-index ? 14px : 0px;
+                                opacity: index == root.current-index ? 1.0 : 0.0;
+                                border-radius: 1.5px;
+                                background: UuTheme.brand;
+                                animate height, opacity { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                accessible-role: none;
+                            }
                             Text {
-                                x: 8px;
-                                width: max(0px, parent.width - (index == root.current-index ? 30px : 12px) - parent.actions-width);
+                                x: 10px;
+                                width: max(0px, parent.width - (index == root.current-index ? 32px : 14px) - parent.actions-width);
                                 height: parent.height;
-                                text: choice; color: index == root.current-index ? ControlStyle.selected-text : #30343b; font-size: 12px;
+                                text: choice; color: index == root.current-index ? UuTheme.brand-hover-solid : UuTheme.text-heading; font-size: 12px;
                                 font-weight: index == root.current-index ? 600 : 400;
                                 overflow: elide; vertical-alignment: center;
+                                animate color { duration: 120ms; easing: ease-out-quad; }
                                 accessible-role: none;
                             }
                             if index == root.current-index: Text {
                                 x: parent.width - 20px - parent.actions-width; width: 16px; height: parent.height;
                                 text: FontAwesomeIcons.check; font-family: "Font Awesome 6 Free";
-                                font-weight: 900; font-size: 10px; color: ControlStyle.selected-text;
+                                font-weight: 900; font-size: 10px; color: UuTheme.brand;
                                 horizontal-alignment: center; vertical-alignment: center;
                                 accessible-role: none;
                             }
                             option-touch := TouchArea {
+                                mouse-cursor: pointer;
                                 clicked => { root.choose(index); popup.close(); }
                             }
                             if self.renamable: IconButton {
                                 x: parent.width - (parent.deletable ? 48px : 24px);
                                 width: 24px; height: parent.height;
                                 icon: FontAwesomeIcons.pen; icon-size: 11px;
-                                hover-background: index == root.current-index ? ControlStyle.selected-pressed : ControlStyle.hover;
-                                pressed-background: index == root.current-index ? #8ab1e3 : ControlStyle.pressed;
+                                hover-background: index == root.current-index ? UuTheme.brand-light-pressed : UuTheme.hover-fill;
+                                pressed-background: index == root.current-index ? #75a8fa : UuTheme.pressed-fill;
                                 accessible-role: button;
                                 accessible-label: root.rename-label + " " + choice;
                                 accessible-action-default => { self.clicked(); }

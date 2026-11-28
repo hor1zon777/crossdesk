@@ -1,4 +1,10 @@
+import { UuTheme } from "theme.slint";
+import { UiStrings } from "main_types.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { FlatSurface } from "ui_surface.slint";
 import { AboutNavigationRow, AboutStrings } from "about_panel.slint";
+
+enum SponsorPlatform { afdian, kofi, github }
 
 export struct Sponsor {
     name: string,
@@ -19,7 +25,9 @@ export global SponsorDirectory {
 export component SpecialSponsorStrip inherits Rectangle {
     callback open-link(string);
     in property <bool> active: true;
-    min-width: 0px; height: 56px;
+    min-width: 0px;
+    height: 58px;
+    background: transparent;
     clip: true;
 
     private property <length> overflow-width: max(0px, cards.min-width - root.width);
@@ -39,9 +47,12 @@ export component SpecialSponsorStrip inherits Rectangle {
 
     hover := TouchArea {
         cards := HorizontalLayout {
-            x: -root.offset; y: 0px;
-            width: max(root.width, self.min-width); height: root.height;
-            padding: 0px; spacing: 8px;
+            x: -root.offset;
+            y: 0px;
+            width: max(root.width, self.min-width);
+            height: root.height;
+            padding: 0px;
+            spacing: 8px;
             for sponsor in SponsorDirectory.special: AboutNavigationRow {
                 min-width: self.content-width;
                 horizontal-stretch: 1;
@@ -50,6 +61,95 @@ export component SpecialSponsorStrip inherits Rectangle {
                 logo: sponsor.logo;
                 external: true;
                 clicked => { root.open-link(sponsor.url); }
+            }
+        }
+    }
+}
+
+// Keep sponsor labels, order, and sizing consistent across dialogs and inline About.
+export component SponsorshipSection inherits VerticalLayout {
+    in property <bool> show-title: true;
+    callback open-afdian;
+    callback open-kofi;
+    callback open-github;
+    vertical-stretch: 0;
+    spacing: 8px;
+
+    if root.show-title: Text {
+        text: UiStrings.sponsorship-title;
+        color: UuTheme.text-secondary;
+        font-size: UuTheme.font-caption;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        for platform in (GalleryStrings.language == 0
+            ? [SponsorPlatform.afdian, SponsorPlatform.kofi, SponsorPlatform.github]
+            : [SponsorPlatform.kofi, SponsorPlatform.github, SponsorPlatform.afdian]): sponsor-btn := FlatSurface {
+            private property <string> label-text: platform == SponsorPlatform.afdian
+                ? UiStrings.sponsor-via-afdian
+                : platform == SponsorPlatform.kofi ? "Ko-fi" : "GitHub Sponsors";
+            private property <image> logo-image: platform == SponsorPlatform.afdian
+                ? @image-url("icons/sponsors/afdian.png")
+                : platform == SponsorPlatform.kofi
+                    ? @image-url("icons/sponsors/kofi.png")
+                    : @image-url("icons/sponsors/github.svg");
+
+            min-width: sponsor-label-metrics.preferred-width + 48px;
+            preferred-width: self.min-width;
+            horizontal-stretch: 1;
+            height: 36px;
+            border-radius: UuTheme.radius-control;
+            background: sponsor-touch.pressed ? UuTheme.brand-light-pressed
+                : sponsor-touch.has-hover ? UuTheme.brand-light : UuTheme.surface;
+            outline-color: sponsor-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.border;
+            fluent-bevel: !sponsor-touch.has-hover && !sponsor-touch.pressed;
+            animate background, outline-color { duration: 100ms; }
+            accessible-role: button;
+            accessible-label: sponsor-btn.label-text;
+            accessible-action-default => { sponsor-touch.clicked(); }
+
+            HorizontalLayout {
+                padding-left: 10px;
+                padding-right: 10px;
+                spacing: 8px;
+                alignment: center;
+                VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: 18px; height: 18px;
+                        source: sponsor-btn.logo-image;
+                        image-fit: contain;
+                        accessible-role: none;
+                    }
+                }
+                Text {
+                    text: sponsor-btn.label-text;
+                    font-size: UuTheme.font-caption;
+                    font-weight: 600;
+                    color: sponsor-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                    vertical-alignment: center;
+                    overflow: elide;
+                    accessible-role: none;
+                }
+            }
+
+            sponsor-label-metrics := Text {
+                visible: false;
+                text: sponsor-btn.label-text;
+                font-size: UuTheme.font-caption;
+                font-weight: 600;
+            }
+
+            sponsor-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    if platform == SponsorPlatform.afdian { root.open-afdian(); }
+                    else if platform == SponsorPlatform.kofi { root.open-kofi(); }
+                    else { root.open-github(); }
+                }
             }
         }
     }

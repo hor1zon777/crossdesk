@@ -1,0 +1,246 @@
+// CrossDesk UU-Fluent Design System — Tokens, Barlow Numeric Fonts & Icon Registry.
+// Note: Barlow covers Latin + numeric glyphs only (no CJK). Apply UuTheme.font-numeric
+// strictly on Device IDs, verification codes, and numeric telemetry — never as default-font-family.
+import "../assets/fonts/Barlow-Regular.ttf";
+import "../assets/fonts/Barlow-SemiBold.ttf";
+
+export global UuTheme {
+    // ── Brand & Accents ──
+    out property <color> brand: #3a7bfc;
+    out property <color> brand-hover: #3a7bfccc;         // 80% alpha
+    out property <color> brand-hover-solid: #0b66dd;     // focus underline / links
+    out property <color> brand-link-hover: #275bd6;      // CTA hover alt
+    out property <color> brand-pressed: #3a7bfca6;       // 65% alpha
+    out property <color> brand-pressed-solid: #1740b0;
+    out property <color> brand-gradient-end: #5d9eff;
+    out property <color> brand-light: #deeaff;           // tonal fill & active sidebar pill
+    out property <color> brand-light-hover: #b5d3ff;
+    out property <color> brand-light-pressed: #8cb8ff;
+    out property <color> pale-blue: #def0ff;             // info banner tint
+
+    // ── Surfaces & Backgrounds ──
+    out property <color> window-canvas: #f8fbfd;         // Main window & modal footer
+    out property <color> titlebar-bg: #f0f5f8;           // 48px / 40px top titlebar
+    out property <color> panel-bg: #f1f4f9;              // Grouped subtle surface
+    out property <color> surface: #ffffff;               // Cards, inputs, modal body
+    out property <color> surface-elevated: #fffffff5;    // Secondary button fill (96%)
+    out property <color> surface-subtle: #f9fbfd;        // Transfer list / table container
+    out property <color> menu-surface: #fafafaee;        // Frosted floating menus (~94-98%)
+    out property <color> input-idle: #f1f3f6;            // ComboBox / chip idle fill
+    out property <color> hover-fill: #0000000d;          // 5% black subtle item hover
+    out property <color> card-hover: #f9f9f999;          // 60% soft card hover
+    out property <color> inset-fill: #00000005;          // 2% recessed fill
+    out property <color> pressed-fill: #dadada4d;        // 30% pressed neutral
+    out property <color> disabled-fill: #dadada4d;       // 30% disabled control
+    out property <color> disabled-primary: #aaaaaab3;    // 70% disabled primary CTA
+    out property <color> scrim: #040b1852;               // Modal backdrop scrim
+
+    // ── Text Hierarchy ──
+    out property <color> text-heading: #040b18;          // Deep navy-black headings & icons
+    out property <color> text-primary: #000000e6;        // 90% black standard UI text
+    out property <color> text-secondary: #606266;        // Descriptions, headers, captions
+    out property <color> text-tertiary: #00000073;       // 45% subtle captions / chevrons
+    out property <color> text-muted: #8a8d91;            // Placeholders, disabled, offline
+    out property <color> text-disabled: #b0b3b8;
+    out property <color> text-inverse: #ffffff;
+    out property <color> text-inverse-muted: #ffffffcc;
+
+    // ── Borders & Dividers ──
+    out property <color> border: #00000018;              // ~9.4% hairline (cards, inputs)
+    out property <color> border-subtle: #0000000f;       // ~6% floating menu border
+    out property <color> border-solid: #e0e4ea;          // Solid card/popup border
+    out property <color> border-bevel-bottom: #0000002e; // ~18% subtle Fluent button bottom bevel
+    out property <color> border-input-bottom: #878787;   // Fluent input bottom edge
+    out property <color> border-modal: #75757573;        // 45% outer modal border
+    out property <color> divider: #00000017;             // 1px section separator
+    out property <color> divider-solid: #e9ecf1;         // Table column divider
+
+    // ── Semantic Status & Banners ──
+    out property <color> online-mint: #0effaf;           // Dot on dark #040b18 pill
+    out property <color> online-green: #33dd36;          // Sidebar online dot / upgrade icon
+    out property <color> good-green: #00b675;            // Strong signal / transfer ok
+    out property <color> privacy-safe-bg: #ccf0e3;
+    out property <color> privacy-warn-bg: #fef0e0;
+    out property <color> warn-orange: #e57c00;
+    out property <color> occupied-yellow: #ffec42;
+    out property <color> danger: #fa4b5a;
+    out property <color> destructive: #c94032;           // Quit control / remove device
+    out property <color> destructive-hover: #b33427;
+    out property <color> destructive-bg: #fdecea;
+    out property <color> close-hover: #e71023;           // Window close hover
+    out property <color> close-pressed: #f2717b;
+    out property <color> dialog-close-hover: #c42b1c;
+    out property <color> banner-controlled-start: #318aff;
+    out property <color> banner-controlled-end: #4d9aff;
+    out property <color> banner-offline-start: #ff5667;
+    out property <color> banner-offline-end: #ff6f7e;
+
+    // ── Typography ──
+    out property <string> font-numeric: "Barlow";
+    out property <length> font-micro: 10px;
+    out property <length> font-caption: 12px;
+    out property <length> font-secondary: 13px;
+    out property <length> font-body: 14px;
+    out property <length> font-title: 16px;
+    out property <length> font-hero: 20px;
+
+    // ── Radii ──
+    out property <length> radius-xs: 3px;                // Checkbox, menu item hover
+    out property <length> radius-control: 4px;           // Universal buttons, inputs, cards
+    out property <length> radius-preview: 6px;           // Hero desktop preview card
+    out property <length> radius-modal: 7px;             // Modals, floating menus
+    out property <length> radius-popup: 8px;             // Dropdowns, toasts, floating ball
+    out property <length> radius-pill: 12px;             // Status pills, switches
+
+    // ── Layout Metrics ──
+    out property <length> titlebar-height: 48px;
+    out property <length> sidebar-width: 240px;
+    out property <length> sidebar-item-height: 36px;
+    out property <length> workspace-margin: 40px;        // 680px - 80px = 600px column
+    out property <length> column-width: 600px;
+    out property <length> card-gap: 4px;
+    out property <length> section-gap: 16px;
+    out property <length> modal-width: 448px;
+}
+
+export global UuIcons {
+    // ── Device OS Icons (20×20 Sidebar) ──
+    out property <image> os-windows-online-20: @image-url("icons/uu/os_windows_online_20.svg");
+    out property <image> os-windows-offline-20: @image-url("icons/uu/os_windows_offline_20.svg");
+    out property <image> os-macos-online-20: @image-url("icons/uu/os_macos_online_20.svg");
+    out property <image> os-macos-offline-20: @image-url("icons/uu/os_macos_offline_20.svg");
+    out property <image> os-linux-online-20: @image-url("icons/uu/os_linux_online_20.svg");
+    out property <image> os-linux-offline-20: @image-url("icons/uu/os_linux_offline_20.svg");
+    out property <image> os-android-online-20: @image-url("icons/uu/os_android_online_20.svg");
+    out property <image> os-android-offline-20: @image-url("icons/uu/os_android_offline_20.svg");
+    out property <image> os-ios-online-20: @image-url("icons/uu/os_ios_online_20.svg");
+    out property <image> os-ios-offline-20: @image-url("icons/uu/os_ios_offline_20.svg");
+    out property <image> os-harmonyos-online-20: @image-url("icons/uu/os_harmonyos_online_20.svg");
+    out property <image> os-harmonyos-offline-20: @image-url("icons/uu/os_harmonyos_offline_20.svg");
+
+    // ── Device OS Icons (32×32 Cards & Headers) ──
+    out property <image> os-windows-online-32: @image-url("icons/uu/os_windows_online_32.svg");
+    out property <image> os-windows-offline-32: @image-url("icons/uu/os_windows_offline_32.svg");
+    out property <image> os-macos-online-32: @image-url("icons/uu/os_macos_online_32.svg");
+    out property <image> os-macos-offline-32: @image-url("icons/uu/os_macos_offline_32.svg");
+    out property <image> os-linux-online-32: @image-url("icons/uu/os_linux_online_32.svg");
+    out property <image> os-linux-offline-32: @image-url("icons/uu/os_linux_offline_32.svg");
+    out property <image> os-android-online-32: @image-url("icons/uu/os_android_online_32.svg");
+    out property <image> os-android-offline-32: @image-url("icons/uu/os_android_offline_32.svg");
+    out property <image> os-ios-online-32: @image-url("icons/uu/os_ios_online_32.svg");
+    out property <image> os-ios-offline-32: @image-url("icons/uu/os_ios_offline_32.svg");
+    out property <image> os-harmonyos-online-32: @image-url("icons/uu/os_harmonyos_online_32.svg");
+    out property <image> os-harmonyos-offline-32: @image-url("icons/uu/os_harmonyos_offline_32.svg");
+
+    // ── Navigation & Utility Icons (20×20) ──
+    out property <image> nav-remote-assist: @image-url("icons/uu/nav_remote_assist.svg");
+    out property <image> nav-remote-assist-active: @image-url("icons/uu/nav_remote_assist_active.svg");
+    out property <image> nav-all-devices: @image-url("icons/uu/nav_all_devices.svg");
+    out property <image> nav-all-devices-active: @image-url("icons/uu/nav_all_devices_active.svg");
+    out property <image> nav-deskhub: @image-url("icons/uu/nav_deskhub.svg");
+    out property <image> nav-deskhub-active: @image-url("icons/uu/nav_deskhub_active.svg");
+    out property <image> nav-favorites: @image-url("icons/uu/nav_favorites.svg");
+    out property <image> nav-favorites-active: @image-url("icons/uu/nav_favorites_active.svg");
+    out property <image> nav-messages: @image-url("icons/uu/nav_messages.svg");
+    out property <image> nav-messages-active: @image-url("icons/uu/nav_messages_active.svg");
+    out property <image> nav-settings: @image-url("icons/uu/nav_settings.svg");
+    out property <image> nav-settings-active: @image-url("icons/uu/nav_settings_active.svg");
+    out property <image> nav-about: @image-url("icons/uu/nav_about.svg");
+    out property <image> nav-about-active: @image-url("icons/uu/nav_about_active.svg");
+    out property <image> nav-refresh: @image-url("icons/uu/nav_refresh.svg");
+    out property <image> nav-more: @image-url("icons/uu/nav_more.svg");
+
+    // ── Status Dots (8×8 / 10×10) ──
+    out property <image> status-dot-online: @image-url("icons/uu/status_dot_online.svg");
+    out property <image> status-dot-neon: @image-url("icons/uu/status_dot_neon.svg");
+    out property <image> status-dot-offline: @image-url("icons/uu/status_dot_offline.svg");
+    out property <image> status-dot-occupied: @image-url("icons/uu/status_dot_occupied.svg");
+
+    // ── Remote Session & Floating Control Icons (16×16 / 20×20 / 24×24) ──
+    out property <image> session-ball-mark: @image-url("icons/uu/session_ball_mark.svg");
+    out property <image> signal-strong: @image-url("icons/uu/signal_strong.svg");
+    out property <image> signal-mid: @image-url("icons/uu/signal_mid.svg");
+    out property <image> signal-weak: @image-url("icons/uu/signal_weak.svg");
+    out property <image> privacy-safe: @image-url("icons/uu/privacy_safe.svg");
+    out property <image> privacy-warn: @image-url("icons/uu/privacy_warn.svg");
+    out property <image> session-display: @image-url("icons/uu/session_display.svg");
+    out property <image> session-fullscreen: @image-url("icons/uu/session_fullscreen.svg");
+    out property <image> session-fullscreen-exit: @image-url("icons/uu/session_fullscreen_exit.svg");
+    out property <image> session-volume-on: @image-url("icons/uu/session_volume_on.svg");
+    out property <image> session-volume-off: @image-url("icons/uu/session_volume_off.svg");
+    out property <image> session-keyboard: @image-url("icons/uu/session_keyboard.svg");
+    out property <image> session-file-transfer: @image-url("icons/uu/session_file_transfer.svg");
+    out property <image> session-pin: @image-url("icons/uu/session_pin.svg");
+    out property <image> session-disconnect: @image-url("icons/uu/session_disconnect.svg");
+
+    // ── File Browser & Transfer Queue Icons (22×22 / 16×16) ──
+    out property <image> file-folder: @image-url("icons/uu/file_folder.svg");
+    out property <image> file-image: @image-url("icons/uu/file_image.svg");
+    out property <image> file-doc: @image-url("icons/uu/file_doc.svg");
+    out property <image> file-archive-pdf: @image-url("icons/uu/file_archive_pdf.svg");
+    out property <image> file-audio-video: @image-url("icons/uu/file_audio_video.svg");
+    out property <image> file-generic: @image-url("icons/uu/file_generic.svg");
+    out property <image> transfer-upload: @image-url("icons/uu/transfer_upload.svg");
+    out property <image> transfer-download: @image-url("icons/uu/transfer_download.svg");
+    out property <image> transfer-failed: @image-url("icons/uu/transfer_failed.svg");
+    out property <image> transfer-paused: @image-url("icons/uu/transfer_paused.svg");
+
+    // ── Semantic Toast Icons (24×24) ──
+    out property <image> toast-info: @image-url("icons/uu/toast_info.svg");
+    out property <image> toast-warning: @image-url("icons/uu/toast_warning.svg");
+    out property <image> toast-critical: @image-url("icons/uu/toast_critical.svg");
+    out property <image> toast-success: @image-url("icons/uu/toast_success.svg");
+
+    // ── Desktop Preview Fallback Wallpaper (600×292) ──
+    out property <image> desktop-preview-fallback: @image-url("icons/uu/desktop_preview_fallback.svg");
+
+    // ── Pure Helper Functions ──
+    public pure function os-icon-20(platform: string, online: bool) -> image {
+        if platform == "macos" { return online ? self.os-macos-online-20 : self.os-macos-offline-20; }
+        if platform == "linux" { return online ? self.os-linux-online-20 : self.os-linux-offline-20; }
+        if platform == "android" { return online ? self.os-android-online-20 : self.os-android-offline-20; }
+        if platform == "ios" { return online ? self.os-ios-online-20 : self.os-ios-offline-20; }
+        if platform == "harmony" || platform == "harmonyos" {
+            return online ? self.os-harmonyos-online-20 : self.os-harmonyos-offline-20;
+        }
+        return online ? self.os-windows-online-20 : self.os-windows-offline-20;
+    }
+
+    public pure function os-icon-32(platform: string, online: bool) -> image {
+        if platform == "macos" { return online ? self.os-macos-online-32 : self.os-macos-offline-32; }
+        if platform == "linux" { return online ? self.os-linux-online-32 : self.os-linux-offline-32; }
+        if platform == "android" { return online ? self.os-android-online-32 : self.os-android-offline-32; }
+        if platform == "ios" { return online ? self.os-ios-online-32 : self.os-ios-offline-32; }
+        if platform == "harmony" || platform == "harmonyos" {
+            return online ? self.os-harmonyos-online-32 : self.os-harmonyos-offline-32;
+        }
+        return online ? self.os-windows-online-32 : self.os-windows-offline-32;
+    }
+
+    // level: 2+ = strong (green), 1 = mid (orange), 0 = weak (red)
+    public pure function signal-icon(level: int) -> image {
+        if level >= 2 { return self.signal-strong; }
+        if level == 1 { return self.signal-mid; }
+        return self.signal-weak;
+    }
+
+    public pure function privacy-icon(active: bool) -> image {
+        return active ? self.privacy-safe : self.privacy-warn;
+    }
+
+    // kind: "image" | "doc" | "archive" | "pdf" | "media" | "audio" | "video" | ""
+    public pure function file-icon(kind: string, is-dir: bool) -> image {
+        if is-dir { return self.file-folder; }
+        if kind == "image" { return self.file-image; }
+        if kind == "doc" { return self.file-doc; }
+        if kind == "archive" || kind == "pdf" { return self.file-archive-pdf; }
+        if kind == "media" || kind == "audio" || kind == "video" { return self.file-audio-video; }
+        return self.file-generic;
+    }
+
+    public pure function transfer-icon(receiving: bool, failed: bool, paused: bool) -> image {
+        if failed { return self.transfer-failed; }
+        if paused { return self.transfer-paused; }
+        return receiving ? self.transfer-download : self.transfer-upload;
+    }
+}

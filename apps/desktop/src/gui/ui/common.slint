@@ -1,3 +1,4 @@
+import { UuTheme } from "theme.slint";
 import { FlatSurface, UiSurface } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
 
@@ -38,14 +39,16 @@ export component HoverTooltip inherits Rectangle {
     in property <TextWrap> wrap: word-wrap;
     width: min(root.available-width, measure.preferred-width + 16px);
     height: contents.preferred-height + 12px;
-    background: #30343bf5;
+    background: #fffffffa;
+    border-width: 1px;
+    border-color: #00000024;
     border-radius: UiRadius.control;
     measure := Text {
-        visible: false; text: root.text; font-size: ImGuiFontStyle.body;
+        visible: false; text: root.text; font-size: UuTheme.font-caption;
     }
     contents := Text {
         x: 8px; y: 6px; width: parent.width - 16px;
-        text: root.text; color: white; font-size: ImGuiFontStyle.body;
+        text: root.text; color: UuTheme.text-heading; font-size: UuTheme.font-caption;
         wrap: root.wrap; overflow: root.wrap == TextWrap.no-wrap ? elide : clip;
     }
 }
@@ -54,41 +57,40 @@ export global FloatingBarStyle {
     out property <length> corner-radius: UiRadius.menu;
 }
 
-// Fields and selection controls share a muted fill.
+// Fields and selection controls mapped onto UU Fluent Light tokens.
 export global ControlStyle {
-    out property <color> surface: #dce6f3;
-    out property <color> hover: #cedef1;
-    out property <color> pressed: #bfd2ec;
-    out property <color> selected: #bcd4f7;
-    out property <color> selected-hover: #adcaf1;
-    out property <color> selected-pressed: #99bce8;
-    out property <color> selected-text: #1d4e9e;
-    out property <color> disabled: #f0f2f5;
-    out property <color> icon: #52657f;
-    out property <color> input-surface: #dee7f2;
-    out property <color> input-focused: #e5ecf5;
-    out property <color> input-placeholder: #566a84;
-    // These tints over white match the field fills for standard LineEdit.
-    out property <color> input-tint: #235eaa26;
-    out property <color> input-focus-tint: #235eaa1e;
+    out property <color> surface: UuTheme.input-idle;
+    out property <color> hover: #e8eef5;
+    out property <color> pressed: #dce3ec;
+    out property <color> selected: UuTheme.brand-light;
+    out property <color> selected-hover: UuTheme.brand-light-hover;
+    out property <color> selected-pressed: UuTheme.brand-light-pressed;
+    out property <color> selected-text: UuTheme.brand-hover-solid;
+    out property <color> disabled: UuTheme.disabled-fill;
+    out property <color> icon: UuTheme.text-secondary;
+    out property <color> input-surface: UuTheme.surface;
+    out property <color> input-focused: UuTheme.surface;
+    out property <color> input-placeholder: UuTheme.text-muted;
+    // Neutralized tints keep legacy LineEdit fields crisp white on Fluent Light.
+    out property <color> input-tint: transparent;
+    out property <color> input-focus-tint: transparent;
 }
 
-// Action buttons use a light surface and a crisp edge, distinct from fields.
+// Action buttons use crisp Fluent Light surfaces and #3A7BFC primary accents.
 export global ButtonStyle {
-    out property <color> surface: #ffffff;
-    out property <color> hover: #f0f5ff;
-    out property <color> pressed: #dfe9fa;
-    out property <color> border: #b8c7db;
-    out property <color> hover-border: #7e9fd1;
-    out property <color> pressed-border: #6488bf;
-    out property <color> disabled-border: #dce2eb;
-    out property <color> selected: #3564e3;
-    out property <color> selected-hover: #4574f0;
-    out property <color> selected-pressed: #254cc0;
+    out property <color> surface: UuTheme.surface-elevated;
+    out property <color> hover: #f5f8fc;
+    out property <color> pressed: #ebeef2;
+    out property <color> border: UuTheme.border-solid;
+    out property <color> hover-border: #c5cedb;
+    out property <color> pressed-border: #aeb9c9;
+    out property <color> disabled-border: UuTheme.divider-solid;
+    out property <color> selected: UuTheme.brand;
+    out property <color> selected-hover: UuTheme.brand-link-hover;
+    out property <color> selected-pressed: UuTheme.brand-pressed-solid;
 }
 
-// ImGui loads a 32px font atlas and applies per-window font scales. These
-// logical sizes reproduce those visual tiers on Slint's HiDPI renderer.
+// Retained logical font tiers for backward compatibility across legacy screens.
 export global ImGuiFontStyle {
     out property <length> base: 12px;
     out property <length> section-title: 18px;
@@ -99,8 +101,7 @@ export global ImGuiFontStyle {
     out property <length> small: 10px;
 }
 
-// Font Awesome 6 Free Solid glyphs used by the legacy ImGui client. The font
-// data is registered for every Slint window by GuiApplication before show().
+// Font Awesome 6 Free Solid glyphs registered for every Slint window by GuiApplication.
 export global FontAwesomeIcons {
     out property <string> angle-down: "\u{f107}";
     out property <string> angle-left: "\u{f104}";
@@ -147,63 +148,69 @@ export component IconButton inherits Rectangle {
     in property <length> icon-size: 16px;
     in property <color> icon-color: ControlStyle.icon;
     in property <color> normal-background: transparent;
-    in property <color> hover-background: ControlStyle.hover;
-    in property <color> pressed-background: ControlStyle.pressed;
+    in property <color> hover-background: UuTheme.hover-fill;
+    in property <color> pressed-background: UuTheme.pressed-fill;
     in property <bool> slashed: false;
     callback clicked;
 
     width: 30px;
     height: 30px;
-    background: touch.pressed ? (danger ? #d92d20 : root.pressed-background)
-                              : touch.has-hover ? (danger ? #f04438 : root.hover-background)
+    background: touch.pressed ? (danger ? UuTheme.destructive-hover : root.pressed-background)
+                              : touch.has-hover ? (danger ? UuTheme.destructive : root.hover-background)
                                                 : root.normal-background;
     border-radius: UiRadius.control;
     opacity: root.enabled ? 1 : 0.4;
+    animate background, opacity { duration: 120ms; easing: ease-out-quad; }
 
     Text {
         text: root.icon;
         color: touch.has-hover && root.danger ? white : root.icon-color;
+        opacity: touch.pressed ? 0.82 : 1.0;
         font-family: "Font Awesome 6 Free";
         font-weight: 900;
         font-size: root.icon-size;
         horizontal-alignment: center;
         vertical-alignment: center;
+        animate color, opacity { duration: 120ms; easing: ease-out-quad; }
     }
 
     if root.slashed: Text {
         text: "／";
         color: touch.has-hover && root.danger ? white : root.icon-color;
+        opacity: touch.pressed ? 0.82 : 1.0;
         font-size: root.icon-size + 7px;
         font-weight: 700;
         horizontal-alignment: center;
         vertical-alignment: center;
+        animate color, opacity { duration: 120ms; easing: ease-out-quad; }
     }
 
     touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 
     if touch.has-hover && root.tooltip != "": Rectangle {
         x: min(root.width - self.width, 0px);
-        y: root.tooltip-above ? -self.height - 3px : root.height + 3px;
-        width: tip.preferred-width + 12px;
+        y: root.tooltip-above ? -self.height - 4px : root.height + 4px;
+        width: tip.preferred-width + 14px;
         height: 24px;
-        background: #22252be8;
+        background: #fffffffa;
+        border-width: 1px;
+        border-color: #00000024;
         border-radius: UiRadius.control;
         z: 20;
         tip := Text {
             text: root.tooltip;
-            color: white;
-            font-size: ImGuiFontStyle.small;
+            color: UuTheme.text-heading;
+            font-size: 11px;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
     }
 }
 
-// Retained for non-font artwork. UI action icons use IconButton so the Slint
-// and ImGui clients share Font Awesome's glyph geometry.
 export component ImageButton inherits Rectangle {
     in property <image> icon;
     in property <string> tooltip;
@@ -214,10 +221,11 @@ export component ImageButton inherits Rectangle {
 
     width: 30px;
     height: 30px;
-    background: touch.pressed ? (danger ? #d92d20 : ControlStyle.pressed)
-                              : touch.has-hover ? (danger ? #f04438 : ControlStyle.hover)
+    background: touch.pressed ? (danger ? UuTheme.destructive-hover : UuTheme.pressed-fill)
+                              : touch.has-hover ? (danger ? UuTheme.destructive : UuTheme.hover-fill)
                                                 : transparent;
     border-radius: UiRadius.control;
+    animate background { duration: 120ms; easing: ease-out-quad; }
 
     Image {
         x: (parent.width - self.width) / 2;
@@ -226,24 +234,29 @@ export component ImageButton inherits Rectangle {
         height: root.icon-height;
         source: root.icon;
         image-fit: contain;
+        opacity: touch.pressed ? 0.82 : 1.0;
+        animate opacity { duration: 100ms; easing: ease-out-quad; }
     }
 
     touch := TouchArea {
+        mouse-cursor: pointer;
         clicked => { root.clicked(); }
     }
 
     if touch.has-hover && root.tooltip != "": Rectangle {
         x: min(root.width - self.width, 0px);
-        y: root.height + 3px;
-        width: tip.preferred-width + 12px;
+        y: root.height + 4px;
+        width: tip.preferred-width + 14px;
         height: 24px;
-        background: #22252be8;
+        background: #fffffffa;
+        border-width: 1px;
+        border-color: #00000024;
         border-radius: UiRadius.control;
         z: 20;
         tip := Text {
             text: root.tooltip;
-            color: white;
-            font-size: ImGuiFontStyle.small;
+            color: UuTheme.text-heading;
+            font-size: 11px;
             horizontal-alignment: center;
             vertical-alignment: center;
         }
@@ -252,7 +265,7 @@ export component ImageButton inherits Rectangle {
 
 export component CompactComboBox inherits FlatSurface {
     in property <[string]> model;
-    in property <length> maximum-popup-height: root.model.length * 23px + 8px;
+    in property <length> maximum-popup-height: root.model.length * 26px + 8px;
     in-out property <int> current-index: 0;
     in property <bool> enabled: true;
     in property <bool> subtle: false;
@@ -275,7 +288,7 @@ export component CompactComboBox inherits FlatSurface {
     }
 
     animate popup-progress {
-        duration: 160ms;
+        duration: 150ms;
         easing: ease-out;
         enabled: root.popup-animation-enabled;
     }
@@ -286,12 +299,13 @@ export component CompactComboBox inherits FlatSurface {
         : combo-touch.pressed ? ButtonStyle.pressed
         : combo-popup.is-open || combo-touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface;
     outline-focused: root.enabled && combo-popup.is-open;
+    fluent-bevel: root.enabled && !combo-popup.is-open;
     outline-color: !root.enabled ? ButtonStyle.disabled-border
         : combo-popup.is-open ? UiSurface.focus
         : combo-touch.pressed ? ButtonStyle.pressed-border
         : combo-touch.has-hover ? root.hover-outline-color : root.normal-outline-color;
     border-radius: UiRadius.control;
-    animate background, outline-color { duration: 120ms; }
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
     accessible-role: combobox;
     accessible-enabled: root.enabled;
     accessible-expandable: true;
@@ -300,26 +314,28 @@ export component CompactComboBox inherits FlatSurface {
 
     Text {
         x: root.subtle ? 10px : 8px;
-        width: parent.width - self.x - (root.show-arrow ? 28px : self.x);
+        width: parent.width - self.x - (root.show-arrow ? 26px : self.x);
         height: parent.height;
         text: root.model[root.current-index];
-        color: root.enabled ? #202124 : #8b8f95;
+        color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
         font-size: root.subtle ? 12px : ImGuiFontStyle.body;
         overflow: elide;
         vertical-alignment: center;
+        animate color { duration: 120ms; easing: ease-out-quad; }
         accessible-role: none;
     }
     if root.show-arrow: Text {
-        x: parent.width - 26px;
-        width: 18px; height: parent.height;
+        x: parent.width - 24px;
+        width: 16px; height: parent.height;
         // Switch glyphs so the software renderer also shows the open state.
         text: combo-popup.is-open ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
-        color: !root.enabled ? #98a2b3 : combo-popup.is-open ? UiSurface.focus : ControlStyle.icon;
+        color: !root.enabled ? UuTheme.text-disabled : combo-popup.is-open ? UuTheme.brand-hover-solid : UuTheme.text-tertiary;
         font-family: "Font Awesome 6 Free";
         font-weight: 900;
         font-size: 10px;
         horizontal-alignment: center;
         vertical-alignment: center;
+        animate color { duration: 120ms; easing: ease-out-quad; }
         accessible-role: none;
     }
     combo-touch := TouchArea {
@@ -350,18 +366,18 @@ export component CompactComboBox inherits FlatSurface {
         x: 0px;
         y: root.height + 4px;
         width: root.width;
-        height: min(root.maximum-popup-height, root.model.length * 23px + 8px);
+        height: min(root.maximum-popup-height, root.model.length * 26px + 8px);
         close-policy: close-on-click-outside;
 
         FlatSurface {
             // Keep the reveal anchored to the popup's top edge while the
             // content settles downward into its final position.
-            y: (1.0 - root.popup-progress) * -8px;
+            y: (1.0 - root.popup-progress) * -6px;
             width: parent.width;
             height: parent.height * root.popup-progress;
             opacity: root.popup-progress;
-            background: white;
-            outline-color: root.normal-outline-color;
+            background: UuTheme.menu-surface;
+            outline-color: UuTheme.border-solid;
             border-radius: UiRadius.menu;
             clip: true;
             Flickable {
@@ -369,24 +385,36 @@ export component CompactComboBox inherits FlatSurface {
                 width: parent.width - 8px;
                 height: max(0px, parent.height - 8px);
                 viewport-width: self.width;
-                viewport-height: root.model.length * 23px;
+                viewport-height: root.model.length * 26px;
                 for choice[index] in root.model: Rectangle {
-                    y: index * 23px;
+                    y: index * 26px;
                     width: parent.width;
-                    height: 23px;
+                    height: 26px;
                     border-radius: UiRadius.control;
                     background: index == root.current-index
-                        ? (option-touch.pressed ? ButtonStyle.pressed : ButtonStyle.hover)
-                        : option-touch.pressed ? ButtonStyle.pressed : option-touch.has-hover ? ButtonStyle.hover : white;
+                        ? (option-touch.pressed ? UuTheme.brand-light-pressed : option-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light)
+                        : option-touch.pressed ? UuTheme.pressed-fill : option-touch.has-hover ? UuTheme.hover-fill : transparent;
+                    animate background { duration: 120ms; easing: ease-out-quad; }
+                    Rectangle {
+                        x: 2px;
+                        y: (parent.height - self.height) / 2;
+                        width: 3px;
+                        height: index == root.current-index ? 14px : 0px;
+                        opacity: index == root.current-index ? 1.0 : 0.0;
+                        border-radius: 1.5px;
+                        background: UuTheme.brand;
+                        animate height, opacity { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                    }
                     Text {
-                        x: 6px; width: parent.width - 28px; height: parent.height; text: choice;
-                        color: index == root.current-index ? ControlStyle.selected-text : #202124;
+                        x: 10px; width: max(0px, parent.width - 30px); height: parent.height; text: choice;
+                        color: index == root.current-index ? UuTheme.brand-hover-solid : UuTheme.text-heading;
                         font-weight: index == root.current-index ? 600 : 400;
                         font-size: root.subtle ? 12px : ImGuiFontStyle.body; overflow: elide; vertical-alignment: center;
+                        animate color { duration: 120ms; easing: ease-out-quad; }
                     }
                     if index == root.current-index: Text {
-                        x: parent.width - 20px; width: 14px; height: parent.height;
-                        text: FontAwesomeIcons.check; color: UiSurface.focus;
+                        x: parent.width - 19px; width: 14px; height: parent.height;
+                        text: FontAwesomeIcons.check; color: UuTheme.brand;
                         font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 10px;
                         horizontal-alignment: center; vertical-alignment: center;
                         accessible-role: none;
@@ -412,7 +440,7 @@ export component CompactComboBox inherits FlatSurface {
                 height: parent.height;
                 background: transparent;
                 clip: true;
-                outline-color: root.normal-outline-color;
+                outline-color: UuTheme.border-solid;
                 border-radius: UiRadius.menu;
                 z: 2;
             }
@@ -426,22 +454,28 @@ export component ImGuiCheckBox inherits FlatSurface {
 
     width: 21px;
     height: 21px;
-    background: !root.enabled ? ControlStyle.disabled
-        : root.checked ? (check-touch.pressed ? #254cc0 : check-touch.has-hover ? #4574f0 : #3564e3)
-        : check-touch.pressed ? ControlStyle.pressed : check-touch.has-hover ? ControlStyle.hover : ControlStyle.surface;
-    outline-color: check-touch.has-hover && root.enabled ? UiSurface.focus : UiSurface.edge;
-    border-radius: 4px;
-    if root.checked: Text {
+    background: !root.enabled ? UuTheme.disabled-fill
+        : root.checked ? (check-touch.pressed ? UuTheme.brand-pressed-solid : check-touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand)
+        : check-touch.pressed ? UuTheme.pressed-fill : check-touch.has-hover ? UuTheme.input-idle : UuTheme.surface;
+    outline-enabled: !root.checked || !root.enabled;
+    outline-color: !root.enabled ? UuTheme.divider-solid
+        : check-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-muted;
+    border-radius: UuTheme.radius-xs;
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
+    Text {
         text: FontAwesomeIcons.check;
-        color: root.enabled ? white : #8b8f95;
+        color: root.enabled ? white : UuTheme.text-muted;
+        opacity: root.checked ? (check-touch.pressed ? 0.8 : 1.0) : 0.0;
         font-family: "Font Awesome 6 Free";
         font-weight: 900;
-        font-size: 16px;
+        font-size: 12px;
         horizontal-alignment: center;
         vertical-alignment: center;
+        animate opacity, color { duration: 130ms; easing: ease-out-quad; }
     }
     check-touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: pointer;
         clicked => { root.checked = !root.checked; }
     }
 }
@@ -451,21 +485,29 @@ export component MiniToggleSwitch inherits Rectangle {
     in property <bool> enabled: true;
     callback toggled(bool);
 
-    width: 29px;
+    width: 30px;
     height: 16px;
-    background: !root.enabled ? (root.checked ? #6e9ddacc : #9a9a9acc)
-              : root.checked ? #2463c7 : #9a9a9a;
+    background: !root.enabled ? (root.checked ? UuTheme.brand-light-hover : UuTheme.input-idle)
+              : root.checked ? (touch.pressed ? UuTheme.brand-pressed-solid : touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand)
+              : (touch.pressed ? UuTheme.pressed-fill : touch.has-hover ? UuTheme.input-idle : UuTheme.surface);
+    border-width: root.checked ? 0px : 1px;
+    border-color: root.enabled ? (touch.has-hover ? UuTheme.text-secondary : UuTheme.text-muted) : UuTheme.divider-solid;
     border-radius: 8px;
+    animate background, border-color { duration: 130ms; easing: ease-out-quad; }
     Rectangle {
-        x: root.checked ? parent.width - self.width - 2px : 2px;
-        y: 2px;
-        width: 12px;
-        height: 12px;
-        border-radius: 6px;
-        background: white;
+        x: root.checked ? parent.width - self.width - 3px : 3px;
+        y: (parent.height - self.height) / 2;
+        width: root.enabled && touch.pressed ? 12px
+            : root.enabled && touch.has-hover ? 11px : 10px;
+        height: root.enabled && touch.has-hover && !touch.pressed ? 11px : 10px;
+        border-radius: self.height / 2;
+        background: root.checked ? white : (root.enabled ? UuTheme.text-secondary : UuTheme.text-disabled);
+        animate x { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate width, height, background { duration: 120ms; easing: ease-out-quad; }
     }
-    TouchArea {
+    touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: pointer;
         clicked => { root.checked = !root.checked; root.toggled(root.checked); }
     }
 }
@@ -480,89 +522,172 @@ export component CompactButton inherits FlatSurface {
 
     width: 34px;
     height: 24px;
-    background: !root.enabled ? (root.quiet ? transparent : ControlStyle.disabled)
-              : button-touch.pressed ? (root.primary ? #82b8f2 : ButtonStyle.pressed)
-              : button-touch.has-hover ? (root.primary ? #b8d9fb : ButtonStyle.hover)
-              : root.primary ? #a8d0fa : root.quiet ? transparent : ButtonStyle.surface;
-    outline-enabled: !root.quiet;
+    background: !root.enabled ? (root.quiet ? transparent : root.primary ? UuTheme.disabled-primary : ControlStyle.disabled)
+              : button-touch.pressed ? (root.primary ? UuTheme.brand-pressed-solid : ButtonStyle.pressed)
+              : button-touch.has-hover ? (root.primary ? UuTheme.brand-link-hover : ButtonStyle.hover)
+              : root.primary ? UuTheme.brand : root.quiet ? transparent : ButtonStyle.surface;
+    outline-enabled: !root.quiet && !root.primary;
+    fluent-bevel: root.enabled && !root.quiet && !root.primary;
     outline-color: !root.enabled ? ButtonStyle.disabled-border
-        : root.primary ? UiSurface.focus
         : button-touch.pressed ? ButtonStyle.pressed-border
         : button-touch.has-hover ? ButtonStyle.hover-border : ButtonStyle.border;
     border-radius: UiRadius.control;
-    animate background, outline-color { duration: 100ms; }
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
     Text {
         text: root.text;
-        color: root.enabled ? #24272d : #8e9298;
+        color: !root.enabled ? (root.primary ? UuTheme.text-inverse-muted : UuTheme.text-muted)
+             : root.primary ? white : UuTheme.text-heading;
+        opacity: button-touch.pressed ? 0.85 : 1.0;
         font-size: root.text-size;
         overflow: elide;
         horizontal-alignment: center;
         vertical-alignment: center;
+        animate color, opacity { duration: 120ms; easing: ease-out-quad; }
     }
     button-touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
 }
 
 export component PrimaryButton inherits FlatSurface {
     in property <string> text;
-    in property <length> text-size: 12px;
+    in property <length> text-size: 13px;
     in property <bool> enabled: true;
+    in property <bool> destructive: false;
     callback clicked;
 
-    min-width: 72px;
+    min-width: 68px;
+    preferred-width: max(68px, measure.preferred-width + 24px);
     height: 32px;
-    background: !root.enabled ? #b8c1d1
-              : touch.pressed ? #254cc0
-              : touch.has-hover ? #4574f0
-              : #3564e3;
+    background: !root.enabled ? UuTheme.disabled-primary
+              : root.destructive
+                ? (touch.pressed ? #96291e : touch.has-hover ? UuTheme.destructive-hover : UuTheme.destructive)
+                : (touch.pressed ? UuTheme.brand-pressed-solid : touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand);
     outline-enabled: false;
     border-radius: UiRadius.control;
-    animate background { duration: 100ms; }
+    animate background { duration: 120ms; easing: ease-out-quad; }
+    forward-focus: btn-focus;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
 
-    Text {
+    measure := Text {
+        visible: false;
+        accessible-role: none;
         text: root.text;
-        color: white;
         font-size: root.text-size;
         font-weight: 600;
-        horizontal-alignment: center;
-        vertical-alignment: center;
     }
 
-    touch := TouchArea {
+    // Subtle Fluent bottom bevel inside primary fill.
+    if root.enabled: Rectangle {
+        x: 2px;
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 4px);
+        height: 1px;
+        background: #00000028;
+        opacity: touch.pressed ? 0.0 : 1.0;
+        animate opacity { duration: 100ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    Text {
+        x: 12px;
+        width: max(0px, parent.width - 24px);
+        height: parent.height;
+        text: root.text;
+        color: white;
+        opacity: touch.pressed ? 0.88 : 1.0;
+        font-size: root.text-size;
+        font-weight: 600;
+        overflow: elide;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        animate opacity { duration: 100ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    btn-focus := FocusScope {
         enabled: root.enabled;
-        clicked => { root.clicked(); }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { btn-focus.focus(); root.clicked(); }
+        }
     }
 }
 
 export component SecondaryButton inherits FlatSurface {
     in property <string> text;
-    in property <length> text-size: 12px;
+    in property <length> text-size: 13px;
     in property <bool> enabled: true;
+    in property <bool> destructive: false;
     callback clicked;
 
-    min-width: 72px;
+    min-width: 68px;
+    preferred-width: max(68px, measure.preferred-width + 24px);
     height: 32px;
     background: !root.enabled ? ControlStyle.disabled
-              : touch.pressed ? ButtonStyle.pressed
-              : touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface;
+              : root.destructive
+                ? (touch.pressed ? #f8cbc6 : touch.has-hover ? UuTheme.destructive-bg : UuTheme.surface-elevated)
+                : (touch.pressed ? ButtonStyle.pressed : touch.has-hover ? ButtonStyle.hover : ButtonStyle.surface);
     outline-color: !root.enabled ? ButtonStyle.disabled-border
         : touch.pressed ? ButtonStyle.pressed-border
         : touch.has-hover ? ButtonStyle.hover-border : ButtonStyle.border;
+    fluent-bevel: root.enabled;
     border-radius: UiRadius.control;
-    animate background, outline-color { duration: 100ms; }
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
+    forward-focus: btn-focus;
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
 
-    Text {
+    measure := Text {
+        visible: false;
+        accessible-role: none;
         text: root.text;
-        color: root.enabled ? #303f55 : #949aa5;
         font-size: root.text-size;
         font-weight: 500;
-        horizontal-alignment: center;
-        vertical-alignment: center;
     }
 
-    touch := TouchArea {
+    Text {
+        x: 12px;
+        width: max(0px, parent.width - 24px);
+        height: parent.height;
+        text: root.text;
+        color: !root.enabled ? UuTheme.text-muted
+             : root.destructive ? UuTheme.destructive : UuTheme.text-heading;
+        opacity: touch.pressed ? 0.85 : 1.0;
+        font-size: root.text-size;
+        font-weight: 500;
+        overflow: elide;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        animate color, opacity { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    btn-focus := FocusScope {
         enabled: root.enabled;
-        mouse-cursor: pointer;
-        clicked => { root.clicked(); }
+        key-pressed(event) => {
+            if event.text == Key.Return || event.text == " " {
+                root.clicked();
+                return accept;
+            }
+            return reject;
+        }
+        touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            clicked => { btn-focus.focus(); root.clicked(); }
+        }
     }
 }
 
@@ -573,23 +698,31 @@ export component ToggleSwitch inherits Rectangle {
     callback clicked();
     callback toggled(bool);
 
-    width: 36px;
+    width: 38px;
     height: 20px;
-    background: !root.enabled ? #d0d5dd : root.checked ? #2463c7 : #98a2b3;
+    background: !root.enabled ? (root.checked ? UuTheme.brand-light-hover : UuTheme.input-idle)
+              : root.checked ? (touch.pressed ? UuTheme.brand-pressed-solid : touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand)
+              : (touch.pressed ? UuTheme.pressed-fill : touch.has-hover ? UuTheme.input-idle : UuTheme.surface);
+    border-width: root.checked ? 0px : 1px;
+    border-color: root.enabled ? (touch.has-hover ? UuTheme.text-secondary : UuTheme.text-muted) : UuTheme.divider-solid;
     border-radius: self.height / 2;
+    animate background, border-color { duration: 140ms; easing: ease-out-quad; }
 
     Rectangle {
-        x: root.checked ? parent.width - self.width - 3px : 3px;
-        y: 3px;
-        width: 14px;
-        height: 14px;
-        border-radius: 7px;
-        background: white;
-        animate x { duration: 100ms; easing: ease-in-out; }
+        x: root.checked ? parent.width - self.width - 4px : 4px;
+        y: (parent.height - self.height) / 2;
+        width: root.enabled && touch.pressed ? 15px
+            : root.enabled && touch.has-hover ? 14px : 12px;
+        height: root.enabled && touch.has-hover && !touch.pressed ? 14px : 12px;
+        border-radius: self.height / 2;
+        background: root.checked ? white : (root.enabled ? UuTheme.text-secondary : UuTheme.text-disabled);
+        animate x { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate width, height, background { duration: 120ms; easing: ease-out-quad; }
     }
 
-    TouchArea {
+    touch := TouchArea {
         enabled: root.enabled;
+        mouse-cursor: pointer;
         clicked => {
             if root.toggle-on-click {
                 root.checked = !root.checked;
@@ -601,14 +734,296 @@ export component ToggleSwitch inherits Rectangle {
 }
 
 export component SectionTitle inherits Text {
-    color: #00000080;
+    color: UuTheme.text-heading;
     font-size: ImGuiFontStyle.section-title;
-    font-weight: 500;
+    font-weight: 600;
     vertical-alignment: center;
 }
 
 export component DialogSurface inherits FlatSurface {
-    background: white;
-    outline-color: UiSurface.edge;
-    border-radius: UiRadius.surface;
+    background: UuTheme.surface;
+    outline-color: UuTheme.border-modal;
+    border-radius: UiRadius.menu;
+}
+
+// UU Fluent 4px Slider (#3A7BFC active track / #606266 inactive track) with 16×16 radial 3-ring knob.
+export component UuSlider inherits Rectangle {
+    in property <float> minimum: 10;
+    in property <float> maximum: 500;
+    in-out property <float> value: 100;
+    in property <bool> enabled: true;
+    in property <string> accessible-name: "";
+    callback committed(float);
+
+    private property <float> span: max(0.0001, root.maximum - root.minimum);
+    private property <float> ratio: clamp((root.value - root.minimum) / root.span, 0.0, 1.0);
+    private property <length> knob-size: 16px;
+    private property <length> track-x: root.knob-size / 2;
+    private property <length> track-width: max(1px, root.width - root.knob-size);
+    private property <bool> dragging: false;
+
+    height: 24px;
+    min-width: 80px;
+    background: transparent;
+    forward-focus: slider-focus;
+    accessible-role: slider;
+    accessible-label: root.accessible-name;
+    accessible-enabled: root.enabled;
+    accessible-value-minimum: root.minimum;
+    accessible-value-maximum: root.maximum;
+    accessible-value: "" + round(root.value);
+    accessible-action-increment => {
+        if root.enabled {
+            root.value = min(root.maximum, root.value + max(1.0, root.span / 20.0));
+            root.committed(root.value);
+        }
+    }
+    accessible-action-decrement => {
+        if root.enabled {
+            root.value = max(root.minimum, root.value - max(1.0, root.span / 20.0));
+            root.committed(root.value);
+        }
+    }
+
+    function set-from-x(px: length) {
+        let t = clamp((px - root.track-x) / root.track-width, 0.0, 1.0);
+        root.value = root.minimum + t * root.span;
+    }
+
+    // Inactive right track
+    Rectangle {
+        x: root.track-x;
+        y: (parent.height - 4px) / 2;
+        width: root.track-width;
+        height: 4px;
+        border-radius: 2px;
+        background: root.enabled ? UuTheme.text-secondary : UuTheme.text-disabled;
+    }
+
+    // Active left fill track
+    Rectangle {
+        x: root.track-x;
+        y: (parent.height - 4px) / 2;
+        width: root.track-width * root.ratio;
+        height: 4px;
+        border-radius: 2px;
+        background: !root.enabled ? UuTheme.disabled-primary
+            : slider-touch.pressed ? UuTheme.brand-pressed-solid
+            : slider-touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand;
+        animate background { duration: 120ms; easing: ease-out-quad; }
+        animate width { duration: 110ms; easing: ease-out-quad; enabled: !root.dragging; }
+    }
+
+    // Subtle Fluent hover/focus halo behind knob
+    Rectangle {
+        private property <bool> halo-active: root.enabled && (slider-touch.has-hover || slider-touch.pressed || slider-focus.has-focus);
+        width: self.halo-active ? 24px : root.knob-size;
+        height: self.halo-active ? 24px : root.knob-size;
+        x: knob.x + (knob.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        border-radius: self.width / 2;
+        background: !self.halo-active ? transparent
+            : slider-touch.pressed ? #3a7bfc30 : #3a7bfc1e;
+        animate width, height, background { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    // Radial 3-ring knob (outer rim + white ring + #3A7BFC core dot)
+    knob := Rectangle {
+        x: root.track-x + root.track-width * root.ratio - root.knob-size / 2;
+        y: (parent.height - root.knob-size) / 2;
+        width: root.knob-size;
+        height: root.knob-size;
+        border-radius: root.knob-size / 2;
+        background: UuTheme.surface;
+        border-width: slider-focus.has-focus ? 1.5px : 1px;
+        border-color: !root.enabled ? UuTheme.text-disabled
+            : slider-focus.has-focus || slider-touch.pressed ? UuTheme.brand-hover-solid
+            : slider-touch.has-hover ? UuTheme.brand : UuTheme.border-modal;
+        animate x { duration: 110ms; easing: ease-out-quad; enabled: !root.dragging; }
+        animate border-color { duration: 120ms; easing: ease-out-quad; }
+
+        Rectangle {
+            private property <length> dot-size: !root.enabled ? 8px
+                : slider-touch.pressed ? 7px
+                : slider-touch.has-hover ? 10px : 8px;
+            x: (parent.width - self.width) / 2;
+            y: (parent.height - self.height) / 2;
+            width: self.dot-size;
+            height: self.dot-size;
+            border-radius: self.width / 2;
+            background: !root.enabled ? UuTheme.text-disabled
+                : slider-touch.pressed ? UuTheme.brand-pressed-solid
+                : slider-touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand;
+            animate width, height { duration: 120ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+            animate background { duration: 120ms; easing: ease-out-quad; }
+        }
+    }
+
+    slider-focus := FocusScope {
+        enabled: root.enabled;
+        key-pressed(event) => {
+            if !root.enabled { return reject; }
+            let step = max(1.0, root.span / 20.0);
+            if event.text == Key.LeftArrow || event.text == Key.DownArrow {
+                root.value = max(root.minimum, root.value - step);
+                root.committed(root.value);
+                return accept;
+            }
+            if event.text == Key.RightArrow || event.text == Key.UpArrow {
+                root.value = min(root.maximum, root.value + step);
+                root.committed(root.value);
+                return accept;
+            }
+            if event.text == Key.Home {
+                root.value = root.minimum;
+                root.committed(root.value);
+                return accept;
+            }
+            if event.text == Key.End {
+                root.value = root.maximum;
+                root.committed(root.value);
+                return accept;
+            }
+            return reject;
+        }
+        slider-touch := TouchArea {
+            enabled: root.enabled;
+            mouse-cursor: pointer;
+            pointer-event(event) => {
+                if !root.enabled { return; }
+                if event.kind == PointerEventKind.down && event.button == PointerEventButton.left {
+                    slider-focus.focus();
+                    root.dragging = true;
+                    root.set-from-x(self.mouse-x);
+                } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) && root.dragging {
+                    root.dragging = false;
+                    root.committed(root.value);
+                }
+            }
+            moved => {
+                if root.dragging && root.enabled {
+                    root.set-from-x(self.mouse-x);
+                }
+            }
+        }
+    }
+}
+
+// Pure TextInput wrapper (works identically on GPU & winit-software renderers, zero Fluent grey wash).
+export component UuInputBox inherits Rectangle {
+    in-out property <string> text;
+    in property <string> placeholder: "";
+    in property <InputType> input-type: InputType.text;
+    in property <int> max-length: 0;
+    in property <length> font-size: 14px;
+    in property <int> font-weight: 400;
+    in property <string> font-family: "";
+    in property <length> letter-spacing: 0px;
+    in property <bool> enabled: true;
+    in property <bool> error: false;
+    in property <bool> auto-focus: false;
+    out property <bool> has-focus: input.has-focus;
+    callback edited();
+    callback accepted();
+
+    private property <bool> auto-focus-done: false;
+
+    public function focus-input() { input.focus(); }
+    public function select-all-text() { input.select-all(); }
+
+    changed visible => {
+        if !root.visible { root.auto-focus-done = false; }
+    }
+
+    height: 36px;
+    background: root.enabled ? UuTheme.surface : UuTheme.disabled-fill;
+    border-radius: UuTheme.radius-control;
+    border-width: 1px;
+    border-color: !root.enabled ? UuTheme.divider-solid
+        : root.error ? UuTheme.danger
+        : input.has-focus ? UuTheme.border-solid
+        : hover-area.has-hover ? #c5cedb : UuTheme.border;
+    animate border-color, background { duration: 120ms; easing: ease-out-quad; }
+    forward-focus: input;
+
+    Timer {
+        interval: 16ms;
+        running: root.auto-focus && !root.auto-focus-done && root.visible && root.enabled;
+        triggered => {
+            root.auto-focus-done = true;
+            input.focus();
+        }
+    }
+
+    hover-area := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: MouseCursor.text;
+        clicked => { input.focus(); }
+    }
+
+    Rectangle {
+        x: 10px;
+        y: 2px;
+        width: max(0px, parent.width - 20px);
+        height: max(0px, parent.height - 5px);
+        clip: true;
+
+        if root.text == "" && root.placeholder != "": Text {
+            width: parent.width;
+            height: parent.height;
+            text: root.placeholder;
+            color: UuTheme.text-muted;
+            font-size: root.font-size;
+            font-weight: 400;
+            vertical-alignment: center;
+            overflow: elide;
+            accessible-role: none;
+        }
+
+        input := TextInput {
+            width: parent.width;
+            height: parent.height;
+            text <=> root.text;
+            input-type: root.input-type;
+            enabled: root.enabled;
+            font-size: root.font-size;
+            font-weight: root.font-weight;
+            font-family: root.font-family;
+            letter-spacing: root.letter-spacing;
+            color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
+            selection-background-color: UuTheme.brand-light;
+            selection-foreground-color: UuTheme.text-heading;
+            single-line: true;
+            vertical-alignment: center;
+            edited => { root.edited(); }
+            accepted => { root.accepted(); }
+        }
+    }
+
+    // Windows 11 Fluent idle 1px bottom bevel + center-expanding 2px focus/error accent bar.
+    Rectangle {
+        x: 2px;
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 4px);
+        height: 1px;
+        border-bottom-left-radius: 2px;
+        border-bottom-right-radius: 2px;
+        background: !root.enabled ? transparent : UuTheme.border-input-bottom;
+        accessible-role: none;
+    }
+    Rectangle {
+        private property <bool> accent-active: root.enabled && (root.error || input.has-focus);
+        width: self.accent-active ? max(0px, parent.width - 4px) : 0px;
+        x: (parent.width - self.width) / 2;
+        y: parent.height - 2px;
+        height: 2px;
+        border-bottom-left-radius: 2px;
+        border-bottom-right-radius: 2px;
+        background: root.error ? UuTheme.danger : UuTheme.brand-hover-solid;
+        opacity: self.accent-active ? 1.0 : 0.0;
+        animate width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate background, opacity { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
 }

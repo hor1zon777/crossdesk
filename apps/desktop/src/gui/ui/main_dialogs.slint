@@ -1,0 +1,2230 @@
+import { UuTheme, UuIcons } from "theme.slint";
+import { UiStrings, AutostartStatus, ReleaseNoteBlock } from "main_types.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { LanStrings } from "lan_strings.slint";
+import { MessageStrings } from "message_panel.slint";
+import { SpecialSponsorStrip, SponsorDirectory } from "sponsor_strip.slint";
+import { SettingsButton, UuFluentModal } from "settings_controls.slint";
+import { WorkbenchButton, UuStatusPill } from "workbench_controls.slint";
+import { FlatSurface, SurfaceSeparator } from "ui_surface.slint";
+import { UiRadius } from "ui_radius.slint";
+import {
+    PrimaryButton,
+    SecondaryButton,
+    ToggleSwitch,
+    ImGuiCheckBox,
+    FontAwesomeIcons,
+} from "common.slint";
+import { RoundedLineEdit } from "rounded_line_edit.slint";
+import { ScrollView } from "std-widgets.slint";
+import "../assets/fonts/message_spacing.ttf";
+
+enum DialogSponsorPlatform { afdian, kofi, github }
+
+// Consistent sponsor buttons shared by Release Welcome & Update Available dialogs.
+component DialogSponsorshipSection inherits VerticalLayout {
+    in property <bool> show-title: true;
+    callback open-afdian();
+    callback open-kofi();
+    callback open-github();
+
+    vertical-stretch: 0;
+    spacing: 8px;
+
+    if root.show-title: Text {
+        text: UiStrings.sponsorship-title;
+        color: UuTheme.text-secondary;
+        font-size: UuTheme.font-caption;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+
+    HorizontalLayout {
+        spacing: 8px;
+        for platform in (GalleryStrings.language == 0
+            ? [DialogSponsorPlatform.afdian, DialogSponsorPlatform.kofi, DialogSponsorPlatform.github]
+            : [DialogSponsorPlatform.kofi, DialogSponsorPlatform.github, DialogSponsorPlatform.afdian]): Rectangle {
+            min-width: sponsor-metrics.preferred-width + 48px;
+            preferred-width: self.min-width;
+            horizontal-stretch: 1;
+            height: 32px;
+            SettingsButton {
+                width: parent.width;
+                height: parent.height;
+                icon: platform == DialogSponsorPlatform.afdian ? @image-url("icons/sponsors/afdian.png")
+                    : platform == DialogSponsorPlatform.kofi ? @image-url("icons/sponsors/kofi.png")
+                    : @image-url("icons/sponsors/github.svg");
+                text: platform == DialogSponsorPlatform.afdian ? UiStrings.sponsor-via-afdian
+                    : platform == DialogSponsorPlatform.kofi ? "Ko-fi" : "GitHub Sponsors";
+                sponsor-metrics := Text {
+                    visible: false;
+                    text: parent.text;
+                    font-size: 12px;
+                }
+                clicked => {
+                    if platform == DialogSponsorPlatform.afdian { root.open-afdian(); }
+                    else if platform == DialogSponsorPlatform.kofi { root.open-kofi(); }
+                    else { root.open-github(); }
+                }
+            }
+        }
+    }
+}
+
+// UU Fluent plain-text password input (Barlow numeric legibility + 2px #0B66DD bottom focus bar).
+component FluentPasswordInput inherits Rectangle {
+    in-out property <string> text;
+    in property <int> max-length: 0;
+    in property <length> text-size: 18px;
+    in property <bool> error: false;
+    private property <string> previous-text;
+    callback accepted();
+
+    height: 40px;
+    background: UuTheme.surface;
+    border-radius: UuTheme.radius-control;
+    border-width: 1px;
+    border-color: root.error ? UuTheme.danger
+        : editor.has-focus ? UuTheme.border-solid
+        : hover-area.has-hover ? #c5cedb : UuTheme.border;
+    clip: true;
+    forward-focus: editor;
+    animate border-color { duration: 120ms; easing: ease-out-quad; }
+
+    init => { root.previous-text = root.text; }
+
+    hover-area := TouchArea {
+        mouse-cursor: MouseCursor.text;
+        clicked => { editor.focus(); }
+    }
+
+    editor := TextInput {
+        x: 12px;
+        y: 2px;
+        width: max(0px, parent.width - 24px);
+        height: max(0px, parent.height - 5px);
+        text <=> root.text;
+        input-type: InputType.text;
+        single-line: true;
+        color: UuTheme.text-heading;
+        font-family: UuTheme.font-numeric;
+        font-size: root.text-size;
+        font-weight: 600;
+        letter-spacing: 2px;
+        vertical-alignment: center;
+        horizontal-alignment: left;
+        selection-foreground-color: UuTheme.text-heading;
+        selection-background-color: UuTheme.brand-light;
+        edited => {
+            if root.max-length > 0 && self.text.character-count > root.max-length {
+                self.text = root.previous-text;
+            } else {
+                root.previous-text = self.text;
+            }
+        }
+        accepted => { root.accepted(); }
+    }
+
+    // Idle 1px bottom hairline
+    Rectangle {
+        x: 2px;
+        y: parent.height - 1px;
+        width: max(0px, parent.width - 4px);
+        height: 1px;
+        background: UuTheme.border-input-bottom;
+        accessible-role: none;
+    }
+
+    // Center-expanding 2px Fluent focus / error accent bar
+    Rectangle {
+        private property <bool> active: root.error || editor.has-focus;
+        x: self.active ? 2px : parent.width / 2;
+        y: parent.height - 2px;
+        width: self.active ? max(0px, parent.width - 4px) : 0px;
+        height: 2px;
+        border-bottom-left-radius: 2px;
+        border-bottom-right-radius: 2px;
+        background: root.error ? UuTheme.danger : UuTheme.brand-hover-solid;
+        opacity: self.active ? 1.0 : 0.0;
+        animate x, width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        animate opacity, background { duration: 120ms; easing: ease-out-quad; }
+        accessible-role: none;
+    }
+
+    Timer {
+        interval: 1ms;
+        running: true;
+        triggered => {
+            self.running = false;
+            editor.focus();
+            editor.select-all();
+            editor.clear-selection();
+        }
+    }
+}
+
+// Two-zone Fluent modal for Windows portable service setup, repair, and suppressed notice.
+component FluentServicePromptDialog inherits Rectangle {
+    in property <string> title;
+    in property <string> message;
+    in property <string> status: "";
+    in property <string> primary-text;
+    in property <string> secondary-text: "";
+    in property <string> opt-out-label: "";
+    in property <bool> busy: false;
+    in property <bool> succeeded: false;
+    in property <bool> show-opt-out: false;
+    in-out property <bool> opt-out: false;
+    in property <length> dialog-width: UuTheme.modal-width;
+    callback primary-action();
+    callback secondary-action();
+
+    background: UuTheme.scrim;
+    TouchArea { scroll-event(event) => { accept } }
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            FlatSurface {
+                width: min(root.dialog-width, max(280px, root.width - 32px));
+                height: min(root.height - 32px, content-column.preferred-height + 114px);
+                background: UuTheme.surface;
+                outline-color: UuTheme.border-modal;
+                border-radius: UuTheme.radius-modal;
+                clip: true;
+
+                TouchArea { scroll-event(event) => { accept } }
+
+                VerticalLayout {
+                    padding: 0px;
+                    spacing: 0px;
+
+                    // Header
+                    Rectangle {
+                        height: 48px;
+                        Text {
+                            x: 24px;
+                            y: 12px;
+                            width: max(0px, parent.width - 48px);
+                            height: 28px;
+                            text: root.title;
+                            font-size: UuTheme.font-title;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+
+                    // Upper scrollable white content zone
+                    Rectangle {
+                        vertical-stretch: 1;
+                        ScrollView {
+                            x: 24px;
+                            y: 0px;
+                            width: max(0px, parent.width - 40px);
+                            height: max(0px, parent.height - 16px);
+                            horizontal-scrollbar-policy: always-off;
+                            vertical-scrollbar-policy: as-needed;
+                            viewport-width: self.visible-width;
+                            viewport-height: content-column.preferred-height;
+
+                            content-column := VerticalLayout {
+                                x: 0px;
+                                y: 0px;
+                                width: max(0px, parent.visible-width - 16px);
+                                padding-top: 2px;
+                                padding-bottom: 6px;
+                                spacing: 14px;
+
+                                Text {
+                                    text: root.message;
+                                    color: UuTheme.text-primary;
+                                    font-size: UuTheme.font-body;
+                                    font-family: "CrossDesk Message Spacing";
+                                    wrap: word-wrap;
+                                }
+
+                                if root.status != "": FlatSurface {
+                                    height: status-row.preferred-height;
+                                    background: root.succeeded ? UuTheme.privacy-safe-bg
+                                        : root.busy ? UuTheme.window-canvas : UuTheme.destructive-bg;
+                                    outline-color: root.succeeded ? UuTheme.good-green
+                                        : root.busy ? UuTheme.border-solid : UuTheme.danger;
+                                    border-radius: UuTheme.radius-control;
+                                    status-row := HorizontalLayout {
+                                        padding: 10px;
+                                        spacing: 8px;
+                                        Text {
+                                            horizontal-stretch: 1;
+                                            text: root.status;
+                                            font-size: UuTheme.font-caption;
+                                            font-family: "CrossDesk Message Spacing";
+                                            color: root.succeeded ? UuTheme.good-green
+                                                : root.busy ? UuTheme.text-secondary : UuTheme.destructive;
+                                            wrap: word-wrap;
+                                        }
+                                    }
+                                }
+
+                                if root.show-opt-out: FlatSurface {
+                                    height: 44px;
+                                    background: UuTheme.window-canvas;
+                                    outline-color: UuTheme.border-solid;
+                                    border-radius: UuTheme.radius-control;
+                                    HorizontalLayout {
+                                        padding-left: 12px;
+                                        padding-right: 12px;
+                                        spacing: 12px;
+                                        Text {
+                                            text: root.opt-out-label;
+                                            color: UuTheme.text-secondary;
+                                            font-size: UuTheme.font-caption;
+                                            wrap: word-wrap;
+                                            vertical-alignment: center;
+                                            horizontal-stretch: 1;
+                                        }
+                                        VerticalLayout {
+                                            alignment: center;
+                                            ToggleSwitch {
+                                                checked <=> root.opt-out;
+                                                enabled: !root.busy;
+                                                accessible-role: switch;
+                                                accessible-label: root.opt-out-label;
+                                                accessible-checked: root.opt-out;
+                                                accessible-enabled: !root.busy;
+                                                accessible-action-default => { if !root.busy { root.opt-out = !root.opt-out; } }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        }
+                    }
+
+                    // Lower #F8FBFD footer
+                    SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                    Rectangle {
+                        height: 64px;
+                        background: UuTheme.window-canvas;
+                        border-bottom-left-radius: 6px;
+                        border-bottom-right-radius: 6px;
+                        HorizontalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            spacing: 10px;
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.secondary-text != "": VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    text: root.secondary-text;
+                                    enabled: !root.busy;
+                                    clicked => { root.secondary-action(); }
+                                }
+                            }
+                            VerticalLayout {
+                                alignment: center;
+                                PrimaryButton {
+                                    text: root.primary-text;
+                                    enabled: !root.busy;
+                                    clicked => { root.primary-action(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+export component MainDialogs inherits Rectangle {
+    // ── Shared Context ──
+    in property <bool> window-active: true;
+    in property <bool> main-unobstructed: true;
+    in property <bool> lan-mode: false;
+    in property <bool> settings-open: false;
+    in property <int> gallery-group-index: 0;
+
+    // ── 1. Reset Password ──
+    in-out property <bool> reset-password-open: false;
+    in-out property <string> new-password-input: "";
+    in-out property <bool> reset-password-invalid: false;
+    in property <bool> lan-password-pending: false;
+    in property <bool> password-change-pending: false;
+    callback reset-password(string) -> bool;
+
+    // ── 2. Edit Alias ──
+    in-out property <bool> alias-open: false;
+    in property <string> alias-remote-id: "";
+    in-out property <string> alias-input: "";
+    callback recent-edit-alias(string, string);
+
+    // ── 3. Rename Group ──
+    in-out property <bool> rename-group-open: false;
+    in property <string> rename-group-target: "";
+    in-out property <string> rename-group-input: "";
+    in-out property <string> rename-group-error: "";
+    callback submit-rename-group();
+
+    // ── 4. Delete Confirmation ──
+    in-out property <bool> delete-open: false;
+    in property <string> delete-group-name: "";
+    in-out property <bool> delete-group-failed: false;
+    in property <string> delete-remote-id: "";
+    in property <bool> delete-from-gallery: false;
+    callback delete-group(string) -> bool;
+    callback gallery-action(string, string);
+    callback recent-delete(string);
+
+    // ── 5. Disconnect Confirmation ──
+    in-out property <bool> disconnect-open: false;
+    in property <string> disconnect-remote-id: "";
+    in property <string> disconnect-device-name: "";
+    callback dismiss-disconnect();
+    callback recent-disconnect(string);
+
+    // ── 6. Offline Warning ──
+    in-out property <string> offline-warning: "";
+
+    // ── 7. Unified ID + LAN Connection Status & Password Prompt ──
+    in property <bool> connection-dialog-open: false;
+    in property <string> connection-status-text: "";
+    in property <bool> connection-pending: false;
+    in property <bool> connection-password-required: false;
+    in property <bool> connection-validating: false;
+    in-out property <string> connection-password: "";
+    in-out property <bool> connection-remember-password: false;
+    in-out property <bool> lan-open: false;
+    in property <string> lan-remote-address: "";
+    in property <string> lan-remote-port: "52888";
+    in property <bool> lan-connecting: false;
+    in property <int> lan-retry-after: 0;
+    in-out property <string> lan-access-password: "";
+    in-out property <bool> lan-remember-password: false;
+    in property <string> lan-message: "";
+    in property <string> lan-key-change: "";
+    callback submit-connection-password();
+    callback cancel-connection-prompt();
+    callback connection-acknowledge();
+    callback lan-copy-text(string) -> bool;
+
+    // ── 8. Self-Hosted Server Settings ──
+    in-out property <bool> self-host-settings-open: false;
+    in-out property <string> server-host: "";
+    in-out property <string> server-port: "";
+    in-out property <string> self-host-settings-error: "";
+    callback save-self-hosted-settings() -> bool;
+    callback cancel-self-hosted-settings();
+
+    // ── 9. Autostart Guidance ──
+    in-out property <bool> autostart-guide-open: false;
+    in property <AutostartStatus> autostart-status: AutostartStatus.checking;
+    callback refresh-autostart-status();
+
+    // ── 10. macOS Permissions ──
+    in property <bool> permission-dialog-open: false;
+    in property <bool> permission-migration-running: false;
+    in property <bool> permission-migration-failed: false;
+    in property <bool> screen-recording-granted: true;
+    in property <bool> accessibility-granted: true;
+    callback request-screen-recording-permission();
+    callback request-accessibility-permission();
+    callback dismiss-permissions();
+    callback retry-permission-migration();
+
+    // ── 11. Release Welcome ──
+    in property <bool> release-welcome-open: false;
+    in property <string> current-version: "";
+    in property <[string]> installed-release-notes;
+    callback dismiss-release-welcome();
+    callback open-about-link(string);
+    callback open-afdian-sponsor();
+    callback open-kofi-sponsor();
+    callback open-github-sponsor();
+
+    // ── 12. Update Available + Install Confirmation ──
+    in property <bool> update-dialog-visible: false;
+    in-out property <bool> update-open: false;
+    in-out property <bool> update-confirm-open: false;
+    in property <bool> update-install-available: false;
+    in property <bool> update-install-busy: false;
+    in property <bool> update-install-failed: false;
+    in property <string> update-install-status: "";
+    in property <string> latest-version: "";
+    in property <[ReleaseNoteBlock]> release-note-blocks;
+    callback open-website();
+    callback open-download();
+    callback open-manual-download();
+    callback confirm-update();
+    callback cancel-update();
+
+    // ── 13. Linux Wayland Notice ──
+    in-out property <bool> wayland-notice-open: false;
+
+    // ── 14. Windows Portable Service Setup / Repair / Suppressed ──
+    in property <bool> portable-service-dialog-open: false;
+    in property <bool> portable-service-suppressed-notice-open: false;
+    in property <bool> portable-service-needs-repair: false;
+    in property <bool> portable-service-installing: false;
+    in property <bool> portable-service-succeeded: false;
+    in property <string> portable-service-status: "";
+    in-out property <bool> portable-service-do-not-remind: false;
+    callback install-portable-service();
+    callback cancel-portable-service();
+    callback acknowledge-portable-service();
+    callback acknowledge-portable-service-suppressed();
+
+    // ── 15. LAN Access Warning ──
+    in property <string> lan-access-warning: "";
+    in property <string> lan-access-warning-endpoint: "";
+    callback dismiss-lan-access-warning();
+    callback lan-warning-opened();
+
+    out property <bool> any-open:
+        root.reset-password-open || root.alias-open || root.rename-group-open
+        || root.delete-open || root.disconnect-open || root.offline-warning != ""
+        || root.connection-dialog-open || root.lan-open || root.self-host-settings-open
+        || (root.autostart-guide-open && root.settings-open)
+        || root.permission-dialog-open || (root.release-welcome-open && root.main-unobstructed)
+        || root.update-dialog-visible || root.update-confirm-open
+        || root.wayland-notice-open || root.portable-service-dialog-open
+        || root.portable-service-suppressed-notice-open || root.lan-access-warning != "";
+
+    // Derived Connection Prompt helpers (exact parity with MainWindow)
+    private property <bool> prompt-password-required: root.lan-open || root.connection-password-required;
+    private property <bool> prompt-validating: root.lan-open ? root.lan-connecting : root.connection-validating;
+    private property <bool> prompt-pending: root.lan-open ? root.lan-connecting : root.connection-pending;
+    private property <string> prompt-status-text: !root.lan-open ? root.connection-status-text
+        : root.lan-connecting ? GalleryStrings.texts[56]
+        : root.lan-retry-after > 0 ? GalleryStrings.retry-after(root.lan-retry-after)
+        : root.lan-message == "DirectPortUnreachable" ? GalleryStrings.texts[228] + " " + root.lan-remote-port
+        : root.lan-key-change != "" ? GalleryStrings.texts[222] + "\n" + root.lan-key-change
+        : root.lan-message == "InvalidCredentials" ? UiStrings.reinput-password
+        : root.lan-message == "" || root.lan-message == "AuthenticationRateLimited" ? UiStrings.input-password
+        : LanStrings.error-message(root.lan-message);
+
+    private property <string> autostart-status-text:
+        root.autostart-status == AutostartStatus.checking ? GalleryStrings.texts[58] :
+        root.autostart-status == AutostartStatus.enabled ? GalleryStrings.texts[59] :
+        root.autostart-status == AutostartStatus.disabled ? GalleryStrings.texts[60] :
+        root.autostart-status == AutostartStatus.unsupported ? GalleryStrings.texts[61] :
+        GalleryStrings.texts[62];
+
+    private property <string> update-action-text: !root.update-install-available ? UiStrings.download
+        : root.update-install-failed && !root.update-install-busy ? UiStrings.retry-update : UiStrings.install-update;
+
+    background: transparent;
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 1. Reset Password Modal (z: 40)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.reset-password-open: UuFluentModal {
+        z: 40;
+        title: UiStrings.password;
+        close-label: UiStrings.cancel;
+        primary-text: UiStrings.ok;
+        primary-enabled: root.lan-mode ? !root.lan-password-pending : !root.password-change-pending;
+        secondary-text: UiStrings.cancel;
+        close => {
+            root.new-password-input = "";
+            root.reset-password-invalid = false;
+            root.reset-password-open = false;
+        }
+        secondary-clicked => {
+            root.new-password-input = "";
+            root.reset-password-invalid = false;
+            root.reset-password-open = false;
+        }
+        primary-clicked => {
+            if root.reset-password(root.new-password-input) {
+                root.new-password-input = "";
+                root.reset-password-invalid = false;
+                root.reset-password-open = false;
+            } else {
+                root.reset-password-invalid = true;
+            }
+        }
+
+        Text {
+            text: UiStrings.new-password;
+            color: UuTheme.text-secondary;
+            font-size: UuTheme.font-secondary;
+            wrap: word-wrap;
+        }
+
+        FluentPasswordInput {
+            text <=> root.new-password-input;
+            max-length: 6;
+            error: root.reset-password-invalid;
+            accepted => {
+                if (root.lan-mode ? !root.lan-password-pending : !root.password-change-pending) {
+                    if root.reset-password(root.new-password-input) {
+                        root.new-password-input = "";
+                        root.reset-password-invalid = false;
+                        root.reset-password-open = false;
+                    } else {
+                        root.reset-password-invalid = true;
+                    }
+                }
+            }
+        }
+
+        if root.reset-password-invalid: FlatSurface {
+            height: reset-err-row.preferred-height;
+            background: UuTheme.destructive-bg;
+            outline-color: UuTheme.danger;
+            border-radius: UuTheme.radius-control;
+            reset-err-row := HorizontalLayout {
+                padding: 8px;
+                spacing: 8px;
+                Image {
+                    width: 16px;
+                    height: 16px;
+                    source: UuIcons.toast-critical;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: UiStrings.invalid-password;
+                    color: UuTheme.destructive;
+                    font-size: UuTheme.font-caption;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 2. Edit Alias Modal (z: 40)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.alias-open: UuFluentModal {
+        z: 40;
+        title: UiStrings.edit-alias;
+        close-label: UiStrings.cancel;
+        primary-text: UiStrings.ok;
+        secondary-text: UiStrings.cancel;
+        close => { root.alias-open = false; }
+        secondary-clicked => { root.alias-open = false; }
+        primary-clicked => {
+            root.recent-edit-alias(root.alias-remote-id, root.alias-input);
+            root.alias-open = false;
+        }
+
+        if root.alias-remote-id != "": Text {
+            text: "ID " + root.alias-remote-id;
+            font-family: UuTheme.font-numeric;
+            font-size: UuTheme.font-caption;
+            color: UuTheme.text-secondary;
+        }
+
+        RoundedLineEdit {
+            height: 36px;
+            font-size: UuTheme.font-body;
+            text <=> root.alias-input;
+            accepted => {
+                root.recent-edit-alias(root.alias-remote-id, root.alias-input);
+                root.alias-open = false;
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 3. Rename Group Modal (z: 42)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.rename-group-open: FocusScope {
+        z: 42;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.rename-group-open = false;
+                return accept;
+            }
+            return reject;
+        }
+        Timer {
+            interval: 1ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                rename-group-editor.focus();
+            }
+        }
+
+        UuFluentModal {
+            width: parent.width;
+            height: parent.height;
+            title: GalleryStrings.texts[220] + (root.rename-group-target == "" ? "" : " · " + root.rename-group-target);
+            close-label: UiStrings.cancel;
+            primary-text: UiStrings.ok;
+            primary-enabled: root.rename-group-target != "" && root.rename-group-input != "";
+            secondary-text: UiStrings.cancel;
+            close => { root.rename-group-open = false; }
+            secondary-clicked => { root.rename-group-open = false; }
+            primary-clicked => { root.submit-rename-group(); }
+
+            rename-group-editor := RoundedLineEdit {
+                height: 36px;
+                font-size: UuTheme.font-body;
+                error: root.rename-group-error != "";
+                text <=> root.rename-group-input;
+                placeholder-text: GalleryStrings.texts[221];
+                edited => { if root.rename-group-target != "" { root.rename-group-error = ""; } }
+                accepted => { root.submit-rename-group(); }
+            }
+
+            if root.rename-group-error != "": Text {
+                text: root.rename-group-error;
+                color: UuTheme.destructive;
+                font-size: UuTheme.font-caption;
+                wrap: word-wrap;
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 4. Delete Confirmation Modal (z: 42, safe Tab/Cancel default focus)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.delete-open: FocusScope {
+        z: 42;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.delete-open = false;
+                return accept;
+            }
+            if event.text == Key.Tab {
+                if delete-cancel.has-focus { delete-confirm.focus(); }
+                else { delete-cancel.focus(); }
+            }
+            return accept;
+        }
+        Timer {
+            interval: 1ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                delete-cancel.focus();
+            }
+        }
+
+        Rectangle { background: UuTheme.scrim; }
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                FlatSurface {
+                    width: min(UuTheme.modal-width, max(280px, root.width - 32px));
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-modal;
+                    border-radius: UuTheme.radius-modal;
+                    clip: true;
+
+                    TouchArea { scroll-event(event) => { accept } }
+
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        Rectangle {
+                            height: 48px;
+                            Text {
+                                x: 24px;
+                                y: 12px;
+                                width: max(0px, parent.width - 72px);
+                                height: 28px;
+                                text: root.delete-group-name != ""
+                                    ? GalleryStrings.texts[217] + " · " + root.delete-group-name
+                                    : UiStrings.delete-connection;
+                                font-size: UuTheme.font-title;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                x: parent.width - 40px;
+                                y: 8px;
+                                width: 32px;
+                                height: 32px;
+                                border-radius: UuTheme.radius-control;
+                                background: delete-close-touch.pressed ? #a82316
+                                    : delete-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.xmark;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: delete-close-touch.has-hover || delete-close-touch.pressed ? white : UuTheme.text-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                delete-close-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.delete-open = false; }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-top: 4px;
+                            padding-bottom: 20px;
+                            spacing: 12px;
+
+                            HorizontalLayout {
+                                spacing: 12px;
+                                VerticalLayout {
+                                    alignment: start;
+                                    Image {
+                                        width: 24px;
+                                        height: 24px;
+                                        source: UuIcons.toast-warning;
+                                        image-fit: contain;
+                                        accessible-role: none;
+                                    }
+                                }
+                                Text {
+                                    horizontal-stretch: 1;
+                                    text: root.delete-group-name != "" ? GalleryStrings.texts[218]
+                                        : root.delete-from-gallery
+                                            ? (root.gallery-group-index > 0 ? GalleryStrings.texts[104] : GalleryStrings.texts[105])
+                                        : UiStrings.confirm-delete;
+                                    color: UuTheme.text-primary;
+                                    font-size: UuTheme.font-body;
+                                    wrap: word-wrap;
+                                    vertical-alignment: center;
+                                }
+                            }
+
+                            if root.delete-group-failed: Text {
+                                text: GalleryStrings.texts[219];
+                                color: UuTheme.destructive;
+                                font-size: UuTheme.font-caption;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        Rectangle {
+                            height: 64px;
+                            background: UuTheme.window-canvas;
+                            border-bottom-left-radius: 6px;
+                            border-bottom-right-radius: 6px;
+                            HorizontalLayout {
+                                padding-left: 24px;
+                                padding-right: 24px;
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    delete-cancel := WorkbenchButton {
+                                        width: max(68px, delete-cancel-m.preferred-width + 24px);
+                                        height: 32px;
+                                        text: UiStrings.cancel;
+                                        clicked => { root.delete-open = false; }
+                                        delete-cancel-m := Text { visible: false; text: UiStrings.cancel; font-size: 13px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    delete-confirm := WorkbenchButton {
+                                        width: max(68px, delete-ok-m.preferred-width + 24px);
+                                        height: 32px;
+                                        destructive: true;
+                                        text: UiStrings.ok;
+                                        clicked => {
+                                            if root.delete-group-name != "" {
+                                                if !root.delete-group(root.delete-group-name) {
+                                                    root.delete-group-failed = true;
+                                                    return;
+                                                }
+                                            } else if root.delete-from-gallery {
+                                                root.gallery-action("remove", root.delete-remote-id);
+                                            } else {
+                                                root.recent-delete(root.delete-remote-id);
+                                            }
+                                            root.delete-open = false;
+                                        }
+                                        delete-ok-m := Text { visible: false; text: UiStrings.ok; font-size: 13px; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 5. Disconnect Confirmation Modal (z: 48, safe Tab/Cancel default focus)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.disconnect-open: FocusScope {
+        z: 48;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.dismiss-disconnect();
+                return accept;
+            }
+            if event.text == Key.Tab {
+                if disconnect-cancel.has-focus { disconnect-confirm.focus(); }
+                else { disconnect-cancel.focus(); }
+                return accept;
+            }
+            return reject;
+        }
+        Timer {
+            interval: 1ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                disconnect-cancel.focus();
+            }
+        }
+
+        Rectangle { background: UuTheme.scrim; }
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                FlatSurface {
+                    width: min(UuTheme.modal-width, max(280px, root.width - 32px));
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-modal;
+                    border-radius: UuTheme.radius-modal;
+                    clip: true;
+
+                    TouchArea { scroll-event(event) => { accept } }
+
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        Rectangle {
+                            height: 48px;
+                            Text {
+                                x: 24px;
+                                y: 12px;
+                                width: max(0px, parent.width - 72px);
+                                height: 28px;
+                                text: GalleryStrings.texts[106];
+                                font-size: UuTheme.font-title;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                x: parent.width - 40px;
+                                y: 8px;
+                                width: 32px;
+                                height: 32px;
+                                border-radius: UuTheme.radius-control;
+                                background: disc-close-touch.pressed ? #a82316
+                                    : disc-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.xmark;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: disc-close-touch.has-hover || disc-close-touch.pressed ? white : UuTheme.text-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                disc-close-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.dismiss-disconnect(); }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-top: 4px;
+                            padding-bottom: 20px;
+                            spacing: 12px;
+
+                            FlatSurface {
+                                height: disc-card.preferred-height;
+                                background: UuTheme.window-canvas;
+                                outline-color: UuTheme.border-solid;
+                                border-radius: UuTheme.radius-control;
+                                disc-card := VerticalLayout {
+                                    padding: 12px;
+                                    spacing: 4px;
+                                    Text {
+                                        text: root.disconnect-device-name;
+                                        color: UuTheme.text-heading;
+                                        font-size: UuTheme.font-body;
+                                        font-weight: 600;
+                                        overflow: elide;
+                                    }
+                                    Text {
+                                        text: root.disconnect-remote-id;
+                                        color: UuTheme.text-secondary;
+                                        font-family: UuTheme.font-numeric;
+                                        font-size: UuTheme.font-caption;
+                                    }
+                                }
+                            }
+
+                            Text {
+                                text: GalleryStrings.texts[107];
+                                color: UuTheme.text-secondary;
+                                font-size: UuTheme.font-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        Rectangle {
+                            height: 64px;
+                            background: UuTheme.window-canvas;
+                            border-bottom-left-radius: 6px;
+                            border-bottom-right-radius: 6px;
+                            HorizontalLayout {
+                                padding-left: 24px;
+                                padding-right: 24px;
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    disconnect-cancel := WorkbenchButton {
+                                        width: max(68px, disc-cancel-m.preferred-width + 24px);
+                                        height: 32px;
+                                        text: UiStrings.cancel;
+                                        clicked => { root.dismiss-disconnect(); }
+                                        disc-cancel-m := Text { visible: false; text: UiStrings.cancel; font-size: 13px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    disconnect-confirm := WorkbenchButton {
+                                        width: max(68px, disc-ok-m.preferred-width + 24px);
+                                        height: 32px;
+                                        destructive: true;
+                                        text: GalleryStrings.texts[96];
+                                        clicked => {
+                                            let remote-id = root.disconnect-remote-id;
+                                            root.dismiss-disconnect();
+                                            root.recent-disconnect(remote-id);
+                                        }
+                                        disc-ok-m := Text { visible: false; text: GalleryStrings.texts[96]; font-size: 13px; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 6. Offline Warning Modal (z: 39)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.offline-warning != "": UuFluentModal {
+        z: 39;
+        title: UiStrings.notification;
+        close-label: UiStrings.ok;
+        primary-text: UiStrings.ok;
+        close => { root.offline-warning = ""; }
+        primary-clicked => { root.offline-warning = ""; }
+
+        HorizontalLayout {
+            spacing: 12px;
+            VerticalLayout {
+                alignment: start;
+                Image {
+                    width: 24px;
+                    height: 24px;
+                    source: UuIcons.toast-warning;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.offline-warning;
+                color: UuTheme.text-primary;
+                font-size: UuTheme.font-body;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 7. Unified ID + LAN Connection Status & Password Prompt (z: 48)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.connection-dialog-open || root.lan-open: UuFluentModal {
+        z: 48;
+        title: root.prompt-password-required ? UiStrings.password : UiStrings.connect;
+        show-close: root.prompt-password-required || root.prompt-pending;
+        close-label: UiStrings.cancel;
+        tertiary-text: root.lan-open && root.lan-key-change != "" ? GalleryStrings.texts[224] : "";
+        secondary-text: root.prompt-password-required || root.prompt-pending ? UiStrings.cancel : "";
+        primary-text: root.prompt-password-required && !root.prompt-validating
+            ? (root.lan-open && root.lan-key-change != "" ? GalleryStrings.texts[223] : UiStrings.ok)
+            : (!root.prompt-password-required && !root.prompt-pending ? UiStrings.ok : "");
+        primary-enabled: root.prompt-password-required && !root.prompt-validating
+            ? (!root.lan-open || (root.lan-retry-after == 0 && root.lan-access-password.character-count == 6))
+            : true;
+
+        close => { root.cancel-connection-prompt(); }
+        tertiary-clicked => { root.lan-copy-text(root.lan-key-change); }
+        secondary-clicked => { root.cancel-connection-prompt(); }
+        primary-clicked => {
+            if root.prompt-password-required && !root.prompt-validating {
+                root.submit-connection-password();
+            } else if !root.prompt-password-required && !root.prompt-pending {
+                root.connection-acknowledge();
+            }
+        }
+
+        // Status / Countdown / Host-Key Change Warning Banner
+        if root.lan-open && root.lan-key-change != "": FlatSurface {
+            height: key-warn-row.preferred-height;
+            background: UuTheme.privacy-warn-bg;
+            outline-color: UuTheme.warn-orange;
+            border-radius: UuTheme.radius-control;
+            key-warn-row := HorizontalLayout {
+                padding: 12px;
+                spacing: 10px;
+                VerticalLayout {
+                    alignment: start;
+                    Image {
+                        width: 20px;
+                        height: 20px;
+                        source: UuIcons.toast-warning;
+                        image-fit: contain;
+                        accessible-role: none;
+                    }
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.prompt-status-text;
+                    color: UuTheme.text-heading;
+                    font-size: UuTheme.font-secondary;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        if !(root.lan-open && root.lan-key-change != ""): HorizontalLayout {
+            spacing: 10px;
+            if root.lan-open && root.lan-retry-after > 0: VerticalLayout {
+                alignment: center;
+                Image {
+                    width: 20px;
+                    height: 20px;
+                    source: UuIcons.toast-warning;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+            }
+            Text {
+                horizontal-stretch: 1;
+                text: root.prompt-status-text;
+                color: (root.lan-open && (root.lan-retry-after > 0 || root.lan-message == "InvalidCredentials"))
+                    ? UuTheme.destructive : UuTheme.text-primary;
+                font-size: UuTheme.font-body;
+                wrap: word-wrap;
+                vertical-alignment: center;
+            }
+        }
+
+        // Password Input (ID mode)
+        if !root.lan-open && root.connection-password-required && !root.connection-validating: FluentPasswordInput {
+            text <=> root.connection-password;
+            accepted => { root.submit-connection-password(); }
+        }
+
+        // Password Input (LAN mode, strictly 6 chars)
+        if root.lan-open && !root.lan-connecting: FluentPasswordInput {
+            text <=> root.lan-access-password;
+            max-length: 6;
+            error: root.lan-message == "InvalidCredentials";
+            accepted => { root.submit-connection-password(); }
+        }
+
+        // Remember password checkbox
+        if root.prompt-password-required && !root.prompt-validating: Rectangle {
+            height: 24px;
+            if root.lan-open: ImGuiCheckBox {
+                x: 0px;
+                y: 2px;
+                width: 20px;
+                height: 20px;
+                checked <=> root.lan-remember-password;
+            }
+            if !root.lan-open: ImGuiCheckBox {
+                x: 0px;
+                y: 2px;
+                width: 20px;
+                height: 20px;
+                checked <=> root.connection-remember-password;
+            }
+            Text {
+                x: 28px;
+                width: max(0px, parent.width - 28px);
+                height: parent.height;
+                text: UiStrings.remember-password;
+                color: UuTheme.text-secondary;
+                font-size: UuTheme.font-secondary;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            TouchArea {
+                x: 28px;
+                width: max(0px, parent.width - 28px);
+                height: parent.height;
+                mouse-cursor: pointer;
+                clicked => {
+                    if root.lan-open { root.lan-remember-password = !root.lan-remember-password; }
+                    else { root.connection-remember-password = !root.connection-remember-password; }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 8. Self-Hosted Server Settings Modal (z: 49)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.self-host-settings-open: UuFluentModal {
+        z: 49;
+        title: UiStrings.self-hosted-settings;
+        close-label: UiStrings.cancel;
+        primary-text: UiStrings.ok;
+        secondary-text: UiStrings.cancel;
+        close => {
+            root.cancel-self-hosted-settings();
+            root.self-host-settings-open = false;
+        }
+        secondary-clicked => {
+            root.cancel-self-hosted-settings();
+            root.self-host-settings-open = false;
+        }
+        primary-clicked => {
+            if root.save-self-hosted-settings() {
+                root.self-host-settings-open = false;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: UiStrings.server-host;
+                color: UuTheme.text-secondary;
+                font-size: UuTheme.font-caption;
+                font-weight: 500;
+            }
+            RoundedLineEdit {
+                height: 36px;
+                font-size: UuTheme.font-body;
+                error: root.self-host-settings-error != "";
+                text <=> root.server-host;
+            }
+        }
+
+        VerticalLayout {
+            spacing: 6px;
+            Text {
+                text: UiStrings.server-port;
+                color: UuTheme.text-secondary;
+                font-size: UuTheme.font-caption;
+                font-weight: 500;
+            }
+            RoundedLineEdit {
+                height: 36px;
+                font-size: UuTheme.font-body;
+                error: root.self-host-settings-error != "";
+                text <=> root.server-port;
+                input-type: InputType.number;
+            }
+        }
+
+        if root.self-host-settings-error != "": FlatSurface {
+            height: sh-err-row.preferred-height;
+            background: UuTheme.destructive-bg;
+            outline-color: UuTheme.danger;
+            border-radius: UuTheme.radius-control;
+            sh-err-row := HorizontalLayout {
+                padding: 8px;
+                spacing: 8px;
+                Image {
+                    width: 16px;
+                    height: 16px;
+                    source: UuIcons.toast-critical;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.self-host-settings-error;
+                    color: UuTheme.destructive;
+                    font-size: UuTheme.font-caption;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 9. Autostart Guidance Modal (z: 49, honors Refresh disabled while checking)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.autostart-guide-open && root.settings-open: FocusScope {
+        z: 49;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.autostart-guide-open = false;
+                return accept;
+            }
+            return reject;
+        }
+
+        Rectangle { background: UuTheme.scrim; }
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                FlatSurface {
+                    width: min(460px, max(280px, root.width - 32px));
+                    height: min(380px, max(220px, root.height - 24px));
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-modal;
+                    border-radius: UuTheme.radius-modal;
+                    clip: true;
+
+                    TouchArea { scroll-event(event) => { accept } }
+
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        Rectangle {
+                            height: 48px;
+                            Text {
+                                x: 24px;
+                                y: 12px;
+                                width: max(0px, parent.width - 72px);
+                                height: 28px;
+                                text: GalleryStrings.texts[124];
+                                font-size: UuTheme.font-title;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                x: parent.width - 40px;
+                                y: 8px;
+                                width: 32px;
+                                height: 32px;
+                                border-radius: UuTheme.radius-control;
+                                background: ag-close-touch.pressed ? #a82316
+                                    : ag-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.xmark;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: ag-close-touch.has-hover || ag-close-touch.pressed ? white : UuTheme.text-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                ag-close-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.autostart-guide-open = false; }
+                                }
+                            }
+                        }
+
+                        Rectangle {
+                            vertical-stretch: 1;
+                            ScrollView {
+                                x: 24px;
+                                y: 4px;
+                                width: max(0px, parent.width - 40px);
+                                height: max(0px, parent.height - 20px);
+                                viewport-width: self.visible-width;
+                                viewport-height: guide-content.preferred-height;
+                                horizontal-scrollbar-policy: always-off;
+                                vertical-scrollbar-policy: as-needed;
+
+                                guide-content := VerticalLayout {
+                                    x: 0px;
+                                    y: 0px;
+                                    width: max(0px, parent.visible-width - 16px);
+                                    padding: 0px;
+                                    spacing: 12px;
+
+                                    FlatSurface {
+                                        height: ag-status-row.preferred-height;
+                                        background: UuTheme.pale-blue;
+                                        outline-color: UuTheme.brand-light-hover;
+                                        border-radius: UuTheme.radius-control;
+                                        ag-status-row := HorizontalLayout {
+                                            padding: 10px;
+                                            spacing: 8px;
+                                            Text {
+                                                horizontal-stretch: 1;
+                                                text: root.autostart-status-text;
+                                                color: UuTheme.brand-hover-solid;
+                                                font-size: UuTheme.font-secondary;
+                                                font-weight: 600;
+                                                wrap: word-wrap;
+                                            }
+                                        }
+                                    }
+
+                                    Text {
+                                        text: root.autostart-status == AutostartStatus.unsupported ? GalleryStrings.texts[125] :
+                                            root.autostart-status == AutostartStatus.failed ? GalleryStrings.texts[126] :
+                                            GalleryStrings.texts[127];
+                                        color: UuTheme.text-primary;
+                                        font-size: UuTheme.font-secondary;
+                                        wrap: word-wrap;
+                                    }
+
+                                    if root.autostart-status != AutostartStatus.unsupported: Text {
+                                        text: GalleryStrings.texts[128];
+                                        color: UuTheme.text-secondary;
+                                        font-size: UuTheme.font-secondary;
+                                        wrap: word-wrap;
+                                    }
+                                }
+                            }
+                        }
+
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        Rectangle {
+                            height: 64px;
+                            background: UuTheme.window-canvas;
+                            border-bottom-left-radius: 6px;
+                            border-bottom-right-radius: 6px;
+                            HorizontalLayout {
+                                padding-left: 24px;
+                                padding-right: 24px;
+                                spacing: 10px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        text: GalleryStrings.texts[129];
+                                        enabled: root.autostart-status != AutostartStatus.checking;
+                                        clicked => { root.refresh-autostart-status(); }
+                                    }
+                                }
+                                Rectangle { horizontal-stretch: 1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    PrimaryButton {
+                                        text: UiStrings.ok;
+                                        clicked => { root.autostart-guide-open = false; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 10. macOS Permissions Modal (z: 50)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.permission-dialog-open: UuFluentModal {
+        z: 50;
+        dialog-width: 460px;
+        title: UiStrings.request-permissions;
+        show-close: false;
+        secondary-text: root.permission-migration-failed
+            ? (root.accessibility-granted && root.screen-recording-granted && !root.permission-migration-running
+                ? UiStrings.ok : UiStrings.permission-later)
+            : "";
+        primary-text: root.permission-migration-failed ? UiStrings.retry-permission-migration
+            : (root.accessibility-granted && root.screen-recording-granted && !root.permission-migration-running
+                ? UiStrings.ok : UiStrings.permission-later);
+        secondary-clicked => { root.dismiss-permissions(); }
+        primary-clicked => {
+            if root.permission-migration-failed {
+                root.retry-permission-migration();
+            } else {
+                root.dismiss-permissions();
+            }
+        }
+
+        Text {
+            text: UiStrings.permission-required;
+            font-size: UuTheme.font-secondary;
+            color: UuTheme.text-secondary;
+            wrap: word-wrap;
+        }
+
+        VerticalLayout {
+            spacing: 8px;
+            for permission[index] in [
+                {
+                    label: UiStrings.accessibility-permission,
+                    granted: root.accessibility-granted,
+                    description: GalleryStrings.texts[108],
+                },
+                {
+                    label: UiStrings.screen-recording-permission,
+                    granted: root.screen-recording-granted,
+                    description: GalleryStrings.texts[109],
+                },
+            ]: FlatSurface {
+                height: max(72px, perm-row.preferred-height);
+                background: UuTheme.window-canvas;
+                outline-color: UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                perm-row := HorizontalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 4px;
+                        Text {
+                            text: permission.label;
+                            font-size: UuTheme.font-body;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                            wrap: word-wrap;
+                        }
+                        Text {
+                            text: permission.description;
+                            font-size: UuTheme.font-caption;
+                            color: UuTheme.text-secondary;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        if !permission.granted: PrimaryButton {
+                            text: GalleryStrings.texts[110];
+                            enabled: !root.permission-migration-running;
+                            accessible-role: button;
+                            accessible-label: permission.label + ": " + GalleryStrings.texts[110];
+                            accessible-action-default => {
+                                if !root.permission-migration-running {
+                                    if index == 0 { root.request-accessibility-permission(); }
+                                    else { root.request-screen-recording-permission(); }
+                                }
+                            }
+                            clicked => {
+                                if index == 0 { root.request-accessibility-permission(); }
+                                else { root.request-screen-recording-permission(); }
+                            }
+                        }
+                        if permission.granted: UuStatusPill {
+                            text: GalleryStrings.texts[111];
+                            pill-background: UuTheme.privacy-safe-bg;
+                            dot-color: UuTheme.good-green;
+                            text-color: UuTheme.good-green;
+                        }
+                    }
+                }
+            }
+        }
+
+        if root.permission-migration-running || root.permission-migration-failed: FlatSurface {
+            height: mig-row.preferred-height;
+            background: root.permission-migration-failed ? UuTheme.destructive-bg : UuTheme.pale-blue;
+            outline-color: root.permission-migration-failed ? UuTheme.danger : UuTheme.brand-light-hover;
+            border-radius: UuTheme.radius-control;
+            mig-row := HorizontalLayout {
+                padding: 10px;
+                Text {
+                    horizontal-stretch: 1;
+                    text: root.permission-migration-running
+                        ? UiStrings.permission-migration-running : UiStrings.permission-migration-failed;
+                    font-size: UuTheme.font-caption;
+                    color: root.permission-migration-failed ? UuTheme.destructive : UuTheme.brand-hover-solid;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        Text {
+            text: GalleryStrings.texts[112];
+            font-size: UuTheme.font-caption;
+            color: UuTheme.text-secondary;
+            wrap: word-wrap;
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 11. Release Welcome Modal (z: 38)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.release-welcome-open && root.main-unobstructed: UuFluentModal {
+        z: 38;
+        dialog-width: 480px;
+        max-dialog-height: 460px;
+        title: UiStrings.release-notes;
+        close-label: MessageStrings.close;
+        primary-text: MessageStrings.close;
+        close => { root.dismiss-release-welcome(); }
+        primary-clicked => { root.dismiss-release-welcome(); }
+
+        HorizontalLayout {
+            spacing: 8px;
+            UuStatusPill {
+                text: "CrossDesk " + root.current-version;
+                pill-background: UuTheme.brand-light;
+                text-color: UuTheme.brand-hover-solid;
+                show-dot: false;
+            }
+            Rectangle { horizontal-stretch: 1; }
+        }
+
+        FlatSurface {
+            min-height: 120px;
+            preferred-height: 168px;
+            vertical-stretch: 1;
+            background: UuTheme.window-canvas;
+            outline-color: UuTheme.border-solid;
+            border-radius: UuTheme.radius-control;
+
+            welcome-scroll := ScrollView {
+                x: 12px;
+                y: 10px;
+                width: max(0px, parent.width - 24px);
+                height: max(0px, parent.height - 20px);
+                viewport-width: self.visible-width;
+                viewport-height: welcome-notes.preferred-height;
+                horizontal-scrollbar-policy: always-off;
+                vertical-scrollbar-policy: as-needed;
+
+                welcome-notes := VerticalLayout {
+                    width: max(0px, welcome-scroll.viewport-width - 4px);
+                    height: self.preferred-height;
+                    spacing: 8px;
+                    for note in root.installed-release-notes: Rectangle {
+                        height: note-label.preferred-height;
+                        Rectangle {
+                            x: 2px;
+                            y: 8px;
+                            width: 5px;
+                            height: 5px;
+                            border-radius: 2.5px;
+                            background: UuTheme.brand;
+                            accessible-role: none;
+                        }
+                        note-label := Text {
+                            x: 16px;
+                            width: max(0px, welcome-scroll.viewport-width - 20px);
+                            height: self.preferred-height;
+                            text: note;
+                            font-size: UuTheme.font-secondary;
+                            font-family: "CrossDesk Message Spacing";
+                            color: UuTheme.text-primary;
+                            wrap: word-wrap;
+                        }
+                    }
+                }
+            }
+        }
+
+        if SponsorDirectory.special.length > 0: SpecialSponsorStrip {
+            active: root.window-active;
+            open-link(url) => { root.open-about-link(url); }
+        }
+
+        DialogSponsorshipSection {
+            open-afdian => { root.open-afdian-sponsor(); }
+            open-kofi => { root.open-kofi-sponsor(); }
+            open-github => { root.open-github-sponsor(); }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 12a. Update Available Modal (z: 47)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.update-dialog-visible: Rectangle {
+        z: 47;
+        background: UuTheme.scrim;
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                FlatSurface {
+                    width: min(480px, max(300px, root.width - 32px));
+                    height: min(504px, max(320px, root.height - 32px));
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-modal;
+                    border-radius: UuTheme.radius-modal;
+                    clip: true;
+
+                    TouchArea { scroll-event(event) => { accept } }
+
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        // Header with version pill & website link
+                        Rectangle {
+                            height: 76px;
+                            VerticalLayout {
+                                x: 24px;
+                                y: 14px;
+                                width: max(0px, parent.width - 72px);
+                                spacing: 6px;
+                                Text {
+                                    text: UiStrings.update-available;
+                                    color: UuTheme.text-heading;
+                                    font-size: UuTheme.font-title;
+                                    font-weight: 600;
+                                    overflow: elide;
+                                }
+                                HorizontalLayout {
+                                    spacing: 10px;
+                                    Text {
+                                        text: root.latest-version;
+                                        color: UuTheme.brand-hover-solid;
+                                        font-family: UuTheme.font-numeric;
+                                        font-size: UuTheme.font-secondary;
+                                        font-weight: 600;
+                                        vertical-alignment: center;
+                                    }
+                                    Rectangle { horizontal-stretch: 1; }
+                                    Rectangle {
+                                        width: update-site-label.preferred-width;
+                                        height: 20px;
+                                        accessible-role: button;
+                                        accessible-label: update-site-label.text;
+                                        accessible-action-default => { root.open-website(); }
+                                        update-site-label := Text {
+                                            text: UiStrings.access-website + "https://crossdesk.cn";
+                                            color: site-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.brand;
+                                            font-size: UuTheme.font-caption;
+                                            vertical-alignment: center;
+                                            animate color { duration: 120ms; easing: ease-out-quad; }
+                                        }
+                                        site-touch := TouchArea {
+                                            mouse-cursor: pointer;
+                                            clicked => { root.open-website(); }
+                                        }
+                                    }
+                                }
+                            }
+                            Rectangle {
+                                x: parent.width - 40px;
+                                y: 8px;
+                                width: 32px;
+                                height: 32px;
+                                border-radius: UuTheme.radius-control;
+                                background: upd-close-touch.pressed ? #a82316
+                                    : upd-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.xmark;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: upd-close-touch.has-hover || upd-close-touch.pressed ? white : UuTheme.text-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                upd-close-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.cancel-update(); root.update-open = false; }
+                                }
+                            }
+                        }
+
+                        // Upper white body
+                        VerticalLayout {
+                            vertical-stretch: 1;
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-bottom: 16px;
+                            spacing: 12px;
+
+                            VerticalLayout {
+                                vertical-stretch: 1;
+                                spacing: 6px;
+                                Text {
+                                    text: UiStrings.release-notes;
+                                    color: UuTheme.text-secondary;
+                                    font-size: UuTheme.font-caption;
+                                    font-weight: 600;
+                                }
+                                FlatSurface {
+                                    vertical-stretch: 1;
+                                    background: UuTheme.window-canvas;
+                                    outline-color: UuTheme.border-solid;
+                                    border-radius: UuTheme.radius-control;
+                                    update-notes-scroll := ScrollView {
+                                        x: 12px;
+                                        y: 10px;
+                                        width: max(0px, parent.width - 24px);
+                                        height: max(0px, parent.height - 20px);
+                                        viewport-width: max(0px, self.width - 12px);
+                                        viewport-height: update-notes-content.preferred-height;
+                                        horizontal-scrollbar-policy: always-off;
+                                        vertical-scrollbar-policy: as-needed;
+                                        update-notes-content := VerticalLayout {
+                                            width: update-notes-scroll.viewport-width;
+                                            alignment: start;
+                                            spacing: 8px;
+                                            padding-bottom: 6px;
+                                            for block in root.release-note-blocks: Rectangle {
+                                                height: update-note.preferred-height + (block.section-gap ? 6px : 0px);
+                                                update-note := StyledText {
+                                                    y: block.section-gap ? 6px : 0px;
+                                                    width: update-notes-scroll.viewport-width;
+                                                    height: self.preferred-height;
+                                                    text: block.content;
+                                                    default-color: UuTheme.text-primary;
+                                                    default-font-size: UuTheme.font-secondary;
+                                                    default-font-family: "CrossDesk Message Spacing";
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+
+                            DialogSponsorshipSection {
+                                open-afdian => { root.open-afdian-sponsor(); }
+                                open-kofi => { root.open-kofi-sponsor(); }
+                                open-github => { root.open-github-sponsor(); }
+                            }
+
+                            if root.update-install-status != "": FlatSurface {
+                                height: min(72px, upd-stat-row.preferred-height);
+                                background: root.update-install-failed ? UuTheme.destructive-bg : UuTheme.window-canvas;
+                                outline-color: root.update-install-failed ? UuTheme.danger : UuTheme.border-solid;
+                                border-radius: UuTheme.radius-control;
+                                upd-stat-row := HorizontalLayout {
+                                    padding: 8px;
+                                    Text {
+                                        horizontal-stretch: 1;
+                                        text: root.update-install-status;
+                                        font-size: UuTheme.font-caption;
+                                        color: root.update-install-failed ? UuTheme.destructive : UuTheme.text-secondary;
+                                        wrap: word-wrap;
+                                        max-height: 56px;
+                                        overflow: elide;
+                                    }
+                                }
+                            }
+                        }
+
+                        // Lower #F8FBFD action footer
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        Rectangle {
+                            height: 64px;
+                            background: UuTheme.window-canvas;
+                            border-bottom-left-radius: 6px;
+                            border-bottom-right-radius: 6px;
+                            HorizontalLayout {
+                                padding-left: 24px;
+                                padding-right: 24px;
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        text: UiStrings.later;
+                                        clicked => { root.cancel-update(); root.update-open = false; }
+                                    }
+                                }
+                                if root.update-install-failed && root.update-install-available: VerticalLayout {
+                                    alignment: center;
+                                    SecondaryButton {
+                                        text: UiStrings.download;
+                                        enabled: !root.update-install-busy;
+                                        clicked => { root.open-manual-download(); }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    PrimaryButton {
+                                        text: root.update-action-text;
+                                        enabled: !root.update-install-busy;
+                                        clicked => { root.open-download(); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 12b. Update Install Confirmation Modal (z: 48, safe Tab/Cancel default focus)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.update-confirm-open: FocusScope {
+        z: 48;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape {
+                root.update-confirm-open = false;
+                return accept;
+            }
+            if event.text == Key.Tab {
+                if update-confirm-cancel.has-focus { update-confirm-install.focus(); }
+                else { update-confirm-cancel.focus(); }
+                return accept;
+            }
+            return reject;
+        }
+        Timer {
+            interval: 1ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                update-confirm-cancel.focus();
+            }
+        }
+
+        Rectangle { background: UuTheme.scrim; }
+        TouchArea { scroll-event(event) => { accept } }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: center;
+                FlatSurface {
+                    width: min(UuTheme.modal-width, max(280px, root.width - 32px));
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-modal;
+                    border-radius: UuTheme.radius-modal;
+                    clip: true;
+
+                    TouchArea { scroll-event(event) => { accept } }
+
+                    VerticalLayout {
+                        padding: 0px;
+                        spacing: 0px;
+
+                        Rectangle {
+                            height: 48px;
+                            Text {
+                                x: 24px;
+                                y: 12px;
+                                width: max(0px, parent.width - 72px);
+                                height: 28px;
+                                text: UiStrings.install-update;
+                                font-size: UuTheme.font-title;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                                vertical-alignment: center;
+                            }
+                            Rectangle {
+                                x: parent.width - 40px;
+                                y: 8px;
+                                width: 32px;
+                                height: 32px;
+                                border-radius: UuTheme.radius-control;
+                                background: ucf-close-touch.pressed ? #a82316
+                                    : ucf-close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                                animate background { duration: 120ms; easing: ease-out-quad; }
+                                Text {
+                                    text: FontAwesomeIcons.xmark;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 12px;
+                                    color: ucf-close-touch.has-hover || ucf-close-touch.pressed ? white : UuTheme.text-secondary;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                ucf-close-touch := TouchArea {
+                                    mouse-cursor: pointer;
+                                    clicked => { root.update-confirm-open = false; }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            padding-top: 4px;
+                            padding-bottom: 20px;
+                            Text {
+                                text: UiStrings.install-update-confirm;
+                                color: UuTheme.text-primary;
+                                font-size: UuTheme.font-body;
+                                wrap: word-wrap;
+                            }
+                        }
+
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        Rectangle {
+                            height: 64px;
+                            background: UuTheme.window-canvas;
+                            border-bottom-left-radius: 6px;
+                            border-bottom-right-radius: 6px;
+                            HorizontalLayout {
+                                padding-left: 24px;
+                                padding-right: 24px;
+                                spacing: 10px;
+                                Rectangle { horizontal-stretch: 1; }
+                                VerticalLayout {
+                                    alignment: center;
+                                    update-confirm-cancel := WorkbenchButton {
+                                        width: max(68px, ucf-cancel-m.preferred-width + 24px);
+                                        height: 32px;
+                                        text: UiStrings.cancel;
+                                        clicked => { root.update-confirm-open = false; }
+                                        ucf-cancel-m := Text { visible: false; text: UiStrings.cancel; font-size: 13px; }
+                                    }
+                                }
+                                VerticalLayout {
+                                    alignment: center;
+                                    update-confirm-install := WorkbenchButton {
+                                        width: max(92px, ucf-install-m.preferred-width + 24px);
+                                        height: 32px;
+                                        primary: true;
+                                        text: UiStrings.install-update;
+                                        enabled: root.update-install-available && !root.update-install-busy;
+                                        clicked => { root.confirm-update(); }
+                                        ucf-install-m := Text { visible: false; text: UiStrings.install-update; font-size: 13px; }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 13. Linux Wayland Session Notice Modal (z: 50)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.wayland-notice-open: UuFluentModal {
+        z: 50;
+        dialog-width: 504px;
+        title: UiStrings.wayland-notice-title;
+        show-close: false;
+        primary-text: UiStrings.wayland-notice-acknowledge;
+        primary-clicked => { root.wayland-notice-open = false; }
+
+        Text {
+            text: UiStrings.wayland-notice-subtitle;
+            color: UuTheme.text-secondary;
+            font-size: UuTheme.font-secondary;
+            wrap: word-wrap;
+        }
+
+        FlatSurface {
+            height: wl-warn.preferred-height;
+            background: UuTheme.privacy-warn-bg;
+            outline-color: UuTheme.warn-orange;
+            border-radius: UuTheme.radius-control;
+            wl-warn := VerticalLayout {
+                padding: 14px;
+                spacing: 6px;
+                Text {
+                    text: UiStrings.wayland-permission-title;
+                    color: #8c4d00;
+                    font-size: UuTheme.font-secondary;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: UiStrings.wayland-notice-message;
+                    color: UuTheme.text-primary;
+                    font-size: UuTheme.font-caption;
+                    wrap: word-wrap;
+                }
+            }
+        }
+
+        FlatSurface {
+            height: wl-rec.preferred-height;
+            background: UuTheme.pale-blue;
+            outline-color: UuTheme.brand-light-hover;
+            border-radius: UuTheme.radius-control;
+            wl-rec := VerticalLayout {
+                padding: 14px;
+                spacing: 6px;
+                Text {
+                    text: UiStrings.wayland-recommendation-title;
+                    color: UuTheme.brand-hover-solid;
+                    font-size: UuTheme.font-secondary;
+                    font-weight: 600;
+                    wrap: word-wrap;
+                }
+                Text {
+                    text: UiStrings.wayland-recommendation-message;
+                    color: UuTheme.text-primary;
+                    font-size: UuTheme.font-caption;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 14a. Windows Portable Service Setup / Repair Modal (z: 50)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.portable-service-dialog-open: FluentServicePromptDialog {
+        z: 50;
+        dialog-width: 468px;
+        title: root.portable-service-needs-repair ? UiStrings.service-repair-title : UiStrings.service-setup-title;
+        message: root.portable-service-needs-repair ? UiStrings.service-repair-message : UiStrings.service-setup-message;
+        status: root.portable-service-status;
+        busy: root.portable-service-installing;
+        succeeded: root.portable-service-succeeded;
+        show-opt-out: !root.portable-service-succeeded && !root.portable-service-needs-repair;
+        opt-out-label: UiStrings.do-not-remind;
+        opt-out <=> root.portable-service-do-not-remind;
+        primary-text: root.portable-service-succeeded ? UiStrings.ok
+            : root.portable-service-needs-repair ? UiStrings.repair-service : UiStrings.install-service;
+        secondary-text: root.portable-service-succeeded ? "" : UiStrings.cancel;
+        primary-action => {
+            if root.portable-service-succeeded { root.acknowledge-portable-service(); }
+            else { root.install-portable-service(); }
+        }
+        secondary-action => { root.cancel-portable-service(); }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 14b. Windows Portable Service Suppressed Notice Modal (z: 51)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.portable-service-suppressed-notice-open: FluentServicePromptDialog {
+        z: 51;
+        dialog-width: UuTheme.modal-width;
+        title: UiStrings.notification;
+        message: UiStrings.service-suppressed-message;
+        primary-text: UiStrings.ok;
+        primary-action => { root.acknowledge-portable-service-suppressed(); }
+    }
+
+    // ═══════════════════════════════════════════════════════════════════════
+    // 15. LAN Access Warning Modal (z: 300)
+    // ═══════════════════════════════════════════════════════════════════════
+    if root.lan-access-warning != "": FocusScope {
+        z: 300;
+        width: parent.width;
+        height: parent.height;
+        key-pressed(event) => {
+            if event.text == Key.Escape || event.text == Key.Return || event.text == " " {
+                root.dismiss-lan-access-warning();
+            } else if event.text == Key.Tab {
+                self.focus();
+            }
+            return accept;
+        }
+        Timer {
+            interval: 1ms;
+            running: true;
+            triggered => {
+                self.running = false;
+                root.lan-warning-opened();
+                lan-warning-focus-anchor.focus();
+            }
+        }
+
+        lan-warning-focus-anchor := FocusScope {
+            width: 0px;
+            height: 0px;
+            key-pressed(event) => {
+                if event.text == Key.Escape || event.text == Key.Return || event.text == " " {
+                    root.dismiss-lan-access-warning();
+                } else if event.text == Key.Tab {
+                    self.focus();
+                }
+                return accept;
+            }
+        }
+
+        UuFluentModal {
+            width: parent.width;
+            height: parent.height;
+            title: UiStrings.notification;
+            close-label: UiStrings.ok;
+            primary-text: UiStrings.ok;
+            close => { root.dismiss-lan-access-warning(); }
+            primary-clicked => { root.dismiss-lan-access-warning(); }
+
+            if root.lan-access-warning-endpoint != "": FlatSurface {
+                height: 34px;
+                background: UuTheme.window-canvas;
+                outline-color: UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                Text {
+                    x: 12px;
+                    width: max(0px, parent.width - 24px);
+                    height: parent.height;
+                    text: root.lan-access-warning-endpoint;
+                    font-family: UuTheme.font-numeric;
+                    font-size: UuTheme.font-secondary;
+                    font-weight: 600;
+                    color: UuTheme.text-heading;
+                    vertical-alignment: center;
+                    overflow: elide;
+                }
+            }
+
+            lan-warning-message := Rectangle {
+                private property <[string]> lines: LanStrings.access-error-lines(root.lan-access-warning);
+                height: warning-lines.preferred-height;
+                vertical-stretch: 0;
+                accessible-role: text;
+                accessible-label: LanStrings.error-message(root.lan-access-warning);
+                warning-lines := HorizontalLayout {
+                    spacing: 12px;
+                    VerticalLayout {
+                        alignment: start;
+                        Image {
+                            width: 24px;
+                            height: 24px;
+                            source: UuIcons.toast-warning;
+                            image-fit: contain;
+                            accessible-role: none;
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        spacing: 6px;
+                        for line in (lan-warning-message.lines[0] != "" ? lan-warning-message.lines : [LanStrings.error-message(root.lan-access-warning)]): Text {
+                            text: line;
+                            font-size: UuTheme.font-secondary;
+                            color: UuTheme.text-primary;
+                            wrap: word-wrap;
+                            accessible-role: none;
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

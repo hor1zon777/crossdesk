@@ -1,9 +1,20 @@
+import { UuTheme } from "theme.slint";
 import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
-import { CompactComboBox, ToggleSwitch, DialogSurface, IconButton, FontAwesomeIcons, ControlStyle, ButtonStyle } from "common.slint";
+import {
+    CompactComboBox,
+    ToggleSwitch,
+    DialogSurface,
+    IconButton,
+    PrimaryButton,
+    SecondaryButton,
+    FontAwesomeIcons,
+    ControlStyle,
+    ButtonStyle
+} from "common.slint";
 import { WorkbenchStyle } from "workbench_controls.slint";
 
-// Shared visual treatment for the global settings pages.
+// Shared visual treatment for settings pages and Fluent modals.
 export component SettingsButton inherits FlatSurface {
     in property <string> text;
     in property <length> text-size: 12px;
@@ -18,16 +29,17 @@ export component SettingsButton inherits FlatSurface {
     private property <length> content-padding: root.has-icon ? 8px : 12px;
     callback clicked();
     width: 88px; height: 32px; border-radius: UiRadius.control;
-    background: !root.enabled ? ControlStyle.disabled
-        : root.primary ? (touch.pressed ? #1e4fa3 : touch.has-hover ? #2866c9 : #3275dc)
-        : touch.pressed ? (root.destructive ? #f6babb : ButtonStyle.pressed)
-        : touch.has-hover ? (root.destructive ? #fbe0e0 : ButtonStyle.hover)
+    background: !root.enabled ? (root.primary ? UuTheme.disabled-primary : ControlStyle.disabled)
+        : root.primary ? (touch.pressed ? UuTheme.brand-pressed-solid : touch.has-hover ? UuTheme.brand-link-hover : UuTheme.brand)
+        : touch.pressed ? (root.destructive ? #f8cbc6 : ButtonStyle.pressed)
+        : touch.has-hover ? (root.destructive ? UuTheme.destructive-bg : ButtonStyle.hover)
         : root.quiet ? transparent : ButtonStyle.surface;
     outline-enabled: !root.quiet && !root.primary;
+    fluent-bevel: root.enabled && !root.quiet && !root.primary;
     outline-color: !root.enabled ? ButtonStyle.disabled-border
         : touch.pressed ? ButtonStyle.pressed-border
         : touch.has-hover ? ButtonStyle.hover-border : ButtonStyle.border;
-    animate background, outline-color { duration: 120ms; }
+    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
     accessible-role: button; accessible-label: root.text;
     accessible-enabled: root.enabled;
     accessible-action-default => { if root.enabled { root.clicked(); } }
@@ -41,16 +53,21 @@ export component SettingsButton inherits FlatSurface {
             x: 0px; y: (parent.height - self.height) / 2;
             width: 18px; height: 18px;
             source: root.icon; image-fit: contain;
-            opacity: root.enabled ? 1 : 0.45;
+            opacity: root.enabled ? (touch.pressed ? 0.85 : 1) : 0.45;
+            animate opacity { duration: 110ms; easing: ease-out-quad; }
             accessible-role: none;
         }
         button-label := Text {
             x: root.has-icon ? 24px : 0px;
             width: parent.width - self.x; height: parent.height;
-            text: root.text; font-size: root.text-size; font-weight: root.primary ? 600 : 400;
-            color: !root.enabled ? #98a2b3 : root.primary ? white
-                : root.destructive ? #c43c43 : root.quiet ? #65758b : #3c4d63;
+            text: root.text; font-size: root.text-size; font-weight: root.primary ? 600 : 500;
+            color: !root.enabled ? (root.primary ? UuTheme.text-inverse-muted : UuTheme.text-muted)
+                : root.primary ? white
+                : root.destructive ? UuTheme.destructive
+                : root.quiet ? UuTheme.text-secondary : UuTheme.text-heading;
+            opacity: touch.pressed ? 0.85 : 1.0;
             horizontal-alignment: root.align-left ? left : center; vertical-alignment: center; overflow: elide;
+            animate color, opacity { duration: 120ms; easing: ease-out-quad; }
         }
     }
     touch := TouchArea { enabled: root.enabled; mouse-cursor: pointer; clicked => { root.clicked(); } }
@@ -68,22 +85,22 @@ export component SettingsDialog inherits DialogSurface {
     out property <length> content-top: 64px;
     callback action();
     callback close();
-    background: #f8fafc;
-    outline-color: UiSurface.edge;
+    background: UuTheme.surface;
+    outline-color: UuTheme.border-modal;
     TouchArea { }
     HorizontalLayout {
         x: 24px; y: 18px; width: parent.width - 48px; height: 28px;
         spacing: 10px;
         Text {
-            text: root.title; font-size: 20px; font-weight: 600;
-            color: WorkbenchStyle.text; vertical-alignment: center;
+            text: root.title; font-size: 18px; font-weight: 600;
+            color: UuTheme.text-heading; vertical-alignment: center;
         }
         if root.badge-count > 0: Rectangle {
             width: max(24px, count-label.preferred-width + 14px); height: 22px;
-            border-radius: 11px; background: #e8efff;
-            accessible-role: text; accessible-label: root.badge-label;
+            border-radius: 11px; background: UuTheme.brand-light;
+            accessible-role: AccessibleRole.text; accessible-label: root.badge-label;
             count-label := Text {
-                text: "" + root.badge-count; color: WorkbenchStyle.accent;
+                text: "" + root.badge-count; color: UuTheme.brand-hover-solid;
                 font-size: 11px; font-weight: 600;
                 horizontal-alignment: center; vertical-alignment: center;
                 accessible-role: none;
@@ -91,8 +108,8 @@ export component SettingsDialog inherits DialogSurface {
         }
         Rectangle { horizontal-stretch: 1; }
         if root.header-status != "": Text {
-            text: root.header-status; color: WorkbenchStyle.muted;
-            font-size: 11px; vertical-alignment: center;
+            text: root.header-status; color: UuTheme.text-secondary;
+            font-size: 12px; vertical-alignment: center;
         }
         if root.action-text != "": SettingsButton {
             width: action-label-metrics.preferred-width + 24px; height: 28px;
@@ -102,11 +119,12 @@ export component SettingsDialog inherits DialogSurface {
         }
         if root.show-close-button: IconButton {
             width: 28px; height: 28px;
-            icon: FontAwesomeIcons.xmark; icon-size: 14px;
-            icon-color: WorkbenchStyle.muted;
-            normal-background: ControlStyle.surface;
-            hover-background: WorkbenchStyle.hover-surface;
-            pressed-background: WorkbenchStyle.pressed-surface;
+            icon: FontAwesomeIcons.xmark; icon-size: 13px;
+            icon-color: UuTheme.text-secondary;
+            normal-background: transparent;
+            hover-background: UuTheme.dialog-close-hover;
+            pressed-background: #a82316;
+            danger: true;
             accessible-role: button; accessible-label: root.close-label;
             accessible-action-default => { root.close(); }
             clicked => { root.close(); }
@@ -118,8 +136,8 @@ export component SettingsDialog inherits DialogSurface {
 export component SettingsSelect inherits CompactComboBox {
     subtle: true;
     show-arrow: true;
-    normal-outline-color: UiSurface.edge;
-    hover-outline-color: UiSurface.hover;
+    normal-outline-color: UuTheme.border-solid;
+    hover-outline-color: ButtonStyle.hover-border;
     height: 28px;
 }
 
@@ -129,11 +147,11 @@ export component SettingsGroup inherits Rectangle {
     height: 24px + root.rows * 36px;
     Text {
         x: 2px; y: 0px; width: parent.width - 4px; height: 18px; text: root.title;
-        font-size: 11px; font-weight: 600; color: #718096; vertical-alignment: center;
+        font-size: 12px; font-weight: 600; color: UuTheme.text-secondary; vertical-alignment: center;
     }
     FlatSurface {
         y: 24px; width: parent.width; height: parent.height - self.y;
-        background: white; border-radius: UiRadius.surface; outline-color: UiSurface.edge;
+        background: UuTheme.surface; border-radius: UuTheme.radius-control; outline-color: UuTheme.border-solid;
         VerticalLayout { padding: 0px; spacing: 0px; @children }
     }
 }
@@ -146,11 +164,11 @@ export component SettingsRow inherits Rectangle {
     height: 36px;
     Text {
         x: 12px; width: parent.width - root.label-reserve; height: parent.height;
-        text: root.label; color: root.enabled ? #34445a : #9ba5b3;
+        text: root.label; color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
         font-size: 12px; overflow: elide; vertical-alignment: center;
     }
     if root.divider: SurfaceSeparator {
-        x: 12px; y: parent.height - 1px; width: parent.width - 24px; height: 1px; outline-color: UiSurface.separator;
+        x: 12px; y: parent.height - 1px; width: parent.width - 24px; height: 1px; outline-color: UuTheme.divider-solid;
     }
     @children
 }
@@ -183,5 +201,369 @@ export component SettingsHintToggleRow inherits TouchArea {
     SettingsToggleRow {
         width: parent.width; label: root.label; divider: root.divider;
         checked <=> root.checked;
+    }
+}
+
+// Standard UU two-zone 448px Fluent modal (upper #FFFFFF body + lower #F8FBFD footer).
+export component UuFluentModal inherits Rectangle {
+    in property <string> title;
+    in property <string> close-label: "";
+    in property <bool> show-close: true;
+    in property <length> dialog-width: UuTheme.modal-width;
+    in property <length> max-dialog-height: 580px;
+    in property <string> primary-text: "";
+    in property <bool> primary-enabled: true;
+    in property <bool> primary-destructive: false;
+    in property <string> secondary-text: "";
+    in property <bool> secondary-enabled: true;
+    in property <string> tertiary-text: "";
+    in property <bool> show-footer: true;
+    callback primary-clicked();
+    callback secondary-clicked();
+    callback tertiary-clicked();
+    callback close();
+
+    private property <bool> has-footer: root.show-footer
+        && (root.primary-text != "" || root.secondary-text != "" || root.tertiary-text != "");
+
+    background: UuTheme.scrim;
+
+    // Block clicks behind modal scrim.
+    TouchArea { }
+
+    VerticalLayout {
+        alignment: center;
+        HorizontalLayout {
+            alignment: center;
+            FlatSurface {
+                width: min(root.dialog-width, max(280px, root.width - 32px));
+                max-height: min(root.max-dialog-height, max(180px, root.height - 32px));
+                background: UuTheme.surface;
+                outline-color: UuTheme.border-modal;
+                border-radius: UuTheme.radius-modal;
+                clip: true;
+
+                TouchArea { }
+
+                VerticalLayout {
+                    padding: 0px;
+                    spacing: 0px;
+
+                    // Header strip with title and top-right Windows 11 Fluent close button
+                    Rectangle {
+                        height: 48px;
+                        Text {
+                            x: 24px;
+                            y: 12px;
+                            width: max(0px, parent.width - (root.show-close ? 72px : 48px));
+                            height: 28px;
+                            text: root.title;
+                            font-size: UuTheme.font-title;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                        if root.show-close: Rectangle {
+                            x: parent.width - 44px;
+                            y: 10px;
+                            width: 32px;
+                            height: 32px;
+                            border-radius: UuTheme.radius-control;
+                            background: close-touch.pressed ? #a82316
+                                : close-touch.has-hover ? UuTheme.dialog-close-hover : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: button;
+                            accessible-label: root.close-label;
+                            accessible-action-default => { root.close(); }
+                            Text {
+                                text: FontAwesomeIcons.xmark;
+                                font-family: "Font Awesome 6 Free";
+                                font-weight: 900;
+                                font-size: 12px;
+                                color: close-touch.has-hover || close-touch.pressed ? white : UuTheme.text-secondary;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                                animate color { duration: 120ms; easing: ease-out-quad; }
+                                accessible-role: none;
+                            }
+                            close-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.close(); }
+                            }
+                        }
+                    }
+
+                    // Upper white content zone
+                    VerticalLayout {
+                        vertical-stretch: 1;
+                        padding-left: 24px;
+                        padding-right: 24px;
+                        padding-top: 4px;
+                        padding-bottom: 20px;
+                        spacing: 12px;
+                        @children
+                    }
+
+                    // Lower #F8FBFD action footer zone
+                    if root.has-footer: SurfaceSeparator {
+                        outline-color: UuTheme.divider-solid;
+                    }
+                    if root.has-footer: Rectangle {
+                        height: 64px;
+                        background: UuTheme.window-canvas;
+                        border-bottom-left-radius: 6px;
+                        border-bottom-right-radius: 6px;
+                        HorizontalLayout {
+                            padding-left: 24px;
+                            padding-right: 24px;
+                            spacing: 10px;
+                            if root.tertiary-text != "": VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    text: root.tertiary-text;
+                                    clicked => { root.tertiary-clicked(); }
+                                }
+                            }
+                            Rectangle { horizontal-stretch: 1; }
+                            if root.secondary-text != "": VerticalLayout {
+                                alignment: center;
+                                SecondaryButton {
+                                    text: root.secondary-text;
+                                    enabled: root.secondary-enabled;
+                                    clicked => { root.secondary-clicked(); }
+                                }
+                            }
+                            if root.primary-text != "": VerticalLayout {
+                                alignment: center;
+                                PrimaryButton {
+                                    text: root.primary-text;
+                                    enabled: root.primary-enabled;
+                                    destructive: root.primary-destructive;
+                                    clicked => { root.primary-clicked(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// 600px UU Fluent white settings card (rx=4, 1px border, 56-64px height, 32×32 icon + title/description + right slot).
+export component UuSettingsCard inherits FlatSurface {
+    in property <string> title;
+    in property <string> description: "";
+    in property <string> fa-icon: "";
+    in property <image> icon-image;
+    in property <bool> enabled: true;
+    in property <length> right-reserve: 140px;
+
+    min-height: root.description != "" ? 64px : 56px;
+    background: UuTheme.surface;
+    outline-color: UuTheme.border-solid;
+    border-radius: UuTheme.radius-control;
+    opacity: root.enabled ? 1.0 : 0.6;
+    animate opacity { duration: 120ms; easing: ease-out-quad; }
+
+    card-hover := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: default;
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        padding-top: 10px;
+        padding-bottom: 10px;
+        spacing: 12px;
+
+        if root.icon-image.width > 0 || root.fa-icon != "": VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 32px;
+                height: 32px;
+                border-radius: 6px;
+                background: root.icon-image.width > 0 ? transparent
+                    : (root.enabled && card-hover.has-hover ? UuTheme.brand-light : UuTheme.panel-bg);
+                animate background { duration: 120ms; easing: ease-out-quad; }
+                if root.icon-image.width > 0: Image {
+                    width: 32px;
+                    height: 32px;
+                    source: root.icon-image;
+                    image-fit: contain;
+                    accessible-role: none;
+                }
+                if root.icon-image.width == 0 && root.fa-icon != "": Text {
+                    text: root.fa-icon;
+                    font-family: "Font Awesome 6 Free";
+                    font-weight: 900;
+                    font-size: 14px;
+                    color: root.enabled && card-hover.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                    horizontal-alignment: center;
+                    vertical-alignment: center;
+                    animate color { duration: 120ms; easing: ease-out-quad; }
+                    accessible-role: none;
+                }
+            }
+        }
+
+        VerticalLayout {
+            horizontal-stretch: 1;
+            alignment: center;
+            spacing: 2px;
+            Text {
+                text: root.title;
+                font-size: UuTheme.font-body;
+                font-weight: 500;
+                color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
+                overflow: elide;
+            }
+            if root.description != "": Text {
+                text: root.description;
+                font-size: UuTheme.font-caption;
+                color: UuTheme.text-secondary;
+                wrap: word-wrap;
+            }
+        }
+
+        VerticalLayout {
+            alignment: center;
+            HorizontalLayout {
+                alignment: end;
+                spacing: 8px;
+                @children
+            }
+        }
+    }
+}
+
+// Clean UU horizontal tab bar with smoothly sliding #3A7BFC active underline indicator.
+export component UuSegmentTabs inherits Rectangle {
+    in property <[string]> tabs;
+    in-out property <int> current-index: 0;
+    callback selected(int);
+
+    private property <length> tab-gap: 24px;
+    private property <length> w0: root.tabs.length > 0 ? probe-0.preferred-width + 8px : 0px;
+    private property <length> w1: root.tabs.length > 1 ? probe-1.preferred-width + 8px : 0px;
+    private property <length> w2: root.tabs.length > 2 ? probe-2.preferred-width + 8px : 0px;
+    private property <length> w3: root.tabs.length > 3 ? probe-3.preferred-width + 8px : 0px;
+    private property <length> w4: root.tabs.length > 4 ? probe-4.preferred-width + 8px : 0px;
+    private property <length> w5: root.tabs.length > 5 ? probe-5.preferred-width + 8px : 0px;
+    private property <length> w6: root.tabs.length > 6 ? probe-6.preferred-width + 8px : 0px;
+    private property <length> w7: root.tabs.length > 7 ? probe-7.preferred-width + 8px : 0px;
+
+    private property <length> active-tab-x:
+        root.current-index == 0 ? 0px
+        : root.current-index == 1 ? root.w0 + root.tab-gap
+        : root.current-index == 2 ? root.w0 + root.w1 + root.tab-gap * 2
+        : root.current-index == 3 ? root.w0 + root.w1 + root.w2 + root.tab-gap * 3
+        : root.current-index == 4 ? root.w0 + root.w1 + root.w2 + root.w3 + root.tab-gap * 4
+        : root.current-index == 5 ? root.w0 + root.w1 + root.w2 + root.w3 + root.w4 + root.tab-gap * 5
+        : root.current-index == 6 ? root.w0 + root.w1 + root.w2 + root.w3 + root.w4 + root.w5 + root.tab-gap * 6
+        : root.w0 + root.w1 + root.w2 + root.w3 + root.w4 + root.w5 + root.w6 + root.tab-gap * 7;
+
+    private property <length> active-tab-width:
+        root.current-index == 0 ? root.w0
+        : root.current-index == 1 ? root.w1
+        : root.current-index == 2 ? root.w2
+        : root.current-index == 3 ? root.w3
+        : root.current-index == 4 ? root.w4
+        : root.current-index == 5 ? root.w5
+        : root.current-index == 6 ? root.w6
+        : root.w7;
+
+    height: 36px;
+    background: transparent;
+
+    // Hidden metric probes keep exact horizontal tab geometry for the sliding indicator.
+    probe-0 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 0 ? 600 : 400; text: root.tabs.length > 0 ? root.tabs[0] : ""; }
+    probe-1 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 1 ? 600 : 400; text: root.tabs.length > 1 ? root.tabs[1] : ""; }
+    probe-2 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 2 ? 600 : 400; text: root.tabs.length > 2 ? root.tabs[2] : ""; }
+    probe-3 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 3 ? 600 : 400; text: root.tabs.length > 3 ? root.tabs[3] : ""; }
+    probe-4 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 4 ? 600 : 400; text: root.tabs.length > 4 ? root.tabs[4] : ""; }
+    probe-5 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 5 ? 600 : 400; text: root.tabs.length > 5 ? root.tabs[5] : ""; }
+    probe-6 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 6 ? 600 : 400; text: root.tabs.length > 6 ? root.tabs[6] : ""; }
+    probe-7 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 7 ? 600 : 400; text: root.tabs.length > 7 ? root.tabs[7] : ""; }
+
+    SurfaceSeparator {
+        y: parent.height - 1px;
+        width: parent.width;
+        outline-color: UuTheme.divider-solid;
+    }
+
+    HorizontalLayout {
+        padding-left: 0px;
+        padding-right: 0px;
+        spacing: root.tab-gap;
+        alignment: start;
+        for label[index] in root.tabs: Rectangle {
+            width: tab-label.preferred-width + 8px;
+            height: root.height;
+            background: transparent;
+            accessible-role: tab;
+            accessible-label: label;
+            accessible-action-default => {
+                root.current-index = index;
+                root.selected(index);
+            }
+
+            Rectangle {
+                y: 2px;
+                width: parent.width;
+                height: parent.height - 6px;
+                border-radius: UuTheme.radius-control;
+                background: tab-touch.pressed ? UuTheme.pressed-fill
+                    : tab-touch.has-hover && index != root.current-index ? UuTheme.hover-fill : transparent;
+                animate background { duration: 120ms; easing: ease-out-quad; }
+                accessible-role: none;
+            }
+
+            tab-label := Text {
+                width: parent.width;
+                height: parent.height - 4px;
+                text: label;
+                font-size: UuTheme.font-body;
+                font-weight: index == root.current-index ? 600 : 400;
+                color: index == root.current-index ? UuTheme.brand
+                    : tab-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                animate color { duration: 130ms; easing: ease-out-quad; }
+                accessible-role: none;
+            }
+
+            if index >= 8 && index == root.current-index: Rectangle {
+                x: 2px;
+                y: parent.height - 2px;
+                width: max(0px, parent.width - 4px);
+                height: 2px;
+                border-radius: 1px;
+                background: UuTheme.brand;
+                accessible-role: none;
+            }
+
+            tab-touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => {
+                    root.current-index = index;
+                    root.selected(index);
+                }
+            }
+        }
+    }
+
+    // Smoothly sliding #3A7BFC active tab indicator bar
+    if root.tabs.length > 0 && root.current-index >= 0 && root.current-index < 8 && root.current-index < root.tabs.length: Rectangle {
+        x: root.active-tab-x + 2px;
+        y: parent.height - 2px;
+        width: max(0px, root.active-tab-width - 4px);
+        height: 2px;
+        border-radius: 1px;
+        background: UuTheme.brand;
+        animate x, width { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+        accessible-role: none;
     }
 }

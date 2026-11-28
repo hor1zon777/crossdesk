@@ -1,3 +1,5 @@
+import { UuTheme } from "theme.slint";
+
 export global RemoteCursor {
     in-out property <length> adjusted-x: -1px;
     in-out property <length> adjusted-y: 0px;
@@ -46,18 +48,30 @@ export global RemoteCursor {
 // video when pointer gain makes the two positions differ.
 export component AdjustedPointer inherits Rectangle {
     in property <int> shape;
-    x: RemoteCursor.adjusted-x; y: RemoteCursor.adjusted-y;
-    width: 16px; height: 21px;
+    x: RemoteCursor.adjusted-x;
+    y: RemoteCursor.adjusted-y;
+    width: 16px;
+    height: 21px;
     visible: RemoteCursor.adjusted && (RemoteCursor.outside-video || root.shape != 1);
     accessible-role: none;
     Path {
-        width: 16px; height: 21px; viewbox-width: 16; viewbox-height: 21;
+        width: 16px;
+        height: 21px;
+        viewbox-width: 16;
+        viewbox-height: 21;
         commands: "M1 1 L1 17 L5.5 13 L8.8 20 L12 18.5 L8.7 11.8 L15 11.5 Z";
-        fill: #202020; stroke: white; stroke-width: 1px;
+        fill: UuTheme.text-heading;
+        stroke: white;
+        stroke-width: 1.2px;
     }
     if root.shape > 1 && !RemoteCursor.outside-video: Text {
-        x: 9px; y: 9px; font-size: 13px; font-weight: 700;
-        color: white; stroke: black; stroke-width: 1px;
+        x: 9px;
+        y: 9px;
+        font-size: 13px;
+        font-weight: 700;
+        color: white;
+        stroke: UuTheme.text-heading;
+        stroke-width: 1px;
         text: root.shape == 2 ? "?" : root.shape == 3 ? "☞"
             : root.shape == 4 || root.shape == 5 ? "◷" : root.shape == 6 ? "⊕"
             : root.shape == 7 ? "Ⅰ" : root.shape == 8 ? "↗" : root.shape == 9 ? "+"

@@ -1,0 +1,38 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="600" height="292" viewBox="0 0 600 292" fill="none">
+<defs>
+  <linearGradient id="bg_sky" x1="0" y1="0" x2="600" y2="292" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#DCEEFF"/>
+    <stop offset="0.52" stop-color="#CFE4FD"/>
+    <stop offset="1" stop-color="#E5EFFF"/>
+  </linearGradient>
+  <linearGradient id="wave_1" x1="120" y1="10" x2="480" y2="290" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#69A7FF"/>
+    <stop offset="1" stop-color="#276BF0"/>
+  </linearGradient>
+  <linearGradient id="wave_2" x1="160" y1="30" x2="470" y2="275" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#8BC3FF"/>
+    <stop offset="0.55" stop-color="#3A7BFC"/>
+    <stop offset="1" stop-color="#1740B0"/>
+  </linearGradient>
+  <linearGradient id="wave_3" x1="190" y1="55" x2="430" y2="265" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#B5D8FF"/>
+    <stop offset="0.5" stop-color="#4C8EFF"/>
+    <stop offset="1" stop-color="#1E62DF"/>
+  </linearGradient>
+  <linearGradient id="wave_4" x1="220" y1="20" x2="420" y2="245" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#76B5FF"/>
+    <stop offset="1" stop-color="#0B66DD"/>
+  </linearGradient>
+  <linearGradient id="ribbon_hl" x1="250" y1="35" x2="365" y2="230" gradientUnits="userSpaceOnUse">
+    <stop offset="0" stop-color="#D7ECFF" stop-opacity="0.95"/>
+    <stop offset="1" stop-color="#5D9EFF" stop-opacity="0.25"/>
+  </linearGradient>
+</defs>
+<rect width="600" height="292" fill="url(#bg_sky)"/>
+<path d="M108 292C118 190 198 76 318 46C422 20 492 82 508 166C520 228 486 270 434 292H108Z" fill="url(#wave_1)" fill-opacity="0.34"/>
+<path d="M158 292C152 214 196 120 278 66C358 14 452 44 468 128C482 202 424 268 346 292H158Z" fill="url(#wave_2)" fill-opacity="0.62"/>
+<path d="M210 292C194 230 226 144 294 94C364 42 444 76 446 154C448 224 390 274 316 292H210Z" fill="url(#wave_3)" fill-opacity="0.72"/>
+<path d="M244 292C236 232 272 160 330 120C390 80 456 120 444 188C434 246 378 282 318 292H244Z" fill="url(#wave_4)" fill-opacity="0.68"/>
+<path d="M188 260C186 184 242 96 326 68C392 46 442 86 432 146C422 204 358 220 304 244C268 260 242 278 232 292H188V260Z" fill="url(#ribbon_hl)"/>
+<path d="M0 240H600V292H0V240Z" fill="#FFFFFF" fill-opacity="0.16"/>
+</svg>

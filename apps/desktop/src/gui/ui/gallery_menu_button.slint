@@ -1,6 +1,7 @@
+import { UuTheme } from "theme.slint";
 import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
 import { UiRadius } from "ui_radius.slint";
-import { CompactButton, FontAwesomeIcons, ControlStyle } from "common.slint";
+import { CompactButton, FontAwesomeIcons, ControlStyle, ButtonStyle } from "common.slint";
 
 export struct GalleryMenuItem { label: string, enabled: bool }
 
@@ -18,7 +19,7 @@ export component GalleryMenuButton inherits Rectangle {
     in property <[string]> item-icons;
     in property <int> destructive-index: -1;
     out property <bool> menu-open: popup.is-open;
-    private property <length> row-height: root.compact-menu ? 24px : 30px;
+    private property <length> row-height: root.compact-menu ? 26px : 32px;
     private property <length> menu-padding: root.compact-menu ? 3px : 4px;
     private property <length> divider-spacing: root.compact-menu ? 5px : 7px;
     private property <int> current-index: 0;
@@ -78,27 +79,37 @@ export component GalleryMenuButton inherits Rectangle {
         button-label := Text {
             visible: !root.compact-trigger;
             x: root.horizontal-padding; width: parent.width - root.horizontal-padding * 2 - 18px; height: parent.height;
-            text: root.text; color: root.enabled ? #24272d : #8e9298;
-            font-size: 11px; overflow: elide; horizontal-alignment: center; vertical-alignment: center;
+            text: root.text;
+            color: !root.enabled ? (root.primary ? UuTheme.text-inverse-muted : UuTheme.text-muted)
+                : root.primary ? white : UuTheme.text-heading;
+            font-size: 11px;
+            overflow: elide; horizontal-alignment: center; vertical-alignment: center;
         }
         Text {
             visible: !root.compact-trigger;
             x: parent.width - root.horizontal-padding - 12px; width: 12px; height: parent.height;
             text: root.opens-up ? FontAwesomeIcons.angle-up : FontAwesomeIcons.angle-down;
             font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: 9px;
-            color: root.enabled ? #62666d : #8e9298;
+            color: !root.enabled ? UuTheme.text-muted : root.primary ? white : UuTheme.text-tertiary;
             horizontal-alignment: center; vertical-alignment: center;
+            transform-rotation: popup.is-open ? 180deg : 0deg;
+            animate transform-rotation { duration: 150ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+            animate color { duration: 120ms; easing: ease-out-quad; }
         }
         if root.compact-trigger: FlatSurface {
-            background: more-touch.pressed || popup.is-open ? ControlStyle.selected : more-touch.has-hover ? ControlStyle.hover : white;
-            border-radius: UiRadius.menu;
-            outline-color: trigger-focus.has-focus ? UiSurface.focus : UiSurface.edge;
-            animate background, outline-color { duration: 120ms; }
+            background: more-touch.pressed || popup.is-open ? UuTheme.brand-light
+                : more-touch.has-hover ? ButtonStyle.hover : UuTheme.surface;
+            border-radius: UiRadius.control;
+            outline-color: trigger-focus.has-focus || popup.is-open ? UuTheme.brand-hover-solid
+                : more-touch.has-hover ? ButtonStyle.hover-border : UuTheme.border-solid;
+            fluent-bevel: root.enabled && !popup.is-open && !trigger-focus.has-focus;
+            animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
             for dot in 3: Rectangle {
                 x: parent.width / 2 - 6px + dot * 5px;
                 y: (parent.height - self.height) / 2;
-                width: 2px; height: 2px; border-radius: 1px;
-                background: #35445e;
+                width: 2.5px; height: 2.5px; border-radius: 1.25px;
+                background: popup.is-open ? UuTheme.brand : UuTheme.text-heading;
+                animate background { duration: 120ms; easing: ease-out-quad; }
             }
             more-touch := TouchArea {
                 enabled: root.enabled;
@@ -118,24 +129,28 @@ export component GalleryMenuButton inherits Rectangle {
         popup-focus := FocusScope {
             key-pressed(event) => { return root.handle-key(event); }
             FlatSurface {
-                background: white; outline-color: UiSurface.edge; border-radius: UiRadius.menu;
+                background: UuTheme.menu-surface;
+                outline-color: UuTheme.border-solid;
+                border-radius: UiRadius.menu;
                 clip: true;
                 if root.destructive-index > 0: SurfaceSeparator {
                     x: 10px; y: root.menu-padding + root.destructive-index * root.row-height + (root.divider-spacing - 1px) / 2;
-                    width: parent.width - 20px; height: 1px; outline-color: UiSurface.separator;
+                    width: parent.width - 20px; height: 1px; outline-color: UuTheme.divider-solid;
                 }
                 for item[index] in root.items: Rectangle {
                     private property <bool> destructive: index == root.destructive-index;
                     private property <bool> has-icon: index < root.item-icons.length && root.item-icons[index] != "";
-                    private property <color> foreground: !item.enabled ? #92979f : self.destructive ? #c43c43 : #30343b;
+                    private property <color> foreground: !item.enabled ? UuTheme.text-muted
+                        : self.destructive ? UuTheme.destructive : UuTheme.text-heading;
                     x: root.menu-padding;
                     y: root.menu-padding + index * root.row-height
                         + (root.destructive-index > 0 && index >= root.destructive-index ? root.divider-spacing : 0px);
                     width: parent.width - root.menu-padding * 2; height: root.row-height;
-                    border-radius: UiRadius.control;
+                    border-radius: UuTheme.radius-xs;
                     background: item.enabled && index == root.current-index
-                        ? (self.destructive ? (item-touch.pressed ? #f6babb : #fbe0e0)
-                            : item-touch.pressed ? ControlStyle.pressed : ControlStyle.hover) : transparent;
+                        ? (self.destructive ? (item-touch.pressed ? #f8cbc6 : UuTheme.destructive-bg)
+                            : item-touch.pressed ? UuTheme.pressed-fill : UuTheme.hover-fill) : transparent;
+                    animate background { duration: 120ms; easing: ease-out-quad; }
                     accessible-role: button; accessible-label: item.label; accessible-enabled: item.enabled;
                     accessible-action-default => { root.choose(index); }
                     if self.has-icon: Text {
@@ -144,12 +159,14 @@ export component GalleryMenuButton inherits Rectangle {
                         text: root.item-icons[index]; color: parent.foreground;
                         font-family: "Font Awesome 6 Free"; font-weight: 900; font-size: root.compact-menu ? 10px : 11px;
                         horizontal-alignment: center; vertical-alignment: center;
+                        animate color { duration: 120ms; easing: ease-out-quad; }
                     }
                     Text {
                         x: parent.has-icon ? (root.compact-menu ? 28px : 34px) : 10px;
                         width: parent.width - self.x - 10px; height: parent.height;
                         text: item.label; color: parent.foreground;
                         font-size: root.compact-menu ? 11px : 12px; vertical-alignment: center;
+                        animate color { duration: 120ms; easing: ease-out-quad; }
                     }
                     item-touch := TouchArea {
                         enabled: item.enabled;

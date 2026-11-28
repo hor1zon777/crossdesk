@@ -1,0 +1,132 @@
+// Shared MainWindow data types and localized string global.
+// Extracted so main_window.slint, settings_view.slint, and main_dialogs.slint
+// share one canonical definition with zero circular imports.
+
+export struct RecentConnection {
+    remote-id: string,
+    display-name: string,
+    host-name: string,
+    group-names: string,
+    online: bool,
+    lan: bool,
+    endpoint: string,
+    connected: bool,
+    thumbnail: image,
+    has-thumbnail: bool,
+    platform: string,
+}
+
+export struct ReleaseNoteBlock {
+    content: styled-text,
+    section-gap: bool,
+}
+
+export enum UpdateCheckStatus { idle, checking, up-to-date, available, failed }
+export enum AutostartStatus { checking, enabled, disabled, unsupported, failed }
+
+export global UiStrings {
+    in-out property <string> window-minimize: "Minimize";
+    in-out property <string> window-close: "Close window";
+    in-out property <string> local-desktop: "Local Desktop";
+    in-out property <string> remote-desktop: "Remote Desktop";
+    in-out property <string> recent-connections: "Recent Connections";
+    in-out property <string> local-id: "Local ID";
+    in-out property <string> device-name: "Device Name";
+    in-out property <string> remote-id: "Remote ID";
+    in-out property <string> online: "Online";
+    in-out property <string> offline: "Offline";
+    in-out property <string> password: "Password";
+    in-out property <string> refresh-password: "Refresh random password";
+    in-out property <string> copied: "Local ID copied to clipboard";
+    in-out property <string> connect: "Connect";
+    in-out property <string> settings: "Settings";
+    in-out property <string> about: "About";
+    in-out property <string> sponsorship-title: "Sponsorship";
+    in-out property <string> sponsor-via-afdian: "AFDIAN";
+    in-out property <string> ok: "OK";
+    in-out property <string> cancel: "Cancel";
+    in-out property <string> save: "Save";
+    in-out property <string> new-password: "New password (6 characters)";
+    in-out property <string> invalid-password: "Use exactly 6 letters (A–Z, a–z) or digits (0–9).";
+    in-out property <string> edit-alias: "Connection alias";
+    in-out property <string> delete-connection: "Delete connection";
+    in-out property <string> confirm-delete: "Delete this recent connection?";
+    in-out property <string> language: "Language";
+    in-out property <string> codec: "Video codec";
+    in-out property <string> desktop-rate-control-hint: "Prefer low-load encoding for new desktop connections when supported. Existing connections keep their settings.";
+    in-out property <string> desktop-rate-control: "Low-load encoding";
+    in-out property <string> pause-video-when-minimized: "Pause video when minimized";
+    in-out property <string> pause-video-when-minimized-hint: "Pause video reception when the control window is minimized to reduce local decoding resource usage.";
+    in-out property <string> force-relay: "Force relay";
+    in-out property <string> self-hosted: "Self-hosted server";
+    in-out property <string> autostart: "Start with system";
+    in-out property <string> daemon: "Run in background";
+    in-out property <string> save-remote-previews: "Save remote screen previews";
+    in-out property <string> unknown-platform: "Unknown platform";
+    in-out property <string> privacy-local-unlock: "Allow privacy screen unlock while controlled";
+    in-out property <string> auto-virtual-display: "Create a virtual display when no monitor is connected";
+    in-out property <string> privacy-black-screen: "Use a black privacy screen";
+    in-out property <string> privacy-on-connect: "Privacy screen on connect";
+    in-out property <string> lock-on-disconnect: "Lock screen on disconnect";
+    in-out property <string> file-save-path: "File save path";
+    in-out property <string> default-desktop: "Desktop";
+    in-out property <string> server-host: "Server host";
+    in-out property <string> server-port: "Signal port";
+    in-out property <string> version: "Version";
+    in-out property <string> copyright: "© 2026 by JUNKUN DI. All rights reserved.";
+    in-out property <string> license: "Licensed under GNU GPL v3.";
+    in-out property <string> signal-connected: "Signal server connected";
+    in-out property <string> signal-disconnected: "Signal server disconnected";
+    in-out property <string> tls-error: "Server certificate invalid or expired. Retrying automatically.";
+    in-out property <string> signal-reconnect: "Reconnect";
+    in-out property <string> signal-reconnecting: "Reconnecting...";
+    in-out property <string> update-available: "A new version is available";
+    in-out property <string> new-version: "New version";
+    in-out property <string> check-for-updates: "Check for updates";
+    in-out property <string> checking-for-updates: "Checking for updates…";
+    in-out property <string> up-to-date: "You’re up to date";
+    in-out property <string> update-check-failed: "Check failed. Please try again later.";
+    in-out property <string> release-notes: "Release notes";
+    in-out property <string> view-release-notes: "Release notes";
+    in-out property <string> later: "Later";
+    in-out property <string> download: "Download";
+    in-out property <string> install-update: "Install update";
+    in-out property <string> retry-update: "Retry update";
+    in-out property <string> install-update-confirm;
+    in-out property <string> input-password: "Input password";
+    in-out property <string> reinput-password: "Incorrect password, please try again";
+    in-out property <string> remember-password: "Remember password";
+    in-out property <string> validate-password: "Validating password";
+    in-out property <string> request-permissions: "Request permissions";
+    in-out property <string> permission-required: "The application requires the following permissions:";
+    in-out property <string> screen-recording-permission: "Screen recording permission";
+    in-out property <string> accessibility-permission: "Accessibility permission";
+    in-out property <string> system-permissions: "System permissions";
+    in-out property <string> permission-migration-running: "Migrating permissions…";
+    in-out property <string> permission-migration-failed;
+    in-out property <string> retry-permission-migration: "Retry migration";
+    in-out property <string> permission-later: "Later";
+    in-out property <string> wayland-notice-title: "Wayland Session Notice";
+    in-out property <string> wayland-notice-subtitle;
+    in-out property <string> wayland-permission-title;
+    in-out property <string> wayland-notice-message;
+    in-out property <string> wayland-recommendation-title;
+    in-out property <string> wayland-recommendation-message;
+    in-out property <string> wayland-notice-acknowledge: "Got it";
+    in-out property <string> service-setup-title: "Install CrossDesk Service";
+    in-out property <string> service-setup-message: "Administrator permission is required to control this device while it is locked.";
+    in-out property <string> service-settings-label: "Lock-screen control service";
+    in-out property <string> install-service: "Install";
+    in-out property <string> service-installed: "Installed";
+    in-out property <string> repair-service: "Repair";
+    in-out property <string> service-repair-title: "Repair CrossDesk Service";
+    in-out property <string> service-repair-message;
+    in-out property <string> do-not-remind: "Do not remind again";
+    in-out property <string> notification: "Notification";
+    in-out property <string> service-suppressed-message: "You will not be reminded again. You can install the service later in Settings.";
+    in-out property <string> codec-h264: "H.264";
+    in-out property <string> codec-av1: "AV1";
+    in-out property <string> self-hosted-settings: "Self-hosted server settings";
+    in-out property <string> access-website: "Website: ";
+    in-out property <string> release-date-label: "Release Date: ";
+}

@@ -642,9 +642,12 @@ int GuiRuntime::ConnectTo(const std::string& remote_id, const char* password,
                                           remember_password);
     if (ret != 0) {
       offline_warning_text_ =
-          localization::device_offline[localization_language_index_];
+          (!signal_connected_ || !peer_)
+              ? localization::signal_disconnected[localization_language_index_]
+              : localization::device_offline[localization_language_index_];
       show_offline_warning_window_ = true;
-      LOG_WARN("Presence probe failed, ret={}", ret);
+      LOG_WARN("Presence probe failed, ret={} signal_connected={}", ret,
+               signal_connected_.load());
     } else {
       LOG_INFO("Presence probe requested before connect");
     }

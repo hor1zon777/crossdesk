@@ -66,6 +66,8 @@ int main() {
       ReadFile(repo_root / "deps/submodules/minirtc/src/pc/peer_connection.cpp");
   const std::string main_window =
       ReadFile(repo_root / "apps/desktop/src/gui/ui/main_window.slint");
+  const std::string main_dialogs =
+      ReadFile(repo_root / "apps/desktop/src/gui/ui/main_dialogs.slint");
   const std::string gui_application =
       ReadFile(repo_root / "apps/desktop/src/gui/application/gui_application.cpp");
   const std::string runtime_state_h =
@@ -95,7 +97,7 @@ int main() {
                           "MiniRtcConnectionStatus::MiniRtcConnectionDeviceOffline");
   ok &= ExpectContains("main_window.slint", main_window,
                        "in property <bool> connection-dialog-open: false;");
-  ok &= ExpectContains("main_window.slint", main_window,
+  ok &= ExpectContains("main_dialogs.slint", main_dialogs,
                        "text: root.prompt-status-text;");
   ok &= ExpectContains("gui_application.cpp", gui_application,
                        "case MiniRtcConnectionStatus::MiniRtcConnectionRemoteUnavailable:");

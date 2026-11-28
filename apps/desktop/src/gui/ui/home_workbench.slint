@@ -1,0 +1,1991 @@
+import { ScrollView } from "std-widgets.slint";
+import { UuTheme, UuIcons } from "theme.slint";
+import { RecentConnection, UpdateCheckStatus, UiStrings } from "main_types.slint";
+import { GalleryStrings } from "device_strings.slint";
+import { SurfaceSeparator, FlatSurface, UiSurface } from "ui_surface.slint";
+import { UiRadius } from "ui_radius.slint";
+import {
+    FontAwesomeIcons,
+    IconButton,
+    PrimaryButton,
+    SecondaryButton,
+    ControlStyle,
+    ButtonStyle
+} from "common.slint";
+import { WorkbenchStyle, WorkbenchButton, UuStatusPill } from "workbench_controls.slint";
+import { SettingsButton } from "settings_controls.slint";
+import { GroupFilter } from "group_filter.slint";
+import { GalleryMenuButton } from "gallery_menu_button.slint";
+import { SpecialSponsorStrip, SponsorDirectory } from "sponsor_strip.slint";
+import {
+    AboutPage,
+    AboutStrings,
+    AboutNavigationGroup,
+    AboutNavigationRow,
+    AboutRowSeparator
+} from "about_panel.slint";
+
+enum SponsorKind { afdian, kofi, github }
+
+// Reusable sponsorship button row shared by About Overview.
+export component SponsorshipButtonRow inherits VerticalLayout {
+    in property <bool> show-title: true;
+    callback open-afdian();
+    callback open-kofi();
+    callback open-github();
+
+    vertical-stretch: 0;
+    spacing: 10px;
+    if root.show-title: Text {
+        text: UiStrings.sponsorship-title;
+        color: UuTheme.text-heading;
+        font-size: 13px;
+        font-weight: 600;
+        wrap: word-wrap;
+    }
+    HorizontalLayout {
+        spacing: 8px;
+        for platform in (GalleryStrings.language == 0
+            ? [SponsorKind.afdian, SponsorKind.kofi, SponsorKind.github]
+            : [SponsorKind.kofi, SponsorKind.github, SponsorKind.afdian]): Rectangle {
+            min-width: sponsor-metrics.preferred-width + 52px;
+            preferred-width: self.min-width;
+            horizontal-stretch: 1;
+            height: 34px;
+            SettingsButton {
+                width: parent.width;
+                height: parent.height;
+                icon: platform == SponsorKind.afdian ? @image-url("icons/sponsors/afdian.png")
+                    : platform == SponsorKind.kofi ? @image-url("icons/sponsors/kofi.png")
+                    : @image-url("icons/sponsors/github.svg");
+                text: platform == SponsorKind.afdian ? UiStrings.sponsor-via-afdian
+                    : platform == SponsorKind.kofi ? "Ko-fi" : "GitHub Sponsors";
+                sponsor-metrics := Text {
+                    visible: false;
+                    text: parent.text;
+                    font-size: 12px;
+                }
+                clicked => {
+                    if platform == SponsorKind.afdian { root.open-afdian(); }
+                    else if platform == SponsorKind.kofi { root.open-kofi(); }
+                    else { root.open-github(); }
+                }
+            }
+        }
+    }
+}
+
+// UU Remote Assist Home Page (680 × 632 workspace -> 40px margins -> 600px centered card column).
+export component RemoteAssistPage inherits Rectangle {
+    in property <bool> lan-mode: false;
+    in property <bool> ip-direct-enabled: true;
+    in property <bool> window-active: true;
+    in property <bool> main-unobstructed: true;
+    in property <bool> compact-language: false;
+    in property <string> local-id: "";
+    in property <string> active-password: "";
+    in property <bool> active-password-visible: true;
+    in property <bool> password-change-pending: false;
+    in property <bool> lan-password-pending: false;
+    in property <bool> lan-listen-all: true;
+    in property <string> lan-listener-address: "";
+    in property <[string]> lan-interfaces;
+    in property <[string]> lan-interface-labels;
+    in-out property <int> lan-interface-draft-index: 0;
+    in-out property <string> lan-local-port: "52888";
+    in-out property <bool> lan-port-editing: false;
+    in-out property <bool> lan-port-dirty: false;
+    in property <string> lan-endpoint-error: "";
+    in property <bool> copy-success: false;
+
+    in-out property <string> remote-id-input: "";
+    in-out property <string> connection-input-error: "";
+    in property <bool> connecting: false;
+
+    in property <[RecentConnection]> recent-connections;
+    in property <[string]> recent-groups;
+    in-out property <int> recent-group-index: 0;
+
+    callback copy-local-address();
+    callback toggle-password-visibility();
+    callback refresh-password();
+    callback open-reset-password();
+    callback lan-interface-selected(int);
+    callback lan-port-edited();
+    callback lan-port-escape();
+    callback lan-port-accepted();
+    callback lan-port-blurred();
+    callback lan-prepare-ip-menu() -> bool;
+    callback lan-start-port-edit();
+
+    callback format-remote-id(string) -> string;
+    callback submit-connection();
+    callback recent-group-selected(int);
+    callback rename-group-requested(string);
+    callback delete-group-requested(string);
+
+    callback select-device(string);
+    callback connect-device(string);
+    callback disconnect-device(string, string);
+    callback edit-alias(string, string);
+    callback edit-groups(string, string);
+    callback delete-device(string);
+    callback open-all-devices();
+    callback clear-copy-feedback();
+
+    public function focus-remote-id() { remote-id-input-field.focus(); }
+    public function focus-lan-port() { lan-port-editor.focus(); lan-port-editor.select-all(); }
+    public function close-lan-ip-menu() { lan-ip-picker.close-menu(); }
+    public function close-group-menu() { recent-group-filter.close-menu(); }
+    public function reset-scroll() { home-scroll.viewport-y = 0px; }
+
+    background: UuTheme.window-canvas;
+
+    home-scroll := ScrollView {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.visible-width;
+        viewport-height: home-column.preferred-height;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        home-column := VerticalLayout {
+            width: home-scroll.viewport-width;
+            padding-left: UuTheme.workspace-margin;
+            padding-right: UuTheme.workspace-margin;
+            padding-top: 24px;
+            padding-bottom: 24px;
+            spacing: UuTheme.section-gap;
+            alignment: start;
+
+            // Card 1: Local Device Credentials (600px UU white card)
+            FlatSurface {
+                background: UuTheme.surface;
+                outline-color: card1-hover.has-hover
+                    || lan-port-hover.has-hover || lan-ip-picker.has-focus || root.lan-port-editing
+                    ? #cdd6e2 : UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                animate outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                card1-hover := TouchArea {
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 14px;
+
+                    // Header row
+                    HorizontalLayout {
+                        spacing: 10px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 2px;
+                            Text {
+                                text: UiStrings.local-desktop;
+                                font-size: UuTheme.font-title;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.lan-mode ? GalleryStrings.texts[69] : GalleryStrings.texts[70];
+                                font-size: UuTheme.font-caption;
+                                color: UuTheme.text-secondary;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: mode-chip-lbl.preferred-width + 16px;
+                                height: 22px;
+                                border-radius: 11px;
+                                background: UuTheme.brand-light;
+                                animate width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                mode-chip-lbl := Text {
+                                    text: root.lan-mode ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
+                                    font-size: 11px;
+                                    font-weight: 600;
+                                    color: UuTheme.brand-hover-solid;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                    }
+
+                    // Credentials Row: Local ID / LAN Endpoint (left) + Verification Password (right)
+                    HorizontalLayout {
+                        spacing: 14px;
+
+                        // Left: Device ID or LAN IP:Port
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 6px;
+
+                            HorizontalLayout {
+                                height: 20px;
+                                spacing: 6px;
+                                Text {
+                                    text: root.lan-mode ? GalleryStrings.texts[71] : UiStrings.local-id;
+                                    font-size: UuTheme.font-caption;
+                                    color: UuTheme.text-secondary;
+                                    vertical-alignment: center;
+                                }
+                                if root.lan-mode: Rectangle { horizontal-stretch: 1; }
+                                if root.lan-mode: Rectangle {
+                                    width: switch-ip-lbl.preferred-width + 8px;
+                                    height: 20px;
+                                    border-radius: 3px;
+                                    background: switch-ip-touch.pressed ? UuTheme.brand-light-hover
+                                        : switch-ip-touch.has-hover ? UuTheme.brand-light : transparent;
+                                    animate background { duration: 120ms; easing: ease-out-quad; }
+                                    switch-ip-lbl := Text {
+                                        text: GalleryStrings.texts[72];
+                                        font-size: 11px;
+                                        font-weight: 500;
+                                        color: !root.lan-password-pending && root.lan-interfaces.length > 0
+                                            ? UuTheme.brand : UuTheme.text-muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        animate color { duration: 120ms; easing: ease-out-quad; }
+                                    }
+                                    switch-ip-touch := TouchArea {
+                                        enabled: root.lan-mode && !root.lan-password-pending && root.lan-interfaces.length > 0;
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            if root.lan-prepare-ip-menu() { lan-ip-picker.open-menu(); }
+                                        }
+                                    }
+                                }
+                                if root.lan-mode: Rectangle {
+                                    width: edit-port-lbl.preferred-width + 8px;
+                                    height: 20px;
+                                    border-radius: 3px;
+                                    background: edit-port-touch.pressed ? UuTheme.brand-light-hover
+                                        : edit-port-touch.has-hover ? UuTheme.brand-light : transparent;
+                                    animate background { duration: 120ms; easing: ease-out-quad; }
+                                    edit-port-lbl := Text {
+                                        text: GalleryStrings.texts[73];
+                                        font-size: 11px;
+                                        font-weight: 500;
+                                        color: !root.lan-password-pending && (root.lan-listen-all || root.lan-interfaces.length > 0)
+                                            ? UuTheme.brand : UuTheme.text-muted;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        animate color { duration: 120ms; easing: ease-out-quad; }
+                                    }
+                                    edit-port-touch := TouchArea {
+                                        enabled: root.lan-mode && !root.lan-password-pending && (root.lan-listen-all || root.lan-interfaces.length > 0);
+                                        mouse-cursor: pointer;
+                                        clicked => {
+                                            root.lan-start-port-edit();
+                                            lan-port-editor.focus();
+                                            lan-port-editor.select-all();
+                                        }
+                                    }
+                                }
+                            }
+
+                            local-address-box := FlatSurface {
+                                height: 42px;
+                                background: root.copy-success ? #f2fbf6 : UuTheme.panel-bg;
+                                border-radius: UuTheme.radius-control;
+                                outline-color: root.copy-success ? UuTheme.good-green
+                                    : !root.lan-mode ? UuTheme.border-solid
+                                    : root.lan-endpoint-error != "" ? UuTheme.danger
+                                    : lan-ip-picker.has-focus || root.lan-port-editing ? UuTheme.brand-hover-solid
+                                    : UuTheme.border-solid;
+                                outline-focused: root.lan-mode && (lan-ip-picker.has-focus || root.lan-port-editing);
+                                animate background, outline-color { duration: 160ms; easing: ease-out-quad; }
+
+                                private property <float> lan-font-scale: max(0.75, min(1.0,
+                                    (self.width - 76px) / max(1px, lan-ip-metrics.preferred-width + lan-port-metrics.preferred-width)));
+                                lan-ip-metrics := Text {
+                                    visible: false; accessible-role: none;
+                                    text: root.lan-interface-labels[root.lan-interface-draft-index];
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 18px; font-weight: 600;
+                                }
+                                lan-port-metrics := Text {
+                                    visible: false; accessible-role: none;
+                                    text: "65535";
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 18px; font-weight: 600;
+                                }
+
+                                // ID Mode display (Barlow 20px SemiBold)
+                                if !root.lan-mode: Text {
+                                    x: 12px;
+                                    width: max(0px, parent.width - 56px);
+                                    height: parent.height;
+                                    text: root.local-id == "" ? "—" : root.local-id;
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: UuTheme.font-hero;
+                                    font-weight: 600;
+                                    letter-spacing: 2px;
+                                    color: UuTheme.text-heading;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+
+                                // LAN Mode interactive IP picker + editable port
+                                lan-ip-picker := GroupFilter {
+                                    visible: root.lan-mode;
+                                    x: 4px; y: 3px;
+                                    width: min(lan-ip-metrics.preferred-width * local-address-box.lan-font-scale + 16px,
+                                        max(40px, parent.width - 62px - lan-port-metrics.preferred-width * local-address-box.lan-font-scale));
+                                    height: parent.height - 6px;
+                                    embedded: true;
+                                    text-size: 17px * local-address-box.lan-font-scale;
+                                    text-weight: 600;
+                                    text-color: UuTheme.text-heading;
+                                    show-indicator: false;
+                                    popup-min-width: max(180px, min(420px, lan-ip-metrics.preferred-width + 44px));
+                                    model: root.lan-interface-labels;
+                                    system-count: 0;
+                                    current-index <=> root.lan-interface-draft-index;
+                                    enabled: root.lan-mode && !root.lan-password-pending && root.lan-interfaces.length > 0;
+                                    accessible-label: GalleryStrings.texts[74];
+                                    selected(idx) => { root.lan-interface-selected(idx); }
+                                }
+                                if root.lan-mode: Text {
+                                    x: lan-ip-picker.x + lan-ip-picker.width - 4px;
+                                    width: 6px; height: parent.height;
+                                    text: ":";
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 17px * local-address-box.lan-font-scale;
+                                    font-weight: 600;
+                                    color: UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                                FlatSurface {
+                                    visible: root.lan-mode;
+                                    x: lan-ip-picker.x + lan-ip-picker.width + 2px;
+                                    y: 3px;
+                                    width: lan-port-metrics.preferred-width * local-address-box.lan-font-scale + 6px;
+                                    height: parent.height - 6px;
+                                    background: lan-port-editor.has-focus ? UuTheme.surface
+                                        : lan-port-hover.has-hover ? UuTheme.hover-fill : transparent;
+                                    outline-color: lan-port-editor.has-focus ? UuTheme.brand-hover-solid : transparent;
+                                    border-radius: UuTheme.radius-control;
+                                    animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
+                                    lan-port-hover := TouchArea {
+                                        enabled: root.lan-mode && !root.lan-password-pending;
+                                        mouse-cursor: MouseCursor.text;
+                                        FocusScope {
+                                            width: parent.width; height: parent.height;
+                                            key-pressed(event) => {
+                                                if event.text == Key.Escape {
+                                                    root.lan-port-escape();
+                                                    return accept;
+                                                }
+                                                return reject;
+                                            }
+                                            lan-port-editor := TextInput {
+                                                x: 3px; width: max(0px, parent.width - 6px); height: parent.height;
+                                                text <=> root.lan-local-port;
+                                                font-family: UuTheme.font-numeric;
+                                                font-size: 17px * local-address-box.lan-font-scale;
+                                                font-weight: 600;
+                                                input-type: InputType.number;
+                                                color: UuTheme.text-heading;
+                                                enabled: root.lan-mode && !root.lan-password-pending;
+                                                accessible-label: GalleryStrings.texts[75];
+                                                vertical-alignment: center;
+                                                selection-background-color: UuTheme.brand-light;
+                                                selection-foreground-color: UuTheme.text-heading;
+                                                changed has-focus => {
+                                                    root.lan-port-editing = self.has-focus;
+                                                    if !self.has-focus { root.lan-port-blurred(); }
+                                                }
+                                                edited => { root.lan-port-edited(); }
+                                                accepted => { root.lan-port-accepted(); }
+                                            }
+                                        }
+                                    }
+                                }
+
+                                SurfaceSeparator {
+                                    x: parent.width - 42px;
+                                    y: 10px;
+                                    width: 1px;
+                                    height: parent.height - 20px;
+                                    vertical: true;
+                                    outline-color: UuTheme.divider-solid;
+                                }
+                                IconButton {
+                                    x: parent.width - 37px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 32px;
+                                    height: 32px;
+                                    icon: root.copy-success ? FontAwesomeIcons.check : FontAwesomeIcons.copy;
+                                    icon-size: 14px;
+                                    icon-color: root.copy-success ? UuTheme.good-green : UuTheme.brand;
+                                    tooltip: root.lan-mode ? GalleryStrings.texts[76] : GalleryStrings.texts[77];
+                                    enabled: !root.lan-mode || root.lan-listener-address != "";
+                                    clicked => { root.copy-local-address(); }
+                                }
+                            }
+                        }
+
+                        // Right: Verification Password
+                        VerticalLayout {
+                            width: 230px;
+                            spacing: 6px;
+
+                            Text {
+                                height: 20px;
+                                text: UiStrings.password;
+                                font-size: UuTheme.font-caption;
+                                color: UuTheme.text-secondary;
+                                vertical-alignment: center;
+                            }
+
+                            FlatSurface {
+                                height: 42px;
+                                background: UuTheme.panel-bg;
+                                border-radius: UuTheme.radius-control;
+                                outline-color: UuTheme.border-solid;
+
+                                Text {
+                                    x: 12px;
+                                    width: max(0px, parent.width - 114px);
+                                    height: parent.height;
+                                    text: root.active-password == "" ? "—"
+                                        : root.active-password-visible ? root.active-password : "••••••";
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 19px;
+                                    font-weight: 600;
+                                    letter-spacing: 2px;
+                                    color: UuTheme.text-heading;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+
+                                SurfaceSeparator {
+                                    x: parent.width - 102px;
+                                    y: 10px;
+                                    width: 1px;
+                                    height: parent.height - 20px;
+                                    vertical: true;
+                                    outline-color: UuTheme.divider-solid;
+                                }
+
+                                IconButton {
+                                    x: parent.width - 98px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 30px; height: 30px;
+                                    icon: root.active-password-visible ? FontAwesomeIcons.eye : FontAwesomeIcons.eye-slash;
+                                    icon-size: 13px;
+                                    tooltip: root.active-password-visible ? GalleryStrings.texts[80] : GalleryStrings.texts[81];
+                                    clicked => { root.toggle-password-visibility(); }
+                                }
+                                IconButton {
+                                    x: parent.width - 66px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 30px; height: 30px;
+                                    icon: FontAwesomeIcons.rotate;
+                                    icon-size: 13px;
+                                    tooltip: UiStrings.refresh-password;
+                                    enabled: root.lan-mode ? !root.lan-password-pending : !root.password-change-pending;
+                                    clicked => { root.refresh-password(); }
+                                }
+                                IconButton {
+                                    x: parent.width - 34px;
+                                    y: (parent.height - self.height) / 2;
+                                    width: 30px; height: 30px;
+                                    icon: FontAwesomeIcons.pen;
+                                    icon-size: 13px;
+                                    tooltip: GalleryStrings.texts[82];
+                                    enabled: root.lan-mode ? !root.lan-password-pending : !root.password-change-pending;
+                                    clicked => { root.open-reset-password(); }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Card 2: Control Partner Device (600px UU white card)
+            FlatSurface {
+                background: UuTheme.surface;
+                outline-color: card2-hover.has-hover || input-bg-touch.has-hover || remote-id-input-field.has-focus
+                    ? #cdd6e2 : UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                animate outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                card2-hover := TouchArea {
+                    accessible-role: none;
+                }
+
+                VerticalLayout {
+                    padding: 20px;
+                    spacing: 12px;
+
+                    VerticalLayout {
+                        spacing: 2px;
+                        Text {
+                            text: UiStrings.remote-desktop;
+                            font-size: UuTheme.font-title;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                            overflow: elide;
+                        }
+                        Text {
+                            text: root.lan-mode ? GalleryStrings.texts[235] : GalleryStrings.texts[84];
+                            font-size: UuTheme.font-caption;
+                            color: UuTheme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+
+                    HorizontalLayout {
+                        spacing: 10px;
+                        height: 40px;
+
+                        // Fluent white input box with center-expanding 2px #0B66DD bottom focus bar
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 40px;
+                            background: root.connecting ? UuTheme.disabled-fill : UuTheme.surface;
+                            border-radius: UuTheme.radius-control;
+                            border-width: 1px;
+                            border-color: root.connection-input-error != "" ? UuTheme.danger
+                                : remote-id-input-field.has-focus ? UuTheme.border-solid
+                                : input-bg-touch.has-hover ? #c5cedb : UuTheme.border-solid;
+                            animate background, border-color { duration: 120ms; easing: ease-out-quad; }
+
+                            input-bg-touch := TouchArea {
+                                enabled: !root.connecting;
+                                mouse-cursor: MouseCursor.text;
+                                clicked => { remote-id-input-field.focus(); }
+                            }
+
+                            Rectangle {
+                                x: 12px;
+                                y: 2px;
+                                width: max(0px, parent.width - (root.remote-id-input != "" ? 42px : 24px));
+                                height: parent.height - 5px;
+                                clip: true;
+
+                                if root.remote-id-input == "": Text {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text: root.lan-mode ? "home.example.net:52888" : GalleryStrings.texts[86];
+                                    color: UuTheme.text-muted;
+                                    font-size: 13px;
+                                    vertical-alignment: center;
+                                    overflow: elide;
+                                    accessible-role: none;
+                                }
+
+                                remote-id-input-field := TextInput {
+                                    width: parent.width;
+                                    height: parent.height;
+                                    text <=> root.remote-id-input;
+                                    font-family: root.lan-mode ? "" : UuTheme.font-numeric;
+                                    font-size: root.lan-mode ? 15px : 19px;
+                                    font-weight: 600;
+                                    letter-spacing: root.lan-mode ? 0px : 1.5px;
+                                    input-type: root.lan-mode ? InputType.text : InputType.number;
+                                    color: UuTheme.text-heading;
+                                    accessible-label: root.lan-mode ? GalleryStrings.texts[234] : UiStrings.remote-id;
+                                    enabled: !root.connecting;
+                                    single-line: true;
+                                    vertical-alignment: center;
+                                    selection-background-color: UuTheme.brand-light;
+                                    selection-foreground-color: UuTheme.text-heading;
+                                    edited => {
+                                        root.connection-input-error = "";
+                                        let formatted = root.lan-mode ? self.text : root.format-remote-id(self.text);
+                                        self.text = formatted;
+                                        self.set-selection-offsets(formatted.character-count, formatted.character-count);
+                                    }
+                                    accepted => { root.submit-connection(); }
+                                }
+                            }
+
+                            if root.remote-id-input != "" && !root.connecting: IconButton {
+                                x: parent.width - 32px;
+                                y: (parent.height - self.height) / 2;
+                                width: 24px;
+                                height: 24px;
+                                icon: FontAwesomeIcons.xmark;
+                                icon-size: 11px;
+                                icon-color: UuTheme.text-muted;
+                                clicked => {
+                                    root.remote-id-input = "";
+                                    root.connection-input-error = "";
+                                    remote-id-input-field.focus();
+                                }
+                            }
+
+                            // Idle 1px Fluent bottom hairline
+                            Rectangle {
+                                x: 2px;
+                                y: parent.height - 1px;
+                                width: max(0px, parent.width - 4px);
+                                height: 1px;
+                                background: UuTheme.border-input-bottom;
+                                accessible-role: none;
+                            }
+
+                            // Center-expanding 2px Fluent focus / error accent bar
+                            Rectangle {
+                                private property <bool> active: root.connection-input-error != "" || remote-id-input-field.has-focus;
+                                x: self.active ? 2px : parent.width / 2;
+                                y: parent.height - 2px;
+                                width: self.active ? max(0px, parent.width - 4px) : 0px;
+                                height: 2px;
+                                border-bottom-left-radius: 2px;
+                                border-bottom-right-radius: 2px;
+                                background: root.connection-input-error != "" ? UuTheme.danger : UuTheme.brand-hover-solid;
+                                opacity: self.active ? 1.0 : 0.0;
+                                animate x, width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                animate opacity, background { duration: 120ms; easing: ease-out-quad; }
+                                accessible-role: none;
+                            }
+                        }
+
+                        WorkbenchButton {
+                            width: 112px;
+                            height: 40px;
+                            primary: true;
+                            text-size: 14px;
+                            text: root.connecting ? GalleryStrings.texts[56] : UiStrings.connect;
+                            enabled: !root.connecting;
+                            clicked => { root.submit-connection(); }
+                        }
+                    }
+
+                    if root.connection-input-error != "" || root.lan-mode: Text {
+                        text: root.connection-input-error != "" ? root.connection-input-error : GalleryStrings.texts[87];
+                        font-size: 12px;
+                        color: root.connection-input-error != "" ? UuTheme.danger : UuTheme.text-muted;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // Section 3: Recent Connections Quick List (600px UU card rows)
+            VerticalLayout {
+                spacing: 8px;
+
+                HorizontalLayout {
+                    height: 32px;
+                    spacing: 10px;
+                    Text {
+                        horizontal-stretch: 1;
+                        text: UiStrings.recent-connections;
+                        font-size: UuTheme.font-body;
+                        font-weight: 600;
+                        color: UuTheme.text-heading;
+                        vertical-alignment: center;
+                    }
+                    recent-group-filter := GroupFilter {
+                        visible: !root.lan-mode;
+                        width: 152px;
+                        height: 30px;
+                        model: root.recent-groups;
+                        rename-label: GalleryStrings.texts[220];
+                        rename-requested(name) => { root.rename-group-requested(name); }
+                        delete-label: GalleryStrings.texts[217];
+                        delete-requested(name) => { root.delete-group-requested(name); }
+                        current-index <=> root.recent-group-index;
+                        selected(idx) => { root.recent-group-selected(idx); }
+                    }
+                    if root.recent-connections.length > 0: VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: all-link-lbl.preferred-width + 12px;
+                            height: 26px;
+                            border-radius: UuTheme.radius-control;
+                            background: all-link-touch.pressed ? UuTheme.brand-light-hover
+                                : all-link-touch.has-hover ? UuTheme.brand-light : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            all-link-lbl := Text {
+                                text: GalleryStrings.texts[57];
+                                font-size: 12px;
+                                font-weight: 500;
+                                color: UuTheme.brand;
+                                horizontal-alignment: center;
+                                vertical-alignment: center;
+                            }
+                            all-link-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.open-all-devices(); }
+                            }
+                        }
+                    }
+                }
+
+                // Empty State
+                if root.recent-connections.length == 0: FlatSurface {
+                    height: 104px;
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-solid;
+                    border-radius: UuTheme.radius-control;
+                    HorizontalLayout {
+                        padding: 20px;
+                        spacing: 16px;
+                        VerticalLayout {
+                            alignment: center;
+                            Rectangle {
+                                width: 44px;
+                                height: 44px;
+                                border-radius: 8px;
+                                background: UuTheme.brand-light;
+                                Text {
+                                    text: FontAwesomeIcons.display;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 18px;
+                                    color: UuTheme.brand;
+                                    horizontal-alignment: center;
+                                    vertical-alignment: center;
+                                }
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 4px;
+                            Text {
+                                text: root.lan-mode ? GalleryStrings.texts[88]
+                                    : root.recent-group-index == 0 ? GalleryStrings.texts[89]
+                                    : GalleryStrings.texts[90];
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                            Text {
+                                text: root.lan-mode ? GalleryStrings.texts[91]
+                                    : root.recent-group-index == 0 ? GalleryStrings.texts[92]
+                                    : GalleryStrings.texts[93];
+                                font-size: 12px;
+                                color: UuTheme.text-secondary;
+                                wrap: word-wrap;
+                            }
+                        }
+                    }
+                }
+
+                // Compact UU 56px Device Rows (4px gap)
+                if root.recent-connections.length > 0: VerticalLayout {
+                    spacing: UuTheme.card-gap;
+                    for conn in root.recent-connections: recent-row := FlatSurface {
+                        private property <bool> available: conn.lan || conn.online || conn.connected;
+                        height: 56px;
+                        background: row-touch.has-hover ? UuTheme.card-hover : UuTheme.surface;
+                        outline-color: row-touch.has-hover || row-menu.menu-open ? UuTheme.brand-light-hover : UuTheme.border-solid;
+                        border-radius: UuTheme.radius-control;
+                        animate background, outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                        row-touch := TouchArea {
+                            mouse-cursor: pointer;
+                            clicked => {
+                                root.clear-copy-feedback();
+                                root.select-device(conn.remote-id);
+                            }
+                            double-clicked => {
+                                root.clear-copy-feedback();
+                                root.connect-device(conn.remote-id);
+                            }
+                        }
+
+                        HorizontalLayout {
+                            padding-left: 14px;
+                            padding-right: 12px;
+                            spacing: 12px;
+
+                            VerticalLayout {
+                                alignment: center;
+                                Image {
+                                    width: 32px;
+                                    height: 32px;
+                                    source: UuIcons.os-icon-32(conn.platform, recent-row.available);
+                                    image-fit: contain;
+                                    accessible-role: none;
+                                }
+                            }
+
+                            VerticalLayout {
+                                horizontal-stretch: 1;
+                                alignment: center;
+                                spacing: 2px;
+                                HorizontalLayout {
+                                    spacing: 8px;
+                                    Text {
+                                        text: conn.display-name != "" ? conn.display-name : conn.remote-id;
+                                        font-size: 14px;
+                                        font-weight: 500;
+                                        color: UuTheme.text-heading;
+                                        overflow: elide;
+                                        vertical-alignment: center;
+                                    }
+                                    VerticalLayout {
+                                        alignment: center;
+                                        Rectangle {
+                                            width: 6px;
+                                            height: 6px;
+                                            border-radius: 3px;
+                                            background: conn.connected ? UuTheme.brand
+                                                : recent-row.available ? UuTheme.online-green : UuTheme.text-disabled;
+                                            animate background { duration: 150ms; easing: ease-out-quad; }
+                                        }
+                                    }
+                                }
+                                Text {
+                                    text: conn.lan ? conn.endpoint : conn.remote-id;
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 12px;
+                                    color: UuTheme.text-secondary;
+                                    overflow: elide;
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                WorkbenchButton {
+                                    width: 72px;
+                                    height: 28px;
+                                    text-size: 12px;
+                                    soft: !conn.connected;
+                                    primary: !conn.connected;
+                                    destructive: conn.connected;
+                                    text: conn.connected ? GalleryStrings.texts[36] : UiStrings.connect;
+                                    clicked => {
+                                        root.clear-copy-feedback();
+                                        if conn.connected {
+                                            root.disconnect-device(conn.remote-id, conn.display-name);
+                                        } else {
+                                            root.connect-device(conn.remote-id);
+                                        }
+                                    }
+                                }
+                            }
+
+                            VerticalLayout {
+                                alignment: center;
+                                row-menu := GalleryMenuButton {
+                                    width: 28px;
+                                    height: 28px;
+                                    compact-trigger: true;
+                                    compact-menu: true;
+                                    text: GalleryStrings.texts[94];
+                                    menu-width: root.compact-language ? 124px : 156px;
+                                    items: [
+                                        {label: GalleryStrings.texts[35], enabled: true},
+                                        {label: GalleryStrings.texts[30], enabled: !conn.lan},
+                                        {label: GalleryStrings.texts[95], enabled: true},
+                                    ];
+                                    item-icons: [FontAwesomeIcons.pen, FontAwesomeIcons.tags, FontAwesomeIcons.trash-can];
+                                    destructive-index: 2;
+                                    opened => { root.clear-copy-feedback(); }
+                                    selected(action) => {
+                                        root.clear-copy-feedback();
+                                        if action == 0 { root.edit-alias(conn.remote-id, conn.display-name); }
+                                        else if action == 1 { root.edit-groups(conn.remote-id, conn.display-name); }
+                                        else if action == 2 { root.delete-device(conn.remote-id); }
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Inner body for a resolved device inside DeviceDetailPage.
+component DeviceDetailBody inherits Rectangle {
+    in property <RecentConnection> device;
+    in property <bool> compact-language: false;
+
+    callback connect(string);
+    callback disconnect(string, string);
+    callback edit-alias(string, string);
+    callback edit-groups(string, string);
+    callback delete-device(string);
+
+    private property <bool> available: root.device.lan || root.device.online || root.device.connected;
+    private property <string> platform-label:
+        root.device.platform == "windows" ? "Windows"
+        : root.device.platform == "macos" ? "macOS"
+        : root.device.platform == "linux" ? "Linux"
+        : root.device.platform == "android" ? "Android"
+        : root.device.platform == "ios" ? "iOS"
+        : (root.device.platform == "harmony" || root.device.platform == "harmonyos") ? "HarmonyOS"
+        : UiStrings.unknown-platform;
+
+    background: UuTheme.window-canvas;
+
+    detail-scroll := ScrollView {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.visible-width;
+        viewport-height: detail-column.preferred-height;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        detail-column := VerticalLayout {
+            width: detail-scroll.viewport-width;
+            padding-left: UuTheme.workspace-margin;
+            padding-right: UuTheme.workspace-margin;
+            padding-top: 20px;
+            padding-bottom: 24px;
+            spacing: 16px;
+            alignment: start;
+
+            // Header bar (DeviceInfoTitle: 32×32 OS icon + device name + status + More menu)
+            HorizontalLayout {
+                height: 44px;
+                spacing: 12px;
+
+                VerticalLayout {
+                    alignment: center;
+                    Image {
+                        width: 32px;
+                        height: 32px;
+                        source: UuIcons.os-icon-32(root.device.platform, root.available);
+                        image-fit: contain;
+                        accessible-role: none;
+                    }
+                }
+
+                VerticalLayout {
+                    horizontal-stretch: 1;
+                    alignment: center;
+                    spacing: 2px;
+                    Text {
+                        text: root.device.display-name != "" ? root.device.display-name : root.device.remote-id;
+                        font-size: UuTheme.font-title;
+                        font-weight: 600;
+                        color: UuTheme.text-heading;
+                        overflow: elide;
+                    }
+                    HorizontalLayout {
+                        spacing: 6px;
+                        Text {
+                            text: root.platform-label;
+                            font-size: 12px;
+                            color: UuTheme.text-secondary;
+                        }
+                        Text {
+                            text: "·";
+                            font-size: 12px;
+                            color: UuTheme.text-muted;
+                        }
+                        Text {
+                            text: root.device.connected ? GalleryStrings.texts[202]
+                                : root.device.lan ? "LAN"
+                                : root.available ? UiStrings.online : UiStrings.offline;
+                            font-size: 12px;
+                            font-weight: 500;
+                            color: root.device.connected ? UuTheme.brand
+                                : root.available ? UuTheme.good-green : UuTheme.text-muted;
+                            animate color { duration: 150ms; easing: ease-out-quad; }
+                        }
+                        Text {
+                            text: "·";
+                            font-size: 12px;
+                            color: UuTheme.text-muted;
+                        }
+                        Text {
+                            horizontal-stretch: 1;
+                            text: root.device.lan ? root.device.endpoint : root.device.remote-id;
+                            font-family: UuTheme.font-numeric;
+                            font-size: 12px;
+                            color: UuTheme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+                }
+
+                VerticalLayout {
+                    alignment: center;
+                    detail-more-menu := GalleryMenuButton {
+                        width: 32px;
+                        height: 32px;
+                        compact-trigger: true;
+                        compact-menu: false;
+                        text: GalleryStrings.texts[94];
+                        menu-width: root.compact-language ? 132px : 164px;
+                        items: [
+                            {label: GalleryStrings.texts[35], enabled: true},
+                            {label: GalleryStrings.texts[30], enabled: !root.device.lan},
+                            {label: GalleryStrings.texts[95], enabled: true},
+                        ];
+                        item-icons: [FontAwesomeIcons.pen, FontAwesomeIcons.tags, FontAwesomeIcons.trash-can];
+                        destructive-index: 2;
+                        selected(action) => {
+                            if action == 0 { root.edit-alias(root.device.remote-id, root.device.display-name); }
+                            else if action == 1 { root.edit-groups(root.device.remote-id, root.device.display-name); }
+                            else if action == 2 { root.delete-device(root.device.remote-id); }
+                        }
+                    }
+                }
+            }
+
+            // UU Hero Live Desktop Preview Card (600 × 292, rx=6, 2px #3A7BFC hover glow + 52px frosted tool dock)
+            hero-card := Rectangle {
+                private property <bool> hero-glow: hero-hover.has-hover
+                    || dock-conn-touch.has-hover
+                    || dock-alias-touch.has-hover
+                    || (!root.device.lan && dock-group-touch.has-hover)
+                    || dock-del-touch.has-hover;
+                height: 292px;
+                border-radius: UuTheme.radius-preview;
+                background: #111111;
+                clip: true;
+
+                // Preview surface (thumbnail / UU airy blue fallback / offline slate)
+                if root.device.has-thumbnail: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: root.device.thumbnail;
+                    image-fit: cover;
+                    opacity: root.available ? 1.0 : 0.24;
+                }
+                if !root.device.has-thumbnail && root.available: Image {
+                    width: parent.width;
+                    height: parent.height;
+                    source: UuIcons.desktop-preview-fallback;
+                    image-fit: cover;
+                }
+                if !root.device.has-thumbnail && !root.available: Rectangle {
+                    width: parent.width;
+                    height: parent.height - 52px;
+                    background: #161b24;
+                    VerticalLayout {
+                        alignment: center;
+                        padding-bottom: 44px;
+                        spacing: 8px;
+                        HorizontalLayout {
+                            alignment: center;
+                            Image {
+                                width: 40px;
+                                height: 40px;
+                                source: UuIcons.os-icon-32(root.device.platform, false);
+                                image-fit: contain;
+                            }
+                        }
+                        Text {
+                            text: UiStrings.offline;
+                            color: UuTheme.text-muted;
+                            font-size: 13px;
+                            horizontal-alignment: center;
+                        }
+                    }
+                }
+
+                // Hover scrim over preview area above tool dock
+                Rectangle {
+                    width: parent.width;
+                    height: parent.height - 52px;
+                    background: hero-hover.has-hover ? #13243466 : (root.available ? #040b1814 : #040b1830);
+                    animate background { duration: 160ms; easing: ease-out-quad; }
+                    hero-hover := TouchArea {
+                        mouse-cursor: !root.device.connected ? pointer : MouseCursor.default;
+                        clicked => {
+                            if !root.device.connected {
+                                root.connect(root.device.remote-id);
+                            }
+                        }
+                    }
+                }
+
+                // Top-left dark #040B18 + #0EFFAF status pill
+                UuStatusPill {
+                    x: 16px;
+                    y: 16px;
+                    text: root.device.connected ? GalleryStrings.texts[202]
+                        : root.device.lan ? "LAN"
+                        : root.available ? UiStrings.online : UiStrings.offline;
+                    pill-background: root.available ? UuTheme.text-heading : UuTheme.text-secondary;
+                    dot-color: root.available ? UuTheme.online-mint : UuTheme.text-disabled;
+                }
+
+                // Centered Primary CTA over preview (always available to allow on-demand presence probe & connect)
+                HorizontalLayout {
+                    x: (parent.width - self.width) / 2;
+                    y: (root.available || root.device.has-thumbnail ? (240px - self.height) / 2 : 158px)
+                        - (hero-hover.has-hover ? 1px : 0px);
+                    height: 36px;
+                    spacing: 10px;
+                    alignment: center;
+                    animate y { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+
+                    PrimaryButton {
+                        width: 124px;
+                        height: 36px;
+                        text-size: 14px;
+                        text: UiStrings.connect;
+                        clicked => { root.connect(root.device.remote-id); }
+                    }
+                    if root.device.connected: SecondaryButton {
+                        width: 108px;
+                        height: 36px;
+                        destructive: true;
+                        text: GalleryStrings.texts[96];
+                        clicked => { root.disconnect(root.device.remote-id, root.device.display-name); }
+                    }
+                }
+
+                // Docked 600 × 52 Frosted White Bottom Tool Dock
+                Rectangle {
+                    x: 0px;
+                    y: parent.height - 52px;
+                    width: parent.width;
+                    height: 52px;
+                    background: #fffffff2;
+
+                    SurfaceSeparator {
+                        y: 0px;
+                        width: parent.width;
+                        outline-color: #00000018;
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 8px;
+                        padding-right: 8px;
+                        spacing: 4px;
+
+                        // Tool 1: Connect / Disconnect (always enabled)
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 52px;
+                            border-radius: UuTheme.radius-control;
+                            background: dock-conn-touch.pressed ? UuTheme.pressed-fill
+                                : dock-conn-touch.has-hover ? UuTheme.hover-fill : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                Text {
+                                    text: root.device.connected ? FontAwesomeIcons.xmark : FontAwesomeIcons.display;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 14px;
+                                    color: root.device.connected ? UuTheme.destructive
+                                        : dock-conn-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.brand;
+                                    horizontal-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                Text {
+                                    text: root.device.connected ? GalleryStrings.texts[96] : UiStrings.connect;
+                                    font-size: 11px;
+                                    color: root.device.connected ? UuTheme.destructive
+                                        : dock-conn-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                            }
+                            dock-conn-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if root.device.connected {
+                                        root.disconnect(root.device.remote-id, root.device.display-name);
+                                    } else {
+                                        root.connect(root.device.remote-id);
+                                    }
+                                }
+                            }
+                        }
+
+                        // Tool 2: Edit Alias
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 52px;
+                            border-radius: UuTheme.radius-control;
+                            background: dock-alias-touch.pressed ? UuTheme.pressed-fill
+                                : dock-alias-touch.has-hover ? UuTheme.hover-fill : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                Text {
+                                    text: FontAwesomeIcons.pen;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 14px;
+                                    color: dock-alias-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                Text {
+                                    text: GalleryStrings.texts[35];
+                                    font-size: 11px;
+                                    color: dock-alias-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                            }
+                            dock-alias-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.edit-alias(root.device.remote-id, root.device.display-name); }
+                            }
+                        }
+
+                        // Tool 3: Device Groups
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 52px;
+                            border-radius: UuTheme.radius-control;
+                            background: !root.device.lan && dock-group-touch.pressed ? UuTheme.pressed-fill
+                                : !root.device.lan && dock-group-touch.has-hover ? UuTheme.hover-fill : transparent;
+                            opacity: root.device.lan ? 0.4 : 1.0;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                Text {
+                                    text: FontAwesomeIcons.tags;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 14px;
+                                    color: !root.device.lan && dock-group-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                                Text {
+                                    text: GalleryStrings.texts[30];
+                                    font-size: 11px;
+                                    color: !root.device.lan && dock-group-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                    animate color { duration: 120ms; easing: ease-out-quad; }
+                                }
+                            }
+                            dock-group-touch := TouchArea {
+                                enabled: !root.device.lan;
+                                mouse-cursor: pointer;
+                                clicked => { root.edit-groups(root.device.remote-id, root.device.display-name); }
+                            }
+                        }
+
+                        // Tool 4: Delete Record
+                        Rectangle {
+                            horizontal-stretch: 1;
+                            height: 52px;
+                            border-radius: UuTheme.radius-control;
+                            background: dock-del-touch.pressed ? #f8cbc6
+                                : dock-del-touch.has-hover ? UuTheme.destructive-bg : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            VerticalLayout {
+                                alignment: center;
+                                spacing: 3px;
+                                Text {
+                                    text: FontAwesomeIcons.trash-can;
+                                    font-family: "Font Awesome 6 Free";
+                                    font-weight: 900;
+                                    font-size: 14px;
+                                    color: UuTheme.destructive;
+                                    horizontal-alignment: center;
+                                }
+                                Text {
+                                    text: GalleryStrings.texts[95];
+                                    font-size: 11px;
+                                    color: UuTheme.destructive;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                            }
+                            dock-del-touch := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => { root.delete-device(root.device.remote-id); }
+                            }
+                        }
+                    }
+                }
+
+                // Crisp border overlay: 1px hairline idle -> 2px #3A7BFC hover glow
+                Rectangle {
+                    width: parent.width;
+                    height: parent.height;
+                    border-radius: UuTheme.radius-preview;
+                    border-width: hero-card.hero-glow ? 2px : 1px;
+                    border-color: hero-card.hero-glow ? UuTheme.brand : UuTheme.border-solid;
+                    animate border-color, border-width { duration: 160ms; easing: ease-out-quad; }
+                    accessible-role: none;
+                }
+            }
+
+            // Metadata Info Card (600px white card)
+            FlatSurface {
+                background: UuTheme.surface;
+                outline-color: UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+
+                VerticalLayout {
+                    padding: 16px;
+                    spacing: 12px;
+
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: root.device.lan ? GalleryStrings.texts[234] : UiStrings.remote-id;
+                                font-size: 11px;
+                                color: UuTheme.text-secondary;
+                            }
+                            Text {
+                                text: root.device.lan ? root.device.endpoint : root.device.remote-id;
+                                font-family: UuTheme.font-numeric;
+                                font-size: 14px;
+                                font-weight: 600;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: UiStrings.device-name;
+                                font-size: 11px;
+                                color: UuTheme.text-secondary;
+                            }
+                            Text {
+                                text: root.device.host-name != "" ? root.device.host-name : root.device.display-name;
+                                font-size: 14px;
+                                font-weight: 500;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                        }
+                    }
+
+                    SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+
+                    HorizontalLayout {
+                        spacing: 16px;
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: GalleryStrings.texts[101];
+                                font-size: 11px;
+                                color: UuTheme.text-secondary;
+                            }
+                            Text {
+                                text: root.device.group-names == "" ? GalleryStrings.texts[31] : root.device.group-names;
+                                font-size: 13px;
+                                font-weight: 500;
+                                color: root.device.group-names == "" ? UuTheme.text-muted : UuTheme.brand;
+                                overflow: elide;
+                            }
+                        }
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            spacing: 3px;
+                            Text {
+                                text: GalleryStrings.texts[116];
+                                font-size: 11px;
+                                color: UuTheme.text-secondary;
+                            }
+                            Text {
+                                text: root.device.lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
+                                font-size: 13px;
+                                font-weight: 500;
+                                color: UuTheme.text-heading;
+                                overflow: elide;
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// UU Signature Hero Device Detail View — dynamically binds to the live RecentConnection matching selected-device-id.
+export component DeviceDetailPage inherits Rectangle {
+    in property <[RecentConnection]> recent-connections;
+    in property <string> selected-device-id: "";
+    in property <bool> compact-language: false;
+
+    callback connect(string);
+    callback disconnect(string, string);
+    callback edit-alias(string, string);
+    callback edit-groups(string, string);
+    callback delete-device(string);
+    callback back-to-home();
+
+    background: UuTheme.window-canvas;
+
+    // Fallback empty state shown if the selected device was removed from the list
+    VerticalLayout {
+        alignment: center;
+        spacing: 12px;
+        Text {
+            text: GalleryStrings.texts[89];
+            font-size: 14px;
+            font-weight: 600;
+            color: UuTheme.text-heading;
+            horizontal-alignment: center;
+        }
+        HorizontalLayout {
+            alignment: center;
+            SecondaryButton {
+                text: AboutStrings.back;
+                clicked => { root.back-to-home(); }
+            }
+        }
+    }
+
+    for conn in root.recent-connections: Rectangle {
+        visible: conn.remote-id == root.selected-device-id;
+        width: parent.width;
+        height: parent.height;
+        if conn.remote-id == root.selected-device-id: DeviceDetailBody {
+            width: parent.width;
+            height: parent.height;
+            device: conn;
+            compact-language: root.compact-language;
+            connect(id) => { root.connect(id); }
+            disconnect(id, name) => { root.disconnect(id, name); }
+            edit-alias(id, name) => { root.edit-alias(id, name); }
+            edit-groups(id, name) => { root.edit-groups(id, name); }
+            delete-device(id) => { root.delete-device(id); }
+        }
+    }
+}
+
+// UU All Devices Page (600px column of 56px white device cards + GroupFilter + DeskHub launch banner).
+export component AllDevicesPage inherits Rectangle {
+    in property <bool> lan-mode: false;
+    in property <bool> compact-language: false;
+    in property <[RecentConnection]> recent-connections;
+    in property <[string]> recent-groups;
+    in-out property <int> recent-group-index: 0;
+
+    callback recent-group-selected(int);
+    callback rename-group-requested(string);
+    callback delete-group-requested(string);
+    callback select-device(string);
+    callback connect-device(string);
+    callback disconnect-device(string, string);
+    callback edit-alias(string, string);
+    callback edit-groups(string, string);
+    callback delete-device(string);
+    callback open-gallery();
+
+    public function close-group-menu() { all-group-filter.close-menu(); }
+
+    background: UuTheme.window-canvas;
+
+    all-scroll := ScrollView {
+        width: parent.width;
+        height: parent.height;
+        viewport-width: self.visible-width;
+        viewport-height: all-column.preferred-height;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        all-column := VerticalLayout {
+            width: all-scroll.viewport-width;
+            padding-left: UuTheme.workspace-margin;
+            padding-right: UuTheme.workspace-margin;
+            padding-top: 24px;
+            padding-bottom: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            // Header bar
+            HorizontalLayout {
+                height: 36px;
+                spacing: 10px;
+                Text {
+                    text: GalleryStrings.texts[57];
+                    font-size: 18px;
+                    font-weight: 600;
+                    color: UuTheme.text-heading;
+                    vertical-alignment: center;
+                }
+                VerticalLayout {
+                    alignment: center;
+                    Rectangle {
+                        width: count-chip.preferred-width + 14px;
+                        height: 22px;
+                        border-radius: 11px;
+                        background: UuTheme.panel-bg;
+                        count-chip := Text {
+                            text: GalleryStrings.device-count(root.recent-connections.length);
+                            font-size: 11px;
+                            font-weight: 500;
+                            color: UuTheme.text-secondary;
+                            horizontal-alignment: center;
+                            vertical-alignment: center;
+                        }
+                    }
+                }
+                Rectangle { horizontal-stretch: 1; }
+                all-group-filter := GroupFilter {
+                    visible: !root.lan-mode;
+                    width: 152px;
+                    height: 30px;
+                    model: root.recent-groups;
+                    rename-label: GalleryStrings.texts[220];
+                    rename-requested(name) => { root.rename-group-requested(name); }
+                    delete-label: GalleryStrings.texts[217];
+                    delete-requested(name) => { root.delete-group-requested(name); }
+                    current-index <=> root.recent-group-index;
+                    selected(idx) => { root.recent-group-selected(idx); }
+                }
+            }
+
+            if root.recent-connections.length == 0: FlatSurface {
+                height: 112px;
+                background: UuTheme.surface;
+                outline-color: UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                VerticalLayout {
+                    alignment: center;
+                    spacing: 6px;
+                    padding: 20px;
+                    Text {
+                        text: root.lan-mode ? GalleryStrings.texts[88]
+                            : root.recent-group-index == 0 ? GalleryStrings.texts[89]
+                            : GalleryStrings.texts[90];
+                        font-size: 14px;
+                        font-weight: 600;
+                        color: UuTheme.text-heading;
+                        horizontal-alignment: center;
+                    }
+                    Text {
+                        text: root.lan-mode ? GalleryStrings.texts[91]
+                            : root.recent-group-index == 0 ? GalleryStrings.texts[92]
+                            : GalleryStrings.texts[93];
+                        font-size: 12px;
+                        color: UuTheme.text-secondary;
+                        horizontal-alignment: center;
+                        wrap: word-wrap;
+                    }
+                }
+            }
+
+            // 600 × 56 AllDeviceItem cards
+            if root.recent-connections.length > 0: VerticalLayout {
+                spacing: UuTheme.card-gap;
+                for conn in root.recent-connections: all-row := FlatSurface {
+                    private property <bool> available: conn.lan || conn.online || conn.connected;
+                    height: 56px;
+                    background: item-touch.has-hover ? UuTheme.card-hover : UuTheme.surface;
+                    outline-color: item-touch.has-hover || item-menu.menu-open ? UuTheme.brand-light-hover : UuTheme.border-solid;
+                    border-radius: UuTheme.radius-control;
+                    animate background, outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                    item-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.select-device(conn.remote-id); }
+                        double-clicked => { root.connect-device(conn.remote-id); }
+                    }
+
+                    HorizontalLayout {
+                        padding-left: 14px;
+                        padding-right: 12px;
+                        spacing: 12px;
+
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                width: 32px;
+                                height: 32px;
+                                source: UuIcons.os-icon-32(conn.platform, all-row.available);
+                                image-fit: contain;
+                                accessible-role: none;
+                            }
+                        }
+
+                        VerticalLayout {
+                            horizontal-stretch: 1;
+                            alignment: center;
+                            spacing: 2px;
+                            HorizontalLayout {
+                                spacing: 8px;
+                                Text {
+                                    text: conn.display-name != "" ? conn.display-name : conn.remote-id;
+                                    font-size: 14px;
+                                    font-weight: 500;
+                                    color: UuTheme.text-heading;
+                                    overflow: elide;
+                                    vertical-alignment: center;
+                                }
+                                if conn.group-names != "": VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: min(100px, grp-lbl.preferred-width + 12px);
+                                        height: 18px;
+                                        border-radius: 9px;
+                                        background: UuTheme.brand-light;
+                                        grp-lbl := Text {
+                                            x: 6px;
+                                            width: parent.width - 12px;
+                                            height: parent.height;
+                                            text: conn.group-names;
+                                            font-size: 10px;
+                                            font-weight: 500;
+                                            color: UuTheme.brand-hover-solid;
+                                            overflow: elide;
+                                            vertical-alignment: center;
+                                        }
+                                    }
+                                }
+                            }
+                            HorizontalLayout {
+                                spacing: 6px;
+                                VerticalLayout {
+                                    alignment: center;
+                                    Rectangle {
+                                        width: 6px;
+                                        height: 6px;
+                                        border-radius: 3px;
+                                        background: conn.connected ? UuTheme.brand
+                                            : all-row.available ? UuTheme.online-green : UuTheme.text-disabled;
+                                        animate background { duration: 150ms; easing: ease-out-quad; }
+                                    }
+                                }
+                                Text {
+                                    text: conn.lan ? conn.endpoint : conn.remote-id;
+                                    font-family: UuTheme.font-numeric;
+                                    font-size: 12px;
+                                    color: UuTheme.text-secondary;
+                                    overflow: elide;
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            WorkbenchButton {
+                                width: 72px;
+                                height: 28px;
+                                text-size: 12px;
+                                soft: !conn.connected;
+                                primary: !conn.connected;
+                                destructive: conn.connected;
+                                text: conn.connected ? GalleryStrings.texts[36] : UiStrings.connect;
+                                clicked => {
+                                    if conn.connected {
+                                        root.disconnect-device(conn.remote-id, conn.display-name);
+                                    } else {
+                                        root.connect-device(conn.remote-id);
+                                    }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            item-menu := GalleryMenuButton {
+                                width: 28px;
+                                height: 28px;
+                                compact-trigger: true;
+                                compact-menu: true;
+                                text: GalleryStrings.texts[94];
+                                menu-width: root.compact-language ? 124px : 156px;
+                                items: [
+                                    {label: GalleryStrings.texts[35], enabled: true},
+                                    {label: GalleryStrings.texts[30], enabled: !conn.lan},
+                                    {label: GalleryStrings.texts[95], enabled: true},
+                                ];
+                                item-icons: [FontAwesomeIcons.pen, FontAwesomeIcons.tags, FontAwesomeIcons.trash-can];
+                                destructive-index: 2;
+                                selected(action) => {
+                                    if action == 0 { root.edit-alias(conn.remote-id, conn.display-name); }
+                                    else if action == 1 { root.edit-groups(conn.remote-id, conn.display-name); }
+                                    else if action == 2 { root.delete-device(conn.remote-id); }
+                                }
+                            }
+                        }
+
+                        VerticalLayout {
+                            alignment: center;
+                            Text {
+                                width: 14px;
+                                text: FontAwesomeIcons.angle-right;
+                                font-family: "Font Awesome 6 Free";
+                                font-weight: 900;
+                                font-size: 12px;
+                                color: item-touch.has-hover ? UuTheme.brand : UuTheme.text-tertiary;
+                                horizontal-alignment: center;
+                                animate color { duration: 120ms; easing: ease-out-quad; }
+                            }
+                        }
+                    }
+                }
+            }
+
+            // Bottom DeskHub Multi-Device Wall launch card
+            FlatSurface {
+                height: 76px;
+                background: UuTheme.surface;
+                outline-color: deskhub-card-hover.has-hover ? #cdd6e2 : UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                animate outline-color { duration: 140ms; easing: ease-out-quad; }
+
+                deskhub-card-hover := TouchArea {
+                    accessible-role: none;
+                }
+
+                HorizontalLayout {
+                    padding-left: 16px;
+                    padding-right: 16px;
+                    spacing: 14px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 40px;
+                            height: 40px;
+                            border-radius: 8px;
+                            background: UuTheme.brand-light;
+                            Image {
+                                x: 10px; y: 10px;
+                                width: 20px; height: 20px;
+                                source: UuIcons.nav-deskhub-active;
+                                image-fit: contain;
+                            }
+                        }
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 3px;
+                        Text {
+                            text: GalleryStrings.texts[54];
+                            font-size: 14px;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                        }
+                        Text {
+                            text: GalleryStrings.texts[170];
+                            font-size: 12px;
+                            color: UuTheme.text-secondary;
+                            overflow: elide;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        WorkbenchButton {
+                            width: max(88px, deskhub-btn-m.preferred-width + 24px);
+                            height: 32px;
+                            soft: true;
+                            primary: true;
+                            text: GalleryStrings.texts[54];
+                            clicked => { root.open-gallery(); }
+                            deskhub-btn-m := Text { visible: false; text: GalleryStrings.texts[54]; font-size: 13px; }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+// Inline About Overview page mounted inside the 680 × 632 workspace when MainPage.about is active.
+export component InlineAboutOverview inherits Rectangle {
+    in property <bool> window-active: true;
+    in property <string> current-version: "";
+    in property <string> latest-version: "";
+    in property <bool> update-available: false;
+    in property <bool> update-install-busy: false;
+    in property <string> update-action-text: "";
+    in property <UpdateCheckStatus> update-check-status: idle;
+    in property <string> update-status-text: "";
+    in-out property <length> scroll-y: 0px;
+
+    callback open-release-notes();
+    callback open-download();
+    callback check-for-updates();
+    callback open-about-link(string);
+    callback open-afdian-sponsor();
+    callback open-kofi-sponsor();
+    callback open-github-sponsor();
+    callback open-software-license();
+    callback open-components();
+    callback open-source();
+
+    background: UuTheme.window-canvas;
+
+    about-scroll := ScrollView {
+        width: parent.width;
+        height: parent.height - about-bar.height;
+        viewport-width: self.visible-width;
+        viewport-height: about-column.preferred-height;
+        viewport-y <=> root.scroll-y;
+        horizontal-scrollbar-policy: always-off;
+        vertical-scrollbar-policy: as-needed;
+
+        about-column := VerticalLayout {
+            width: about-scroll.viewport-width;
+            padding-left: UuTheme.workspace-margin;
+            padding-right: UuTheme.workspace-margin;
+            padding-top: 24px;
+            padding-bottom: 24px;
+            spacing: 14px;
+            alignment: start;
+
+            Text {
+                text: UiStrings.about;
+                font-size: 18px;
+                font-weight: 600;
+                color: UuTheme.text-heading;
+            }
+
+            // Product identity card
+            FlatSurface {
+                background: UuTheme.surface;
+                outline-color: UuTheme.border-solid;
+                border-radius: UuTheme.radius-control;
+                HorizontalLayout {
+                    padding: 16px;
+                    spacing: 14px;
+                    Image {
+                        width: 40px;
+                        height: 40px;
+                        source: @image-url("../../../resources/linux/crossdesk_128x128.png");
+                        image-fit: contain;
+                    }
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        spacing: 2px;
+                        Text {
+                            text: "CrossDesk";
+                            font-size: 16px;
+                            font-weight: 600;
+                            color: UuTheme.text-heading;
+                        }
+                        Text {
+                            text: UiStrings.version + " " + root.current-version;
+                            font-family: UuTheme.font-numeric;
+                            font-size: 12px;
+                            color: UuTheme.text-secondary;
+                        }
+                    }
+                }
+            }
+
+            if root.update-available: FlatSurface {
+                background: UuTheme.pale-blue;
+                outline-color: UuTheme.brand-light-hover;
+                border-radius: UuTheme.radius-control;
+                HorizontalLayout {
+                    padding: 14px;
+                    spacing: 12px;
+                    VerticalLayout {
+                        horizontal-stretch: 1;
+                        alignment: center;
+                        Text {
+                            text: UiStrings.update-available + ": " + root.latest-version;
+                            color: UuTheme.brand-hover-solid;
+                            font-size: 13px;
+                            font-weight: 600;
+                            wrap: word-wrap;
+                        }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        SecondaryButton {
+                            width: max(108px, rn-m.preferred-width + 24px);
+                            text: UiStrings.view-release-notes;
+                            clicked => { root.open-release-notes(); }
+                            rn-m := Text { visible: false; text: UiStrings.view-release-notes; font-size: 12px; }
+                        }
+                    }
+                }
+            }
+
+            if SponsorDirectory.special.length > 0: SpecialSponsorStrip {
+                active: root.window-active;
+                open-link(url) => { root.open-about-link(url); }
+            }
+
+            SponsorshipButtonRow {
+                open-afdian => { root.open-afdian-sponsor(); }
+                open-kofi => { root.open-kofi-sponsor(); }
+                open-github => { root.open-github-sponsor(); }
+            }
+
+            AboutNavigationGroup {
+                AboutNavigationRow {
+                    grouped: true;
+                    title: AboutStrings.software-license;
+                    detail: "GPL v3";
+                    clicked => { root.open-software-license(); }
+                }
+                AboutRowSeparator { }
+                AboutNavigationRow {
+                    grouped: true;
+                    title: AboutStrings.components;
+                    clicked => { root.open-components(); }
+                }
+                AboutRowSeparator { }
+                AboutNavigationRow {
+                    grouped: true;
+                    title: AboutStrings.source;
+                    clicked => { root.open-source(); }
+                }
+            }
+
+            VerticalLayout {
+                spacing: 4px;
+                Text { text: UiStrings.copyright; color: UuTheme.text-secondary; font-size: 12px; wrap: word-wrap; }
+                Text { text: UiStrings.license; color: UuTheme.text-muted; font-size: 11px; wrap: word-wrap; }
+            }
+        }
+    }
+
+    about-bar := Rectangle {
+        y: parent.height - self.height;
+        width: parent.width;
+        height: 60px;
+        background: UuTheme.window-canvas;
+        SurfaceSeparator { y: 0px; width: parent.width; outline-color: UuTheme.divider-solid; }
+        HorizontalLayout {
+            padding-left: UuTheme.workspace-margin;
+            padding-right: UuTheme.workspace-margin;
+            spacing: 10px;
+            Text {
+                horizontal-stretch: 1;
+                text: root.update-status-text;
+                color: root.update-check-status == UpdateCheckStatus.failed ? UuTheme.destructive
+                    : root.update-check-status == UpdateCheckStatus.up-to-date ? UuTheme.good-green
+                    : UuTheme.text-secondary;
+                font-size: 12px;
+                overflow: elide;
+                vertical-alignment: center;
+            }
+            if root.update-available: VerticalLayout {
+                alignment: center;
+                PrimaryButton {
+                    width: max(96px, upd-m.preferred-width + 24px);
+                    text: root.update-action-text;
+                    enabled: !root.update-install-busy;
+                    clicked => { root.open-download(); }
+                    upd-m := Text { visible: false; text: root.update-action-text; font-size: 13px; }
+                }
+            }
+            VerticalLayout {
+                alignment: center;
+                SecondaryButton {
+                    width: max(116px, chk-m.preferred-width + 24px);
+                    text: UiStrings.check-for-updates;
+                    enabled: root.update-check-status != UpdateCheckStatus.checking;
+                    clicked => { root.check-for-updates(); }
+                    chk-m := Text { visible: false; text: UiStrings.check-for-updates; font-size: 13px; }
+                }
+            }
+        }
+    }
+}
