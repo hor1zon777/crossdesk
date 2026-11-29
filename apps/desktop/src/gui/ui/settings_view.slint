@@ -18,22 +18,6 @@ import {
 } from "common.slint";
 import { ScrollView } from "std-widgets.slint";
 
-component SectionHeader inherits Rectangle {
-    in property <string> title;
-    height: 24px;
-    Text {
-        x: 2px;
-        width: max(0px, parent.width - 4px);
-        height: parent.height;
-        text: root.title;
-        font-size: UuTheme.font-caption;
-        font-weight: 400;
-        color: UuTheme.text-secondary;
-        vertical-alignment: center;
-        overflow: elide;
-    }
-}
-
 export component SettingsView inherits Rectangle {
     in property <bool> inline-mode: true;
     in property <bool> window-active: true;
@@ -271,19 +255,19 @@ export component SettingsView inherits Rectangle {
                     width: parent.width;
                     padding-top: 2px;
                     padding-bottom: 16px;
-                    spacing: UuTheme.section-gap;
+                    spacing: UuTheme.card-gap;
                     alignment: start;
 
                 // ── Tab 0: 常规 (General) ──
                 if root.current-tab == 0: VerticalLayout {
-                    spacing: UuTheme.section-gap;
+                    spacing: UuTheme.card-gap;
 
                     VerticalLayout {
                         spacing: UuTheme.card-gap;
-                        SectionHeader { title: GalleryStrings.texts[114]; }
                         UuSettingsCard {
                             title: UiStrings.language;
-                            fa-icon: FontAwesomeIcons.file-lines;
+                            description: GalleryStrings.texts[253];
+                            icon-image: @image-url("icons/settings/language.svg");
                             SettingsSelect {
                                 width: 184px;
                                 model: root.language-options;
@@ -294,11 +278,10 @@ export component SettingsView inherits Rectangle {
 
                     VerticalLayout {
                         spacing: UuTheme.card-gap;
-                        SectionHeader { title: GalleryStrings.texts[123]; }
                         if !root.autostart-system-managed: UuSettingsCard {
                             title: UiStrings.autostart;
-                            description: root.service-autostart-platform ? root.service-autostart-hint : "";
-                            fa-icon: FontAwesomeIcons.circle-arrow-up;
+                            description: root.service-autostart-platform ? root.service-autostart-hint : GalleryStrings.texts[243];
+                            icon-image: @image-url("icons/settings/autostart.svg");
                             enabled: root.autostart-available && !root.settings-session-active;
                             SettingsToggle {
                                 checked <=> root.autostart-enabled;
@@ -308,7 +291,7 @@ export component SettingsView inherits Rectangle {
                         if root.autostart-system-managed: UuSettingsCard {
                             title: UiStrings.autostart;
                             description: root.autostart-status-text;
-                            fa-icon: FontAwesomeIcons.circle-arrow-up;
+                            icon-image: @image-url("icons/settings/autostart.svg");
                             SettingsToggle {
                                 checked: root.autostart-status == AutostartStatus.enabled;
                                 toggle-on-click: false;
@@ -317,7 +300,8 @@ export component SettingsView inherits Rectangle {
                         }
                         UuSettingsCard {
                             title: UiStrings.daemon;
-                            fa-icon: FontAwesomeIcons.bars;
+                            description: GalleryStrings.texts[244];
+                            icon-image: @image-url("icons/settings/daemon.svg");
                             enabled: !root.settings-session-active;
                             SettingsToggle {
                                 checked <=> root.daemon-enabled;
@@ -328,10 +312,10 @@ export component SettingsView inherits Rectangle {
 
                     VerticalLayout {
                         spacing: UuTheme.card-gap;
-                        SectionHeader { title: GalleryStrings.texts[122]; }
                         UuSettingsCard {
                             title: UiStrings.save-remote-previews;
-                            fa-icon: FontAwesomeIcons.display;
+                            description: GalleryStrings.texts[245];
+                            icon-image: @image-url("icons/settings/previews.svg");
                             SettingsToggle {
                                 checked <=> root.save-remote-previews;
                             }
@@ -339,7 +323,7 @@ export component SettingsView inherits Rectangle {
                         UuSettingsCard {
                             title: UiStrings.file-save-path;
                             description: root.file-save-path != "" ? root.file-save-path : "";
-                            fa-icon: FontAwesomeIcons.folder-open;
+                            icon-image: @image-url("icons/settings/folder.svg");
                             enabled: !root.settings-session-active;
                             SettingsButton {
                                 width: min(180px, max(96px, self.label-width));
@@ -355,11 +339,11 @@ export component SettingsView inherits Rectangle {
                 // ── Tab 2: 隐私保护 / 安全 (Security & Privacy) ──
                 if root.current-tab == 2: VerticalLayout {
                     spacing: UuTheme.card-gap;
-                    SectionHeader { title: GalleryStrings.texts[120]; }
 
                     UuSettingsCard {
                         title: UiStrings.privacy-on-connect;
-                        fa-icon: FontAwesomeIcons.user-secret;
+                        description: GalleryStrings.texts[246];
+                        icon-image: @image-url("icons/settings/privacy.svg");
                         enabled: root.privacy-setting-available;
                         SettingsToggle {
                             checked <=> root.privacy-on-connect-enabled;
@@ -369,7 +353,7 @@ export component SettingsView inherits Rectangle {
 
                     if root.privacy-black-screen-available: UuSettingsCard {
                         title: UiStrings.privacy-black-screen;
-                        fa-icon: FontAwesomeIcons.eye-slash;
+                        icon-image: @image-url("icons/settings/blackscreen.svg");
                         SettingsToggle {
                             checked <=> root.privacy-black-screen;
                         }
@@ -377,7 +361,7 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: UiStrings.privacy-local-unlock;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        icon-image: @image-url("icons/settings/unlock.svg");
                         enabled: root.privacy-setting-available;
                         SettingsToggle {
                             checked <=> root.privacy-local-unlock-allowed;
@@ -387,7 +371,8 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: UiStrings.lock-on-disconnect;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        description: GalleryStrings.texts[247];
+                        icon-image: @image-url("icons/settings/lock.svg");
                         enabled: root.lock-on-disconnect-available;
                         SettingsToggle {
                             checked <=> root.lock-on-disconnect-enabled;
@@ -397,7 +382,7 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: TrustStrings.only;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        icon-image: @image-url("icons/settings/shield.svg");
                         SettingsToggle {
                             checked <=> root.trusted-devices-only;
                         }
@@ -405,7 +390,7 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: TrustStrings.title;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        icon-image: @image-url("icons/settings/devices.svg");
                         SettingsButton {
                             width: max(88px, self.label-width);
                             height: 28px;
@@ -416,7 +401,7 @@ export component SettingsView inherits Rectangle {
 
                     if root.mac-permission-settings-visible: UuSettingsCard {
                         title: UiStrings.system-permissions;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        icon-image: @image-url("icons/settings/key.svg");
                         SettingsButton {
                             width: max(88px, self.label-width);
                             height: 28px;
@@ -427,7 +412,7 @@ export component SettingsView inherits Rectangle {
 
                     if root.portable-service-settings-visible: UuSettingsCard {
                         title: UiStrings.service-settings-label;
-                        fa-icon: FontAwesomeIcons.shield-halved;
+                        icon-image: @image-url("icons/settings/service.svg");
                         SettingsButton {
                             width: max(88px, self.label-width);
                             height: 28px;
@@ -442,11 +427,11 @@ export component SettingsView inherits Rectangle {
                 // ── Tab 3: 网络连接 (Network) ──
                 if root.current-tab == 3: VerticalLayout {
                     spacing: UuTheme.card-gap;
-                    SectionHeader { title: GalleryStrings.texts[116]; }
 
                     UuSettingsCard {
                         title: GalleryStrings.texts[117];
-                        fa-icon: FontAwesomeIcons.signal;
+                        description: GalleryStrings.texts[248];
+                        icon-image: @image-url("icons/settings/ip.svg");
                         SettingsToggle {
                             checked <=> root.ip-direct-enabled-draft;
                         }
@@ -454,7 +439,8 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: GalleryStrings.texts[206];
-                        fa-icon: FontAwesomeIcons.signal;
+                        description: GalleryStrings.texts[249];
+                        icon-image: @image-url("icons/settings/listen.svg");
                         enabled: root.ip-direct-enabled-draft;
                         SettingsToggle {
                             checked <=> root.lan-listen-all-draft;
@@ -464,7 +450,8 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: UiStrings.force-relay;
-                        fa-icon: FontAwesomeIcons.signal;
+                        description: GalleryStrings.texts[250];
+                        icon-image: @image-url("icons/settings/relay.svg");
                         enabled: !root.settings-session-active;
                         SettingsToggle {
                             checked <=> root.force-relay-enabled;
@@ -474,7 +461,8 @@ export component SettingsView inherits Rectangle {
 
                     UuSettingsCard {
                         title: UiStrings.self-hosted;
-                        fa-icon: FontAwesomeIcons.code;
+                        description: GalleryStrings.texts[251];
+                        icon-image: @image-url("icons/settings/server.svg");
                         enabled: !root.settings-session-active;
                         SettingsButton {
                             width: max(76px, self.label-width);
@@ -492,15 +480,15 @@ export component SettingsView inherits Rectangle {
 
                 // ── Tab 1: 视频与桌面墙 (Video & DeskHub) ──
                 if root.current-tab == 1: VerticalLayout {
-                    spacing: UuTheme.section-gap;
+                    spacing: UuTheme.card-gap;
 
                     VerticalLayout {
                         spacing: UuTheme.card-gap;
-                        SectionHeader { title: GalleryStrings.texts[115]; }
 
                         UuSettingsCard {
                             title: UiStrings.codec;
-                            fa-icon: FontAwesomeIcons.display;
+                            description: GalleryStrings.texts[252];
+                            icon-image: @image-url("icons/settings/codec.svg");
                             enabled: !root.settings-session-active;
                             SettingsSelect {
                                 width: 120px;
@@ -513,7 +501,7 @@ export component SettingsView inherits Rectangle {
                         UuSettingsCard {
                             title: UiStrings.desktop-rate-control;
                             description: UiStrings.desktop-rate-control-hint;
-                            fa-icon: FontAwesomeIcons.compress;
+                            icon-image: @image-url("icons/settings/rate.svg");
                             SettingsToggle {
                                 checked <=> root.desktop-realtime-rate-control;
                             }
@@ -522,7 +510,7 @@ export component SettingsView inherits Rectangle {
                         UuSettingsCard {
                             title: UiStrings.pause-video-when-minimized;
                             description: UiStrings.pause-video-when-minimized-hint;
-                            fa-icon: FontAwesomeIcons.minus;
+                            icon-image: @image-url("icons/settings/pause.svg");
                             SettingsToggle {
                                 checked <=> root.pause-video-when-minimized;
                             }
@@ -530,7 +518,7 @@ export component SettingsView inherits Rectangle {
 
                         if root.auto-virtual-display-available: UuSettingsCard {
                             title: UiStrings.auto-virtual-display;
-                            fa-icon: FontAwesomeIcons.display;
+                            icon-image: @image-url("icons/settings/virtual.svg");
                             SettingsToggle {
                                 checked <=> root.auto-virtual-display;
                             }

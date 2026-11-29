@@ -653,10 +653,10 @@ int RunCaptureMode(
     snapshot_timer.start(slint::TimerMode::SingleShot,
                          std::chrono::milliseconds(250), [&] {
       if (options.page == "device-detail") {
-        // Click the first device ("Dev Workstation", Item 1 below "全部设备") in the 240px UU sidebar
-        // (y = bar + 228..268, center bar + 248) to open the 600x292 Hero Device Detail page.
+        // Click the first device (first item of the device section) in the 240px UU sidebar
+        // (y = bar + 52..92, center bar + 72) to open the Hero Device Detail page.
         const float bar = window->get_custom_titlebar() ? 48.0f : 40.0f;
-        const slint::LogicalPosition first_device({120.0f, bar + 248.0f});
+        const slint::LogicalPosition first_device({120.0f, bar + 72.0f});
         window->window().dispatch_pointer_move_event(first_device);
         window->window().dispatch_pointer_press_event(first_device, slint::PointerEventButton::Left);
         window->window().dispatch_pointer_release_event(first_device, slint::PointerEventButton::Left);
@@ -895,8 +895,9 @@ bool VerifyWorkbenchActions() {
   if (window->get_settings_tab() != 0) return false;
   window->set_gallery_settings_error("");
   window->set_settings_open(false);
-  // DeskHub quick-launch item in 240px left sidebar (Section 1 item 2 at x=120, y=154).
-  click(120.0f, 154.0f);
+  // DeskHub item in 240px left sidebar: Section 2 ("远程桌面") item 2, below the
+  // device section that only holds "全部设备" here (x=120, y=244).
+  click(120.0f, 244.0f);
   if (!gallery_opened) return false;
   crossdesk::ui::RecentConnection device{};
   device.remote_id = "987654321";

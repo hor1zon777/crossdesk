@@ -26,12 +26,14 @@ final class SessionControls extends FrameLayout {
         default void displayResolution(RemoteDisplayResolutions.Mode mode) { }
         void sendFile(); void saveFile(); void secureAttention();
         default void togglePrivacy() { }
+        default void rotate() { }
+        default void pictureInPicture() { }
     }
-    // 底部面板使用的深色调色板（面板、功能块、卡片、文字、警告色）。
-    private static final int PANEL_TOP=0xF2383D46, PANEL_BOTTOM=0xF2262A31, TILE=0xFF4A4E55, CARD=0xFF42464E,
+    // 底部面板使用的深色调色板（面板约 92% 不透明的 #2B2F36、磁贴 #4A4F57、卡片、文字、警告色）。
+    private static final int PANEL_TOP=0xEB30343B, PANEL_BOTTOM=0xEB2B2F36, TILE=0xFF4A4F57, CARD=0xFF474B53,
             P_INK=0xFFF2F4F7, P_SECONDARY=0xFF9AA1AD, P_DIVIDER=0x26FFFFFF, WARNING=0xFFFF8A00,
             P_GREEN=0xFF4CD27A, P_BLUE=0xFF7BA6FF, TOOL_INK=0xFFD9DEE5;
-    private static final int SHEET_MAX_WIDTH_DP=560;
+    private static final int SHEET_MAX_WIDTH_DP=560, TILE_DP=92;
     private final MobileUi ui;
     private final Actions actions;
     private final LinearLayout waiting;
@@ -45,7 +47,7 @@ final class SessionControls extends FrameLayout {
     private boolean mouseVisible = true, pictureInPicture;
     private BoundedScrollView menuScroll;
     private final LinearLayout toolbar;
-    private final ToolButton keyboardTool, mouseTool, videoTool, menuTool;
+    private final ToolButton expandTool, desktopTool, keyboardTool, menuTool;
     private boolean landscape;
     private Boolean appliedLandscape;
     private int toolbarInset;
@@ -84,6 +86,17 @@ final class SessionControls extends FrameLayout {
     private boolean endpointsExpanded;
     private View encryptionLock,encryptionOpen;
     private boolean muted,relative=true,secureAttentionVisible;
+    private String hostPlatform="";
+    // 本次连接累计流量：按每份新的统计报告的收发码率乘以间隔估算；连接时长从控件创建起计。
+    private final long startedAt=android.os.SystemClock.elapsedRealtime();
+    private double trafficBytes;
+    private RemoteNetworkStatistics.Report trafficReport;
+    private long trafficTime;
+    // 操作面板里与隐私屏、安全入口相关的视图；只在对应页面存在时非空。
+    private View privacyTile;
+    private MobileUi.Icon privacyTileIcon;
+    private LinearLayout securityRow;
+    private String networkParent="more";
 
     SessionControls(Context context,MobileUi ui,IntConsumer keyboardInsetChanged,IntConsumer toolbarInsetChanged,Actions actions){
         super(context);this.ui=ui;this.actions=actions;
@@ -92,7 +105,7 @@ final class SessionControls extends FrameLayout {
         keyboard=new RemoteKeyboard(context,ui,actions,()->{requestLayout();positionMouse();});
         addView(keyboard,new LayoutParams(-1,ui.dp(44),Gravity.BOTTOM));
         // 左上角的等宽统计信息，不接收触摸。
-        stats=new TextView(context);stats.setTypeface(Typeface.MONOSPACE);stats.setTextSize(11);stats.setTextColor(0xD9FFFFFF);
+        stats=new TextView(context);stats.setTypeface(Typeface.MONOSPACE);stats.setTextSize(11);stats.setTextColor(0xF2FFFFFF);
         stats.setShadowLayer(ui.dp(2),0,ui.dp(1),0xFF000000);stats.setLineSpacing(0,1.08f);stats.setPadding(ui.dp(16),ui.dp(12),ui.dp(16),0);
         stats.setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
         addView(stats,new LayoutParams(-2,-2,Gravity.TOP|Gravity.START));
@@ -101,11 +114,12 @@ final class SessionControls extends FrameLayout {
         ProgressBar progress=new ProgressBar(context);progress.setIndeterminateTintList(ColorStateList.valueOf(Color.WHITE));waiting.addView(progress,ui.size(28,28));ui.gap(waiting,12);TextView message=ui.text(L10n.tr("等待远端画面…"),14,false);message.setTextColor(Color.WHITE);message.setGravity(Gravity.CENTER);waiting.addView(message);addView(waiting,new LayoutParams(-2,-2,Gravity.CENTER));
         // 底部黑色工具栏：4 个“图标 + 文字”项。
         toolbar=ui.row();toolbar.setBackgroundColor(Color.BLACK);toolbar.setClickable(true);
+        // 与参考界面一致的四个入口：展开所有窗口、显示桌面、键盘、操作面板。
+        expandTool=new ToolButton("windows",L10n.tr("展开所有窗口"),()->{closeMenu();windowShortcut(true);});
+        desktopTool=new ToolButton("desktop_show",L10n.tr("显示桌面"),()->{closeMenu();windowShortcut(false);});
         keyboardTool=new ToolButton("keyboard",L10n.tr("键盘"),()->{closeMenu();toggleKeyboard();});
-        mouseTool=new ToolButton("mouse",L10n.tr("收起鼠标"),this::toggleMouse);
-        videoTool=new ToolButton("sliders",L10n.tr("画面设置"),()->toggleMenu("video"));
-        menuTool=new ToolButton("toggles",L10n.tr("更多操作"),()->toggleMenu("controls"));
-        for(ToolButton tool:new ToolButton[]{keyboardTool,mouseTool,videoTool,menuTool})toolbar.addView(tool,new LinearLayout.LayoutParams(0,-1,1));
+        menuTool=new ToolButton("toggles",L10n.tr("操作"),()->{if(menu!=null)closeMenu();else openMenu("controls");});
+        for(ToolButton tool:new ToolButton[]{expandTool,desktopTool,keyboardTool,menuTool})toolbar.addView(tool,new LinearLayout.LayoutParams(0,-1,1));
         addView(toolbar,new LayoutParams(-1,ui.dp(64),Gravity.BOTTOM));
         closeMenu();
         landscape=context.getResources().getConfiguration().orientation==android.content.res.Configuration.ORIENTATION_LANDSCAPE;
@@ -114,10 +128,28 @@ final class SessionControls extends FrameLayout {
     void setRelative(boolean value){relative=value;renderMouseMode();}
     void setHostPlatform(String platform){
         keyboard.setPlatform(platform);
+        hostPlatform=platform==null?"":platform;
         boolean visible="windows".equals(platform);
         if(secureAttentionVisible==visible)return;
         secureAttentionVisible=visible;
-        if(menu!=null&&menuPage.equals("controls"))openMenu("controls");
+        if(menu!=null&&(menuPage.equals("controls")||menuPage.equals("security")))openMenu(menuPage);
+    }
+    /**
+     * 按被控端平台发送“展开所有窗口”（任务视图）或“显示桌面”快捷键。
+     * Windows：Win+Tab / Win+D；macOS：Ctrl+↑（调度中心）/ F11；Linux：Super+Tab（KDE 为 Super+W 概览）/ Super+D。
+     * 平台未知时按 Windows 处理。
+     */
+    private void windowShortcut(boolean overview){
+        int code;int[] modifiers;
+        if("macos".equals(hostPlatform)){
+            if(overview){code=38;modifiers=new int[]{17};}else{code=122;modifiers=new int[0];}
+        }else if("linux".equals(hostPlatform)){
+            boolean kde="kde".equals(new RemoteShortcuts(getContext()).desktop());
+            code=overview?(kde?87:9):68;modifiers=new int[]{91};
+        }else{
+            code=overview?9:68;modifiers=new int[]{91};
+        }
+        actions.chord(code,modifiers);
     }
     void attachMouseBar(FrameLayout safeArea, int controlsIndex, VirtualMouseBar bar) {
         mouseBar=bar;
@@ -134,11 +166,10 @@ final class SessionControls extends FrameLayout {
     }
     private void toggleMouse(){cancelMouseInput();mouseVisible=!mouseVisible;positionMouse();renderMouseToggle();}
     private void renderMouseToggle(){
-        mouseTool.set("mouse",mouseVisible?L10n.tr("收起鼠标"):L10n.tr("虚拟鼠标"));
         if(mouseRow!=null)mouseRow.render(mouseVisible);
     }
     private void renderMouseMode(){
-        if(mouseSegment!=null)mouseSegment.setSelection(relative?0:1);
+        if(mouseSegment!=null)mouseSegment.setSelection(relative?1:0);
     }
     private void positionMouse(){
         if(mouseBar==null)return;
@@ -159,11 +190,26 @@ final class SessionControls extends FrameLayout {
     private void renderSound(){
         if(soundTile==null)return;
         soundIcon.setName(muted?"audio_off":"audio");soundCaption.setText(muted?L10n.tr("静音"):L10n.tr("声音"));
-        soundTile.setBackground(ui.background(muted?TILE:BLUE,16));soundTile.setContentDescription(soundCaption.getText());
+        soundTile.setBackground(ui.background(muted?TILE:BLUE,14));soundTile.setContentDescription(soundCaption.getText());
     }
     void videoSize(int width,int height){waiting.setVisibility(GONE);positionMouse();}
     void resetVideoStatistics(){statistics(new RemoteNetworkStatistics.Snapshot(network.report,0,0,0,Double.NaN,network.rtt,network.remoteEncoder,network.localDecoder));}
-    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;renderStats();renderInfo();renderNetwork();}
+    void statistics(RemoteNetworkStatistics.Snapshot value){network=value;accumulateTraffic(value);renderStats();renderInfo();renderNetwork();}
+    private void accumulateTraffic(RemoteNetworkStatistics.Snapshot value){
+        RemoteNetworkStatistics.Report report=value.report;
+        // 同一份报告会被多次采样；只在出现新报告时累计一次。
+        if(report==null||report==trafficReport)return;
+        long now=android.os.SystemClock.elapsedRealtime();
+        RemoteNetworkStatistics.Traffic total=report.traffic[3];
+        if(trafficReport!=null&&total!=null&&total.inbound>=0&&total.outbound>=0)
+            trafficBytes+=(total.inbound+total.outbound)/8.0*Math.min(now-trafficTime,5000)/1000.0;
+        trafficReport=report;trafficTime=now;
+    }
+    private String trafficText(){
+        double kb=trafficBytes/1024,mb=kb/1024,gb=mb/1024;
+        java.util.Locale root=java.util.Locale.ROOT;
+        return trafficBytes<1024?String.format(root,"%.0f B",trafficBytes):kb<1024?String.format(root,"%.1f KB",kb):mb<1024?String.format(root,"%.1f MB",mb):String.format(root,"%.2f GB",gb);
+    }
     void videoSettings(RemoteVideoSettings value){settings=value;renderVideoSettings();}
     void displayResolutions(RemoteDisplayResolutions value,int display){resolutions=value;resolutionDisplay=display;renderResolutions();}
     void privacyScreen(RemotePrivacyScreen value){privacy=value;renderPrivacy();}
@@ -179,8 +225,10 @@ final class SessionControls extends FrameLayout {
         String mode=network.mode(),fps=network.fps+" fps",rate=RemoteNetworkStatistics.bitrate(total==null?-1:total.inbound),
                 rtt=RemoteNetworkStatistics.latency(network.rtt),frame=L10n.tr("画面延时")+" "+RemoteNetworkStatistics.latency(network.latency),
                 loss=L10n.tr("丢包率")+" "+RemoteNetworkStatistics.loss(total==null?Double.NaN:total.loss);
-        stats.setText(landscape?mode+" · "+fps+" · "+rate+"\n"+rtt+" · "+frame+" · "+loss
-                :mode+"\n"+fps+"\n"+rate+"\n"+rtt+"\n"+frame+"\n"+loss+"\n"+network.resolution());
+        long seconds=Math.max(0,(android.os.SystemClock.elapsedRealtime()-startedAt)/1000);
+        String time=String.format(java.util.Locale.ROOT,"%02d:%02d:%02d",seconds/3600,seconds/60%60,seconds%60);
+        stats.setText(landscape?time+" · "+mode+" · "+fps+" · "+rate+"\n"+rtt+" · "+frame+" · "+loss
+                :time+"\n"+mode+"\n"+fps+"\n"+rate+"\n"+rtt+"\n"+frame+"\n"+loss+"\n"+network.resolution());
     }
     /** 顶部深色半透明胶囊提示，带细描边和关闭按钮，几秒后自动消失。 */
     void notice(String text){
@@ -213,7 +261,7 @@ final class SessionControls extends FrameLayout {
             super(SessionControls.this.getContext());this.title=title;
             setGravity(Gravity.CENTER);
             icon=ui.icon(iconName,TOOL_INK);addView(icon);
-            label=ui.text(title,11,false);label.setTextColor(TOOL_INK);label.setSingleLine();label.setGravity(Gravity.CENTER);
+            label=ui.text(title,12,false);label.setTextColor(TOOL_INK);label.setSingleLine();label.setGravity(Gravity.CENTER);
             label.setAutoSizeTextTypeUniformWithConfiguration(8,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
             addView(label);
             setClickable(true);setFocusable(true);setContentDescription(title);setOnClickListener(v->click.run());
@@ -224,7 +272,7 @@ final class SessionControls extends FrameLayout {
         void compact(boolean horizontal){
             setOrientation(horizontal?HORIZONTAL:VERTICAL);
             LinearLayout.LayoutParams iconSize=ui.size(horizontal?22:24,horizontal?22:24);icon.setLayoutParams(iconSize);
-            LinearLayout.LayoutParams labelSize=new LinearLayout.LayoutParams(horizontal?ui.dp(72):-1,-2);
+            LinearLayout.LayoutParams labelSize=new LinearLayout.LayoutParams(horizontal?ui.dp(92):-1,-2);
             if(horizontal)labelSize.setMarginStart(ui.dp(6));else labelSize.topMargin=ui.dp(4);
             label.setLayoutParams(labelSize);
         }
@@ -246,14 +294,11 @@ final class SessionControls extends FrameLayout {
         if(height!=toolbarInset){toolbarInset=height;toolbarInsetChanged.accept(height);requestLayout();}
     }
     private void renderTools(){
-        menuTool.setActive(menu!=null&&menuPage.equals("controls"));videoTool.setActive(menu!=null&&menuPage.equals("video"));
+        menuTool.setActive(menu!=null);
         menuTool.setContentDescription(menu==null?L10n.tr("展开远程控制菜单"):L10n.tr("收起远程控制菜单"));
     }
 
     // ---- “更多操作”底部面板 ----
-    private void toggleMenu(String page){
-        if(menu!=null&&menuPage.equals(page))closeMenu();else openMenu(page);
-    }
     private void closeMenu(){
         if(resolutionDialog!=null){resolutionDialog.dismiss();resolutionDialog=null;}
         resolutionButton=resolutionFeedback=null;
@@ -261,7 +306,7 @@ final class SessionControls extends FrameLayout {
         if(shield!=null){removeView(shield);shield=null;}
         videoFeedback=transferLabel=saveFileButton=null;
         privacyFeedback=null;privacyWarning=null;privacyRow=null;mouseRow=null;mouseSegment=null;
-        soundTile=null;soundIcon=null;soundCaption=null;infoValue=null;
+        soundTile=null;soundIcon=null;soundCaption=null;infoValue=null;privacyTile=null;privacyTileIcon=null;securityRow=null;
         trafficCells=null;trafficRows=null;networkDetails=null;encryptionLock=encryptionOpen=null;settingRows.clear();
         renderTools();
     }
@@ -293,7 +338,7 @@ final class SessionControls extends FrameLayout {
         shield.setOnClickListener(v->closeMenu());
         LayoutParams shieldParams=new LayoutParams(-1,-1);shieldParams.bottomMargin=toolbarInset;addView(shield,shieldParams);
         menu=ui.column();
-        float corner=ui.dp(22);
+        float corner=ui.dp(26);
         GradientDrawable sheet=new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,new int[]{PANEL_TOP,PANEL_BOTTOM});
         sheet.setCornerRadii(new float[]{corner,corner,corner,corner,0,0,0,0});menu.setBackground(sheet);
         menu.setClickable(true);
@@ -306,9 +351,9 @@ final class SessionControls extends FrameLayout {
         }else{
             LinearLayout header=ui.row();header.setPadding(ui.dp(8),ui.dp(4),ui.dp(16),0);
             FrameLayout back=new FrameLayout(getContext());back.setContentDescription(L10n.tr("返回控制栏"));back.setClickable(true);back.setFocusable(true);
-            back.addView(ui.icon("back",P_INK),new FrameLayout.LayoutParams(ui.dp(22),ui.dp(22),Gravity.CENTER));back.setOnClickListener(v->openMenu("controls"));
+            back.addView(ui.icon("back",P_INK),new FrameLayout.LayoutParams(ui.dp(22),ui.dp(22),Gravity.CENTER));back.setOnClickListener(v->openMenu(parentPage(page)));
             header.addView(back,ui.size(44,44));
-            TextView title=ui.text(page.equals("video")?L10n.tr("画面设置"):L10n.tr("网络状态"),17,true);title.setTextColor(P_INK);
+            TextView title=ui.text(pageTitle(page),17,true);title.setTextColor(P_INK);
             header.addView(title,new LinearLayout.LayoutParams(0,-2,1));menu.addView(header);
         }
         BoundedScrollView scroll=new BoundedScrollView(getContext());menuScroll=scroll;
@@ -318,91 +363,167 @@ final class SessionControls extends FrameLayout {
             // Reserve the scrollbar's width plus a gap before right-aligned statistics.
             scroll.setScrollBarStyle(View.SCROLLBARS_OUTSIDE_INSET);body.setPadding(ui.dp(16),ui.dp(8),ui.dp(22),ui.dp(18));
         }
-        if(page.equals("controls")){
-            controlsPage(body);
-        }else if(page.equals("network")){
-            networkPage(body);
-        }else{
-            videoFeedback=label("",12,P_SECONDARY);videoFeedback.setPadding(0,0,0,ui.dp(9));body.addView(videoFeedback);
-            TextView resolutionTitle=label(L10n.tr("被控端分辨率"),13,P_SECONDARY);body.addView(resolutionTitle);ui.gap(body,6);
-            resolutionButton=ui.action("",P_INK,this::chooseResolution);resolutionButton.setTextSize(14);resolutionButton.setBackground(ui.background(TILE,12));body.addView(resolutionButton,ui.size(-1,44));
-            resolutionFeedback=label("",12,P_SECONDARY);resolutionFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(resolutionFeedback);ui.gap(body,14);renderResolutions();
-            settingRows.add(new SettingRow(body,0,L10n.tr("画面质量"),new String[]{L10n.tr("低"),L10n.tr("中"),L10n.tr("高")},new int[]{0,1,2}));ui.gap(body,14);
-            settingRows.add(new SettingRow(body,1,L10n.tr("画面采集帧率"),new String[]{"30 fps","60 fps"},new int[]{30,60}));ui.gap(body,14);
-            settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
+        switch(page){
+            case "controls":controlsPage(body);break;
+            case "network":networkPage(body);break;
+            case "video":videoPage(body);break;
+            case "screen":screenPage(body);break;
+            case "peripheral":peripheralPage(body);break;
+            case "security":securityPage(body);break;
+            case "tools":toolsPage(body);break;
+            default:morePage(body);
         }
         addView(menu,new LayoutParams(-1,-2,Gravity.BOTTOM|Gravity.CENTER_HORIZONTAL));
         // 横竖屏切换或内容变化后重新量取，并把提示条保持在面板之上。
         if(notice!=null)notice.bringToFront();
         renderTools();
     }
+    private static String pageTitle(String page){
+        switch(page){
+            case "video":return L10n.tr("画质");
+            case "screen":return L10n.tr("屏幕");
+            case "peripheral":return L10n.tr("外设");
+            case "security":return L10n.tr("安全");
+            case "tools":return L10n.tr("工具");
+            case "more":return L10n.tr("更多");
+            default:return L10n.tr("网络状态");
+        }
+    }
+    /** 二级页面左上角“返回”的去向：网络状态可从顶部流量行或“更多”进入，其余回到操作面板首页。 */
+    private String parentPage(String page){return page.equals("network")?networkParent:"controls";}
     private void controlsPage(LinearLayout body){
-        // 1. 顶部信息行：左侧图标 + 文字，右侧数值（连接方式与延时），点按进入网络状态。
+        // 1. 顶部信息行：流量图标 + 「本次连接已使用数据流量」，右侧为累计数值；点按进入网络状态。
         LinearLayout info=ui.row();info.setMinimumHeight(ui.dp(44));info.setClickable(true);info.setFocusable(true);
-        info.setContentDescription(L10n.tr("网络状态"));info.setOnClickListener(v->openMenu("network"));
+        info.setOnClickListener(v->{networkParent="controls";openMenu("network");});
         info.addView(ui.icon("traffic",P_SECONDARY),ui.size(22,22));
-        TextView infoLabel=label(L10n.tr("网络状态"),15,P_SECONDARY);LinearLayout.LayoutParams infoLabelSize=new LinearLayout.LayoutParams(0,-2,1);infoLabelSize.setMarginStart(ui.dp(10));info.addView(infoLabel,infoLabelSize);
-        infoValue=label("",15,P_SECONDARY);infoValue.setSingleLine();infoValue.setEllipsize(android.text.TextUtils.TruncateAt.END);infoValue.setFontFeatureSettings("tnum");info.addView(infoValue);
+        TextView infoLabel=label(L10n.tr("本次连接已使用数据流量"),15,P_SECONDARY);infoLabel.setSingleLine();infoLabel.setEllipsize(android.text.TextUtils.TruncateAt.END);
+        LinearLayout.LayoutParams infoLabelSize=new LinearLayout.LayoutParams(0,-2,1);infoLabelSize.setMarginStart(ui.dp(10));info.addView(infoLabel,infoLabelSize);
+        infoValue=label("",15,P_SECONDARY);infoValue.setSingleLine();infoValue.setFontFeatureSettings("tnum");infoValue.setPadding(ui.dp(8),0,0,0);info.addView(infoValue);
         body.addView(info);renderInfo();
-        // 2. 隐私屏需要关注时显示橙色警告行。
-        LinearLayout warning=ui.row();warning.setMinimumHeight(ui.dp(40));privacyWarning=warning;warning.setVisibility(GONE);
-        warning.addView(ui.icon("shield",WARNING),ui.size(22,22));
-        privacyFeedback=label("",15,WARNING);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
-        LinearLayout.LayoutParams warningSize=new LinearLayout.LayoutParams(0,-2,1);warningSize.setMarginStart(ui.dp(10));warning.addView(privacyFeedback,warningSize);
-        body.addView(warning);
-        // 3. 横向可滚动的方形功能块。
+        // 2. 隐私/安全状态需要关注时显示橙色提示行，点按进入“安全”页。
+        privacyWarningRow(body,true);
+        // 3. 横向可滚动的方形功能磁贴（92×92）。
         HorizontalScrollView scroller=new HorizontalScrollView(getContext());scroller.setHorizontalScrollBarEnabled(false);scroller.setOverScrollMode(OVER_SCROLL_NEVER);
         scroller.setClipToPadding(false);scroller.setPadding(ui.dp(16),0,ui.dp(16),0);
         LinearLayout tiles=ui.row();scroller.addView(tiles);
-        addTile(tiles,"exit",L10n.tr("断开连接"),false,0xFFFF7A70,()->{closeMenu();closeKeyboard();actions.disconnect();});
+        addTile(tiles,"exit",L10n.tr("退出远控"),false,P_INK,()->{closeMenu();closeKeyboard();actions.disconnect();});
+        addTile(tiles,"rotate",L10n.tr("旋转屏幕"),false,P_INK,actions::rotate);
         soundTile=addTile(tiles,"audio",L10n.tr("声音"),!muted,P_INK,actions::mute);
         soundIcon=(MobileUi.Icon)((LinearLayout)soundTile).getChildAt(0);soundCaption=(TextView)((LinearLayout)soundTile).getChildAt(2);renderSound();
+        if(privacy.desktopAvailable){
+            privacyTile=addTile(tiles,"eye",L10n.tr("隐私屏"),false,P_INK,actions::togglePrivacy);
+            privacyTileIcon=(MobileUi.Icon)((LinearLayout)privacyTile).getChildAt(0);
+        }
+        addTile(tiles,"pip",L10n.tr("小窗"),false,P_INK,()->{closeMenu();actions.pictureInPicture();});
         addTile(tiles,"folder",L10n.tr("发送文件"),false,P_INK,actions::sendFile);
         addTile(tiles,"clipboard",L10n.tr("剪贴板"),false,P_INK,actions::clipboard);
         if(secureAttentionVisible)addTile(tiles,"lock","Ctrl+Alt+Del",false,P_INK,actions::secureAttention);
         LinearLayout.LayoutParams scrollerSize=new LinearLayout.LayoutParams(-1,-2);scrollerSize.setMargins(-ui.dp(16),ui.dp(6),-ui.dp(16),0);body.addView(scroller,scrollerSize);
-        // 4. 鼠标控制：分段控件 + 虚拟鼠标开关，放在同一张圆角卡片里。
-        sectionTitle(body,L10n.tr("鼠标控制"));
-        LinearLayout mouse=card(body);mouse.setPadding(ui.dp(8),ui.dp(8),ui.dp(8),ui.dp(2));
-        mouseSegment=new SegmentedControl(ui,new String[]{L10n.tr("相对位置"),L10n.tr("绝对位置")},relative?0:1,true,true,index->{if((index==0)!=relative)actions.mouse();});
-        mouse.addView(mouseSegment,new LinearLayout.LayoutParams(-1,-2));
-        mouseRow=new SwitchRow("mouse",L10n.tr("虚拟鼠标"),this::toggleMouse);mouseRow.render(mouseVisible);mouse.addView(mouseRow.view,new LinearLayout.LayoutParams(-1,-2));
-        // 5. 隐私屏开关卡片（仅当远端桌面可用时显示）。
-        if(privacy.desktopAvailable){
-            ui.gap(body,12);
-            LinearLayout privacyCard=card(body);
-            privacyRow=new SwitchRow("eye",L10n.tr("隐私屏"),actions::togglePrivacy);privacyCard.addView(privacyRow.view,new LinearLayout.LayoutParams(-1,-2));
-        }
-        // 6. 菜单列表：行 = 图标 + 文字 + 箭头，行间分隔线。
+        // 4. 「操作」小节：分段控件（屏幕触控 / 鼠标指针）+ 虚拟鼠标开关，同一张圆角卡片。
+        sectionTitle(body,L10n.tr("操作"));
+        mouseCard(body);
+        // 5. 分组列表：画质、屏幕、外设、安全、工具、更多；点击进入同风格的二级页面。
         ui.gap(body,12);
         LinearLayout list=card(body);
-        navRow(list,"sliders",L10n.tr("画面设置"),()->openMenu("video"));divider(list,52);
-        navRow(list,"display",L10n.tr("显示器"),actions::display);divider(list,52);
-        navRow(list,"chart",L10n.tr("网络状态"),()->openMenu("network"));
-        // 7. 文件传输状态与保存入口。
+        navRow(list,"image",L10n.tr("画质"),()->openMenu("video"));divider(list,52);
+        navRow(list,"screen",L10n.tr("屏幕"),()->openMenu("screen"));divider(list,52);
+        navRow(list,"usb",L10n.tr("外设"),()->openMenu("peripheral"));divider(list,52);
+        securityRow=navRow(list,"shield",L10n.tr("安全"),()->openMenu("security"));divider(list,52);
+        navRow(list,"cube",L10n.tr("工具"),()->openMenu("tools"));divider(list,52);
+        navRow(list,"grid",L10n.tr("更多"),()->{networkParent="more";openMenu("more");});
+        // 6. 文件传输状态与保存入口。
+        fileStatusViews(body);
+        renderPrivacy();renderMouseToggle();
+    }
+    /** 橙色安全提示行；link 为真时点按进入“安全”页（首页提示语较短，详情在安全页）。 */
+    private void privacyWarningRow(LinearLayout body,boolean link){
+        LinearLayout warning=ui.row();warning.setMinimumHeight(ui.dp(40));privacyWarning=warning;warning.setVisibility(GONE);
+        warning.addView(ui.icon("shield",WARNING),ui.size(22,22));
+        privacyFeedback=label("",15,WARNING);privacyFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);
+        LinearLayout.LayoutParams warningSize=new LinearLayout.LayoutParams(0,-2,1);warningSize.setMarginStart(ui.dp(10));warning.addView(privacyFeedback,warningSize);
+        if(link){warning.setClickable(true);warning.setFocusable(true);warning.setOnClickListener(v->openMenu("security"));}
+        body.addView(warning);
+    }
+    /** 鼠标控制卡片：分段控件（屏幕触控=绝对位置，鼠标指针=相对位置）+ 虚拟鼠标开关。 */
+    private void mouseCard(LinearLayout body){
+        LinearLayout mouse=card(body);mouse.setPadding(ui.dp(8),ui.dp(8),ui.dp(8),ui.dp(2));
+        mouseSegment=new SegmentedControl(ui,new String[]{L10n.tr("屏幕触控"),L10n.tr("鼠标指针")},relative?1:0,true,true,index->{if((index==1)!=relative)actions.mouse();});
+        mouse.addView(mouseSegment,new LinearLayout.LayoutParams(-1,-2));
+        mouseRow=new SwitchRow("mouse",L10n.tr("虚拟鼠标"),this::toggleMouse);mouseRow.render(mouseVisible);mouse.addView(mouseRow.view,new LinearLayout.LayoutParams(-1,-2));
+    }
+    private void fileStatusViews(LinearLayout body){
         ui.gap(body,10);transferLabel=label(transferStatus,12,P_SECONDARY);transferLabel.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(transferLabel);
         saveFileButton=ui.action(L10n.tr("保存收到的文件"),P_BLUE,actions::saveFile);body.addView(saveFileButton);renderFileStatus();
-        renderPrivacy();renderMouseToggle();
+    }
+    /** 画质：被控端分辨率、画面质量、采集帧率、画面偏好。 */
+    private void videoPage(LinearLayout body){
+        videoFeedback=label("",12,P_SECONDARY);videoFeedback.setPadding(0,0,0,ui.dp(9));body.addView(videoFeedback);
+        TextView resolutionTitle=label(L10n.tr("被控端分辨率"),13,P_SECONDARY);body.addView(resolutionTitle);ui.gap(body,6);
+        resolutionButton=ui.action("",P_INK,this::chooseResolution);resolutionButton.setTextSize(14);resolutionButton.setBackground(ui.background(TILE,12));body.addView(resolutionButton,ui.size(-1,44));
+        resolutionFeedback=label("",12,P_SECONDARY);resolutionFeedback.setAccessibilityLiveRegion(ACCESSIBILITY_LIVE_REGION_POLITE);body.addView(resolutionFeedback);ui.gap(body,14);renderResolutions();
+        settingRows.add(new SettingRow(body,0,L10n.tr("画面质量"),new String[]{L10n.tr("低"),L10n.tr("中"),L10n.tr("高")},new int[]{0,1,2}));ui.gap(body,14);
+        settingRows.add(new SettingRow(body,1,L10n.tr("画面采集帧率"),new String[]{"30 fps","60 fps"},new int[]{30,60}));ui.gap(body,14);
+        settingRows.add(new SettingRow(body,2,L10n.tr("画面偏好"),RemoteVideoSettings.preferences(),new int[]{0,1,2}));renderVideoSettings();
+    }
+    /** 屏幕：显示器切换、旋转屏幕、小窗。 */
+    private void screenPage(LinearLayout body){
+        LinearLayout list=card(body);
+        navRow(list,"display",L10n.tr("显示器"),actions::display);divider(list,52);
+        navRow(list,"rotate",L10n.tr("旋转屏幕"),actions::rotate);divider(list,52);
+        navRow(list,"pip",L10n.tr("小窗"),()->{closeMenu();actions.pictureInPicture();});
+    }
+    /** 外设：软键盘、鼠标模式与虚拟鼠标。 */
+    private void peripheralPage(LinearLayout body){
+        LinearLayout list=card(body);
+        navRow(list,"keyboard",L10n.tr("键盘"),()->{closeMenu();toggleKeyboard();});
+        ui.gap(body,12);
+        mouseCard(body);renderMouseToggle();
+    }
+    /** 安全：隐私屏开关（含状态详情）与 Windows 的 Ctrl+Alt+Del。 */
+    private void securityPage(LinearLayout body){
+        privacyWarningRow(body,false);
+        LinearLayout privacyCard=card(body);
+        privacyRow=new SwitchRow("eye",L10n.tr("隐私屏"),actions::togglePrivacy);privacyCard.addView(privacyRow.view,new LinearLayout.LayoutParams(-1,-2));
+        if(secureAttentionVisible){
+            ui.gap(body,12);
+            LinearLayout list=card(body);
+            navRow(list,"lock","Ctrl+Alt+Del",actions::secureAttention);
+        }
+        renderPrivacy();
+    }
+    /** 工具：发送文件、剪贴板同步，以及文件传输状态。 */
+    private void toolsPage(LinearLayout body){
+        LinearLayout list=card(body);
+        navRow(list,"folder",L10n.tr("发送文件"),actions::sendFile);divider(list,52);
+        navRow(list,"clipboard",L10n.tr("剪贴板"),actions::clipboard);
+        fileStatusViews(body);
+    }
+    /** 更多：网络状态详情与退出远控。 */
+    private void morePage(LinearLayout body){
+        LinearLayout list=card(body);
+        navRow(list,"chart",L10n.tr("网络状态"),()->{networkParent="more";openMenu("network");});divider(list,52);
+        navRow(list,"exit",L10n.tr("退出远控"),0xFFFF7A70,()->{closeMenu();closeKeyboard();actions.disconnect();});
     }
     private View addTile(LinearLayout row,String iconName,String text,boolean active,int iconColor,Runnable click){
         LinearLayout tile=ui.column();tile.setGravity(Gravity.CENTER);tile.setPadding(ui.dp(4),0,ui.dp(4),0);
-        tile.setBackground(ui.background(active?BLUE:TILE,16));
-        tile.addView(ui.icon(iconName,iconColor),ui.size(26,26));
+        tile.setBackground(ui.background(active?BLUE:TILE,14));
+        tile.addView(ui.icon(iconName,iconColor),ui.size(28,28));
         tile.addView(new View(getContext()),new LinearLayout.LayoutParams(1,ui.dp(6)));
         TextView caption=label(text,12,P_INK);caption.setGravity(Gravity.CENTER);caption.setMaxLines(2);
         caption.setAutoSizeTextTypeUniformWithConfiguration(9,12,1,android.util.TypedValue.COMPLEX_UNIT_SP);
         tile.addView(caption,new LinearLayout.LayoutParams(-1,-2));
         tile.setContentDescription(text);tile.setClickable(true);tile.setFocusable(true);tile.setOnClickListener(v->click.run());
-        LinearLayout.LayoutParams size=ui.size(76,76);size.setMarginEnd(ui.dp(8));row.addView(tile,size);
+        LinearLayout.LayoutParams size=ui.size(TILE_DP,TILE_DP);size.setMarginEnd(ui.dp(10));row.addView(tile,size);
         return tile;
     }
-    private void navRow(LinearLayout list,String iconName,String text,Runnable click){
-        LinearLayout row=ui.row();row.setPadding(ui.dp(14),0,ui.dp(12),0);row.setMinimumHeight(ui.dp(52));
-        row.addView(ui.icon(iconName,P_INK),ui.size(24,24));
-        TextView title=label(text,16,P_INK);LinearLayout.LayoutParams titleSize=new LinearLayout.LayoutParams(0,-2,1);titleSize.setMarginStart(ui.dp(14));row.addView(title,titleSize);
+    private LinearLayout navRow(LinearLayout list,String iconName,String text,Runnable click){return navRow(list,iconName,text,P_INK,click);}
+    private LinearLayout navRow(LinearLayout list,String iconName,String text,int color,Runnable click){
+        LinearLayout row=ui.row();row.setPadding(ui.dp(14),0,ui.dp(12),0);row.setMinimumHeight(ui.dp(56));
+        row.addView(ui.icon(iconName,color),ui.size(24,24));
+        TextView title=label(text,17,color);LinearLayout.LayoutParams titleSize=new LinearLayout.LayoutParams(0,-2,1);titleSize.setMarginStart(ui.dp(14));row.addView(title,titleSize);
         row.addView(ui.icon("chevron",P_SECONDARY),ui.size(18,18));
         row.setContentDescription(text);row.setClickable(true);row.setFocusable(true);row.setOnClickListener(v->click.run());
-        list.addView(row,new LinearLayout.LayoutParams(-1,-2));
+        list.addView(row,new LinearLayout.LayoutParams(-1,-2));return row;
     }
     /** 深灰卡片里的一行开关：状态由外部的真实状态驱动，点击只发出请求。 */
     private final class SwitchRow {
@@ -427,23 +548,39 @@ final class SessionControls extends FrameLayout {
     }
     private void renderInfo(){
         if(infoValue==null)return;
-        String mode=network.mode(),rtt=RemoteNetworkStatistics.latency(network.rtt);
-        boolean hasMode=!"—".equals(mode),hasRtt=!"—".equals(rtt);
-        infoValue.setText(hasMode&&hasRtt?mode+" · "+rtt:hasMode?mode:hasRtt?rtt:"—");
+        String value=trafficText();infoValue.setText(value);
+        ((View)infoValue.getParent()).setContentDescription(L10n.tr("本次连接已使用数据流量")+"，"+value);
     }
     private void renderPrivacy(){
-        if(menu!=null&&menuPage.equals("controls")&&(privacyRow!=null)!=privacy.desktopAvailable){
+        // 远端桌面可用性变化会增减首页的隐私屏磁贴，需要重建首页。
+        if(menu!=null&&menuPage.equals("controls")&&(privacyTile!=null)!=privacy.desktopAvailable){
             openMenu("controls");return;
         }
         long now=android.os.SystemClock.elapsedRealtime();privacy.tick(now);
-        if(privacyFeedback!=null){String feedback=privacy.feedback(now);privacyFeedback.setText(feedback);privacyWarning.setVisibility(feedback.isEmpty()?GONE:VISIBLE);}
+        String feedback=privacy.feedback(now);boolean warn=!feedback.isEmpty();
+        if(privacyFeedback!=null){
+            // 首页只给出简短提示，安全页显示隐私屏状态详情。
+            privacyFeedback.setText(menuPage.equals("controls")?L10n.tr("隐私安全状态需关注"):feedback);
+            privacyWarning.setVisibility(warn?VISIBLE:GONE);
+        }
+        if(securityRow!=null){
+            ((MobileUi.Icon)securityRow.getChildAt(0)).setColor(warn?WARNING:P_INK);
+            ((TextView)securityRow.getChildAt(1)).setTextColor(warn?WARNING:P_INK);
+        }
+        boolean enabled=privacy.enabled(now),can=privacy.canToggle(now);
+        String action=privacy.active()?L10n.tr("关闭隐私屏"):L10n.tr("开启隐私屏");
+        if(privacyTile!=null){
+            privacyTileIcon.setName(enabled?"eye_off":"eye");
+            privacyTile.setBackground(ui.background(enabled?BLUE:TILE,14));
+            privacyTile.setEnabled(can);privacyTile.setAlpha(can?1f:.45f);
+            privacyTile.setContentDescription(action+"，"+privacy.status(now));
+        }
         if(privacyRow==null)return;
-        boolean enabled=privacy.enabled(now);String action=privacy.active()?L10n.tr("关闭隐私屏"):L10n.tr("开启隐私屏");
         privacyRow.icon.setName(enabled?"eye_off":"eye");
         privacyRow.title.setText(privacy.buttonTitle(now));
         privacyRow.render(enabled);
         privacyRow.view.setContentDescription(action+"，"+privacy.status(now));
-        privacyRow.view.setEnabled(privacy.canToggle(now));privacyRow.view.setAlpha(privacyRow.view.isEnabled()?1f:.45f);
+        privacyRow.view.setEnabled(can);privacyRow.view.setAlpha(can?1f:.45f);
     }
     private final class SettingRow {
         final int field;final int[] values;final SegmentedControl group;

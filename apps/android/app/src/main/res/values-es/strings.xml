@@ -459,4 +459,19 @@
     <string name="text_ef611c008f803d1d" formatted="false">"Dispositivos en línea"</string>
     <string name="text_e14b0dad1dc7c875" formatted="false">"Dispositivos sin conexión"</string>
     <string name="text_7c01cf03f9e253b0" formatted="false">"Dispositivos por IP directa"</string>
+    <string name="text_58d6d3a2ec4b6b4b" formatted="false">"Todas las ventanas"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"Salir de la sesión"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"Girar pantalla"</string>
+    <string name="text_9859161216f66e3d" formatted="false">"Ventana flotante"</string>
+    <string name="text_f9668f59abb58334" formatted="false">"Datos usados en esta conexión"</string>
+    <string name="text_15272ea346d86b8d" formatted="false">"Revisa la privacidad y la seguridad"</string>
+    <string name="text_77ccdb7ba817da96" formatted="false">"Calidad de imagen"</string>
+    <string name="text_04d4aba0ab5fccc8" formatted="false">"Pantalla"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"Periféricos"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"Seguridad"</string>
+    <string name="text_5ca6730d44152201" formatted="false">"Herramientas"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"Más"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"Pantalla táctil"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"Puntero del ratón"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Controles"</string>
 </resources>

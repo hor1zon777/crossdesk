@@ -502,8 +502,10 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         FrameLayout preview=new FrameLayout(this);
         int[] colors=platform.equals("windows")?new int[]{0xFF1459C9,0xFF5AB4FF}:platform.equals("macos")?new int[]{0xFF5B3FC4,0xFFB08CFF}:platform.equals("linux")?new int[]{0xFFC95F17,0xFFFFB067}:new int[]{0xFF566377,0xFF9FABBD};
         preview.setBackground(new GradientDrawable(GradientDrawable.Orientation.TL_BR,colors));
+        // 离线设备的缩略图变淡（只淡化底图与图片，不影响右下角“更多”按钮），与在线设备区分。
+        if(!available)preview.getBackground().setAlpha(140);
         TextView label=text(platform.equals("windows")?"Windows":platform.equals("macos")?"macOS":platform.equals("linux")?"Linux":L10n.tr("远程电脑"),13,true);label.setGravity(Gravity.CENTER);label.setTextColor(0xE6FFFFFF);preview.addView(label,new FrameLayout.LayoutParams(-1,-1));card.addView(preview,new LinearLayout.LayoutParams(0,-1,.36f));
-        ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setVisibility(View.GONE);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);preview.addView(image,new FrameLayout.LayoutParams(-1,-1));
+        ImageView image=new ImageView(this);image.setScaleType(ImageView.ScaleType.CENTER_CROP);image.setVisibility(View.GONE);image.setImportantForAccessibility(View.IMPORTANT_FOR_ACCESSIBILITY_NO);if(!available)image.setAlpha(.55f);preview.addView(image,new FrameLayout.LayoutParams(-1,-1));
         String server=serverKey();Runnable load=()->{if(!image.isAttachedToWindow())return;Object binding=new Object();image.setTag(binding);image.setImageDrawable(null);image.setVisibility(View.GONE);label.setVisibility(View.VISIBLE);
             previews.load(server,id,bitmap->{if(image.getTag()!=binding||!image.isAttachedToWindow()){if(bitmap!=null)bitmap.recycle();return;}if(bitmap!=null){image.setImageBitmap(bitmap);image.setVisibility(View.VISIBLE);label.setVisibility(View.GONE);}});};previewCards.add(load);image.addOnAttachStateChangeListener(new View.OnAttachStateChangeListener(){public void onViewAttachedToWindow(View view){load.run();}public void onViewDetachedFromWindow(View view){image.setTag(null);}});if(image.isAttachedToWindow())load.run();
         Runnable actions=()->showRecentActions(server,item);
@@ -528,14 +530,14 @@ public final class MainActivity extends Activity implements NativeSession.Listen
         String title=RecentConnections.displayName(item);
         int nameColor=available?INK:0xFF9AA3B2,detailColor=available?SECONDARY:0xFFB1B8C4;
         LinearLayout info=column();info.setGravity(Gravity.CENTER_VERTICAL);info.setPadding(dp(14),dp(6),dp(4),dp(6));
-        TextView name=text(title,17,false);name.setTextColor(nameColor);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);info.addView(name);
+        TextView name=text(title,18,false);name.setTextColor(nameColor);name.setSingleLine();name.setEllipsize(TextUtils.TruncateAt.END);info.addView(name);
         Set<String> groups=RecentConnections.groups(item);
         if(!groups.isEmpty()){
             TextView groupNames=text(TextUtils.join(" · ",groups),11,false);groupNames.setTextColor(detailColor);
             groupNames.setSingleLine();groupNames.setEllipsize(TextUtils.TruncateAt.END);groupNames.setPadding(0,dp(2),0,0);info.addView(groupNames);
         }
         LinearLayout details=row();details.setPadding(0,dp(6),0,0);
-        details.addView(new MobileUi.PlatformBadge(this,platform,available),ui.size(20,20));
+        details.addView(new MobileUi.PlatformBadge(this,platform,available),ui.size(22,22));
         TextView detail=text(direct ? id : "ID "+id,11,false);detail.setTypeface(Typeface.create("sans-serif",Typeface.NORMAL));detail.setTextColor(detailColor);detail.setSingleLine();detail.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams detailParams=new LinearLayout.LayoutParams(0,-2,1);detailParams.setMarginStart(dp(8));details.addView(detail,detailParams);
         if(item.optBoolean("remember")){View key=ui.icon("key",detailColor);key.setContentDescription(L10n.tr("已保存密码"));LinearLayout.LayoutParams keySize=ui.size(12,12);keySize.setMarginStart(dp(4));details.addView(key,keySize);}
@@ -707,6 +709,11 @@ public final class MainActivity extends Activity implements NativeSession.Listen
             public void disconnect(){confirmDisconnect();}public void display(){selectDisplay();}public void clipboard(){MainActivity.this.clipboard();}
             public void sendFile(){chooseFile();}public void saveFile(){saveReceivedFile();}public void secureAttention(){MainActivity.this.secureAttention();}
             public void togglePrivacy(){if(ready&&session!=null)session.togglePrivacy();}
+            public void rotate(){remoteOrientation.rotate(!isTablet()&&!isInMultiWindowMode());}
+            public void pictureInPicture(){
+                if(!supportsPictureInPicture()){toast(L10n.tr("设备不支持"));return;}
+                enterRemotePictureInPicture();
+            }
             public void key(int code){tapKey(code);}
             public boolean textEdit(int count,String value){return sendTextEdit(count,value);}
             public void chord(int code,int[] modifiers){if(ready&&session!=null)session.chord(code,modifiers);}public void shortcut(int code){MainActivity.this.shortcut(code);}public void text(String value){sendText(value);}

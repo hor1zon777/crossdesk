@@ -2,7 +2,7 @@ import { tr, currentLanguage } from '../mobile/Localization';
 import { common } from '@kit.AbilityKit';
 import { MobileController, MobileState, RemoteDisplay } from '../mobile/MobileController';
 import { MobileRemoteView } from '../mobile/MobileRemoteView';
-import { MobileTheme, MobileSegment, MobileIcon, MobileIconButton, MobilePrimaryButton } from '../mobile/MobileWidgets';
+import { MobileTheme, MobileSegment, MobileIcon, MobileIconButton, MobilePrimaryButton, MobileTabBar, PlatformBadge } from '../mobile/MobileWidgets';
 import { RecentDevice } from '../mobile/MobileStore';
 import { AnnouncementItem } from '../mobile/AnnouncementInbox';
 import { AccountDevice } from '../mobile/AccountState';
@@ -21,6 +21,10 @@ struct Mobile {
   @State private viewWidth: number = 400;
   @State private viewHeight: number = 720;
   @State private idFocused: boolean = false;
+  // 首页底部 TabBar：0 最近连接、1 远程桌面、2 我的。
+  @State private homeTab: number = 0;
+  // 已折叠的设备分组（online / direct / offline）。
+  @State private collapsedGroups: string[] = [];
   @State private serverExpanded: boolean = false;
   @State private customServer: boolean = false;
   @State private previewToggle: boolean = false;
@@ -53,6 +57,7 @@ struct Mobile {
     this.getUIContext().setKeyboardAvoidMode(KeyboardAvoidMode.RESIZE);
     const context = this.getUIContext().getHostContext() as common.UIAbilityContext;
     this.controller = new MobileController(context); this.state = this.controller.state;
+    if (this.state.recent.length === 0) this.homeTab = 1;
     try {
       const decoder = util.TextDecoder.create('utf-8');
       this.privacyText = decoder.decodeWithStream(context.resourceManager.getRawFileContentSync('PRIVACY.md'));
@@ -64,7 +69,10 @@ struct Mobile {
     if (this.state.modal === 'connecting') { this.controller?.end(''); return true; }
     if (this.state.modal) { if (this.state.modal !== 'consent') this.dismissModal(); return true; }
     if (this.state.ready) { this.state.modal = 'disconnect'; return true; }
-    if (this.state.page === 'home') return false;
+    if (this.state.page === 'home') {
+      if (this.homeTab !== 0 && this.state.recent.length > 0) { this.homeTab = 0; return true; }
+      return false;
+    }
     this.back(); return true;
   }
   private navigate(page: string): void {
@@ -208,7 +216,6 @@ struct Mobile {
   @Builder
   ConnectionCard() {
     Column({ space: 16 }) {
-      Text(tr("远程桌面")).fontSize(20).fontWeight(600).fontColor(MobileTheme.ink).width('100%')
       Row({ space: 10 }) {
         TextInput({ text: this.formatId(this.state.remote), placeholder: tr("设备 ID、IP 或域名") }).type(InputType.Normal)
           .fontSize(20).fontWeight(500).fontColor(MobileTheme.ink).placeholderColor(MobileTheme.secondary)
@@ -286,114 +293,171 @@ struct Mobile {
     else if (this.selectedGroups.includes(group)) this.selectedGroups = this.selectedGroups.filter((name: string) => name !== group);
     else this.selectedGroups = this.selectedGroups.concat(group);
   }
+  private isOnline(device: RecentDevice): boolean {
+    return this.controller?.presence.online(device.id, this.controller?.now() ?? 0) === true;
+  }
+  // IP 直连设备没有在线状态订阅，单独成组；其余按在线状态分组。
+  private cardOffline(device: RecentDevice): boolean { return !device.id.includes(':') && !this.isOnline(device); }
+  private cardStatus(device: RecentDevice): string { return device.id.includes(':') ? 'IP' : this.isOnline(device) ? tr("在线") : tr("离线"); }
+  private cardSubtitle(device: RecentDevice): string {
+    const id = device.id.includes(':') ? device.id : `ID ${this.formatId(device.id)}`;
+    return device.groups.length ? `${id} · ${device.groups.join(' · ')}` : id;
+  }
+  // kind：0 在线设备、1 IP 直连设备、2 离线设备；组内顺序沿用 state.recent（在线优先）。
+  private groupedRecent(kind: number): RecentDevice[] {
+    return this.visibleRecent().filter((d: RecentDevice) => kind === 1 ? d.id.includes(':') : !d.id.includes(':') && this.isOnline(d) === (kind === 0));
+  }
+  private toggleCollapsed(key: string): void {
+    this.collapsedGroups = this.collapsedGroups.includes(key) ?
+      this.collapsedGroups.filter((name: string) => name !== key) : this.collapsedGroups.concat(key);
+  }
+  private homeTitle(): string { return this.homeTab === 0 ? tr("最近连接") : this.homeTab === 1 ? tr("远程桌面") : tr("我的"); }
+  // 设备卡片：左侧缩略图（叠加状态胶囊），右侧名称 + 平台图标，最右 chevron。
   @Builder
   RecentCard(device: RecentDevice) {
-    Column() {
-      Stack({ alignContent: Alignment.TopEnd }) {
-        Text(device.platform === 'windows' ? 'Windows' : device.platform === 'macos' ? 'macOS' : device.platform === 'linux' ? 'Linux' : tr("远程电脑"))
-          .fontSize(19).fontWeight(600).fontColor(Color.White).width('100%').height('100%').textAlign(TextAlign.Center)
-        if (this.state.previews && device.preview) { Image(`file://${device.preview}`).objectFit(ImageFit.Cover).width('100%').height('100%') }
-        Button({ type: ButtonType.Normal }) {
-          Row({ space: 2 }) {
-            ForEach([0, 1, 2], () => {
-              Circle().width(2.5).height(2.5).fill($r('sys.color.font_primary'))
-            })
-          }.width(26).height(17).justifyContent(FlexAlign.Center)
-            .backgroundColor($r('sys.color.background_secondary'))
-            .border({ width: 0.75, radius: 9, color: $r('sys.color.comp_divider') })
-        }.width(44).height(44).padding(0).backgroundColor(Color.Transparent)
-          .accessibilityText(tr("更多操作")).onClick(() => this.recentActions(device.id))
-      }.aspectRatio(16 / 9).width('100%').backgroundColor(device.platform === 'windows' ? '#316AB7' : device.platform === 'macos' ? '#8057B9' : device.platform === 'linux' ? '#AE642B' : '#677587')
-      Column({ space: 4 }) {
-        Text(device.alias || device.name || device.id).fontSize(12).fontWeight(600).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
-        if (device.groups.length) {
-          Text(device.groups.join(' · ')).fontSize(10).fontColor(MobileTheme.secondary).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+    Row() {
+      Stack({ alignContent: Alignment.TopStart }) {
+        Stack() {
+          Column() {}.width('100%').height('100%').linearGradient({ angle: 150, colors: [['#62B8FF', 0], ['#2F6BF0', 1]] })
+          MobileIcon({ name: device.platform === 'windows' ? 'win_logo' : 'display', iconExtent: 46, color: '#FFFFFF' }).opacity(0.35)
+          if (this.state.previews && device.preview) { Image(`file://${device.preview}`).objectFit(ImageFit.Cover).width('100%').height('100%') }
+        }.width('100%').height('100%')
+        if (!this.cardOffline(device)) {
+          Row({ space: 4 }) {
+            if (!device.id.includes(':')) { Circle().width(6).height(6).fill(MobileTheme.online) }
+            Text(this.cardStatus(device)).fontSize(11).fontColor('#FFFFFF')
+          }.padding({ left: 8, right: 8 }).height(20).backgroundColor('#8C1F2329').borderRadius(10).margin({ left: 6, top: 6 })
         }
-        Row({ space: 4 }) {
-          Text(device.id.includes(':') ? device.id : `ID ${device.id}`).fontSize(10).fontColor(MobileTheme.secondary).layoutWeight(1)
-          if (device.remember) { MobileIcon({ name: 'key', iconExtent: 11, color: MobileTheme.secondary }).accessibilityText(tr("已保存密码")) }
-          Text(device.id.includes(':') ? 'IP' : this.controller?.presence.online(device.id, this.controller?.now() ?? 0) ? tr("在线") : tr("离线")).fontSize(10)
-            .fontColor(this.controller?.presence.online(device.id, this.controller?.now() ?? 0) ? MobileTheme.green : MobileTheme.secondary)
+      }.width('34%').height('100%').opacity(this.cardOffline(device) ? 0.7 : 1)
+      Column({ space: 8 }) {
+        Text(device.alias || device.name || device.id).fontSize(17).fontColor(this.cardOffline(device) ? MobileTheme.secondary : MobileTheme.ink)
+          .maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis }).width('100%')
+        Row({ space: 8 }) {
+          PlatformBadge({ platform: device.platform, online: !this.cardOffline(device) })
+          Text(this.cardSubtitle(device)).fontSize(12).fontColor(MobileTheme.secondary).maxLines(1)
+            .textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+          if (device.remember) { MobileIcon({ name: 'key', iconExtent: 13, color: MobileTheme.secondary }).accessibilityText(tr("已保存密码")) }
         }.width('100%')
-      }.padding(9).width('100%')
-    }.width('100%').backgroundColor(Color.White).border({ width: 0.5, color: MobileTheme.line }).borderRadius(14).clip(true)
+      }.layoutWeight(1).alignItems(HorizontalAlign.Start).justifyContent(FlexAlign.Center).padding({ left: 14, right: 4 })
+      MobileIcon({ name: 'chevron', iconExtent: 18, color: '#B4BBC7' }).margin({ left: 4, right: 14 })
+    }.width('100%').height(92).backgroundColor(Color.White).borderRadius(18).clip(true).margin({ bottom: 12 })
+      .accessibilityText(`${device.alias || device.name || device.id}, ${this.cardStatus(device)}`)
       .onClick(() => this.controller?.requestConnection(device.id))
       .gesture(LongPressGesture().onAction(() => this.recentActions(device.id)))
   }
+  // 一个可折叠的设备分组：灰色小标题（含数量）+ 箭头，下方是卡片网格。
   @Builder
-  Recent() {
-    Column({ space: 14 }) {
-      Row() {
-        Text(tr("最近连接")).fontSize(20).fontWeight(600).fontColor(MobileTheme.ink).layoutWeight(1)
-        if (this.state.recent.length) {
-          Text(tr("{0} 台设备", [String(this.visibleRecent().length)])).fontSize(12).fontColor(MobileTheme.secondary)
-          Button(this.groupFilterLabel() + ' ▾', { type: ButtonType.Normal })
-            .fontSize(13).fontColor(MobileTheme.blue).backgroundColor(Color.Transparent)
-            .constraintSize({ maxWidth: '40%', minHeight: 44 }).margin({ left: 6 })
-            .accessibilityText(tr("分组") + ' · ' + this.groupFilterLabel())
-            .bindMenu(this.RecentFilterMenu())
-        }
-      }.width('100%')
-      if (this.state.recent.length === 0) {
-        Column() {
-          MobileIcon({ name: 'history', iconExtent: 34, color: '#B6B6BB' })
-          Text(tr("还没有连接记录")).fontSize(17).fontWeight(600).fontColor(MobileTheme.ink).margin({ top: 12, bottom: 8 })
-          Text(tr("成功连接后，这里会显示最近的远程设备。")).fontSize(13).lineHeight(19).fontColor(MobileTheme.secondary).textAlign(TextAlign.Center)
-        }.layoutWeight(1).width('100%').justifyContent(FlexAlign.Center).padding({ left: 6, right: 6 })
-      } else if (!this.visibleRecent().length) {
-        Text(tr("该分组暂无近期连接")).fontSize(14).fontColor(MobileTheme.secondary).layoutWeight(1)
-      } else {
-        Scroll() {
-          GridRow({ columns: { xs: 1, sm: 2, md: 3, lg: 4 }, breakpoints: { value: ['300vp', '564vp', '756vp'], reference: BreakpointsReference.ComponentSize }, gutter: 12 }) {
-            ForEach(this.visibleRecent(), (device: RecentDevice) => { GridCol() { this.RecentCard(device) } },
-              (device: RecentDevice) => JSON.stringify(device) + this.controller?.presence.online(device.id, this.controller?.now() ?? 0))
-          }.width('100%')
-        }.layoutWeight(1).width('100%').align(Alignment.Top).scrollBar(BarState.Off)
+  RecentGroup(key: string, title: string, devices: RecentDevice[]) {
+    if (devices.length > 0) {
+      Row({ space: 6 }) {
+        Text(`${title} ${devices.length}`).fontSize(15).fontColor('#7B8696')
+        MobileIcon({ name: this.collapsedGroups.includes(key) ? 'chevron_down' : 'chevron_up', iconExtent: 18, color: '#7B8696' })
+      }.width('100%').constraintSize({ minHeight: 44 }).padding({ left: 4, right: 4 }).margin({ top: 4 })
+        .accessibilityText(`${title} ${devices.length}`).accessibilitySelected(!this.collapsedGroups.includes(key))
+        .onClick(() => this.toggleCollapsed(key))
+      if (!this.collapsedGroups.includes(key)) {
+        GridRow({ columns: { xs: 1, sm: 1, md: 2, lg: 3 }, breakpoints: { value: ['300vp', '564vp', '756vp'], reference: BreakpointsReference.ComponentSize }, gutter: { x: 12, y: 0 } }) {
+          ForEach(devices, (device: RecentDevice) => { GridCol() { this.RecentCard(device) } },
+            (device: RecentDevice) => JSON.stringify(device) + this.isOnline(device))
+        }.width('100%')
       }
-    }.padding(16).width('100%').height('100%').backgroundColor(Color.White).borderRadius(18).border({ width: 0.5, color: MobileTheme.line })
+    }
+  }
+  @Builder
+  DevicesTab() {
+    Scroll() {
+      Column() {
+        if (this.state.recent.length === 0) {
+          Column() {
+            MobileIcon({ name: 'history', iconExtent: 40, color: '#B0B8C5' })
+            Text(tr("还没有连接记录")).fontSize(17).fontWeight(600).fontColor(MobileTheme.ink).margin({ top: 12, bottom: 8 })
+            Text(tr("成功连接后，这里会显示最近的远程设备。")).fontSize(13).lineHeight(19).fontColor(MobileTheme.secondary).textAlign(TextAlign.Center)
+          }.width('100%').padding({ top: 96, left: 6, right: 6 })
+        } else if (!this.visibleRecent().length) {
+          Text(tr("该分组暂无近期连接")).fontSize(14).fontColor(MobileTheme.secondary).width('100%').textAlign(TextAlign.Center).padding({ top: 48 })
+        } else {
+          this.RecentGroup('online', tr("在线设备"), this.groupedRecent(0))
+          this.RecentGroup('direct', tr("IP 直连设备"), this.groupedRecent(1))
+          this.RecentGroup('offline', tr("离线设备"), this.groupedRecent(2))
+        }
+      }.width('100%').constraintSize({ maxWidth: 1200 }).padding({ left: 20, right: 20, top: 4, bottom: 110 })
+    }.layoutWeight(1).width('100%').align(Alignment.Top).scrollBar(BarState.Off)
+  }
+  @Builder
+  ConnectTab() {
+    Scroll() {
+      Column() { this.ConnectionCard() }.width('100%').constraintSize({ maxWidth: 560 }).padding({ left: 20, right: 20, top: 12, bottom: 110 })
+    }.layoutWeight(1).width('100%').align(Alignment.Top).scrollBar(BarState.Off)
+  }
+  // “我的”页的一行：圆角彩色图标 + 标题 + 右侧说明/角标 + chevron。
+  @Builder
+  HubRow(icon: string, tint: string, title: string, detail: string, badge: string, action: () => void) {
+    Button({ type: ButtonType.Normal, stateEffect: true }) {
+      Row({ space: 12 }) {
+        Stack() { MobileIcon({ name: icon, iconExtent: 20, color: '#FFFFFF' }) }.width(34).height(34).borderRadius(9).backgroundColor(tint)
+        Text(title).fontSize(16).fontColor(MobileTheme.ink).layoutWeight(1).textAlign(TextAlign.Start)
+        if (detail) { Text(detail).fontSize(15).fontColor(MobileTheme.secondary).maxLines(1).constraintSize({ maxWidth: '40%' }).textOverflow({ overflow: TextOverflow.Ellipsis }) }
+        if (badge) {
+          Text(badge).fontSize(11).fontWeight(600).fontColor(Color.White).textAlign(TextAlign.Center)
+            .padding({ left: 5, right: 5 }).constraintSize({ minWidth: 18 }).height(18).backgroundColor(MobileTheme.red).borderRadius(9)
+        }
+        MobileIcon({ name: 'chevron', iconExtent: 16, color: '#B4BBC7' })
+      }.width('100%').constraintSize({ minHeight: 58 }).padding({ left: 14, right: 12, top: 12, bottom: 12 })
+    }.width('100%').padding(0).backgroundColor(Color.White).borderRadius(0).onClick(action)
+      .accessibilityText(`${title} ${detail} ${badge}`)
+  }
+  @Builder
+  MineTab() {
+    Scroll() {
+      Column({ space: 16 }) {
+        Column() {
+          this.HubRow('user', MobileTheme.blue, tr("我的账号"), this.state.accountLoggedIn ? this.state.accountUsername : '', '', () => this.navigate('account'))
+        }.width('100%').backgroundColor(Color.White).borderRadius(18).clip(true)
+        Column() {
+          this.HubRow('envelope', MobileTheme.orange, tr("通知公告"), '', this.state.unread > 99 ? '99+' : this.state.unread > 0 ? `${this.state.unread}` : '',
+            () => this.navigate('announcements'))
+          this.Rule()
+          this.HubRow('settings', '#8A93A3', tr("设置"), '', this.state.update ? '!' : '', () => this.navigate('settings'))
+        }.width('100%').backgroundColor(Color.White).borderRadius(18).clip(true)
+      }.width('100%').constraintSize({ maxWidth: 720 }).padding({ left: 20, right: 20, top: 12, bottom: 110 })
+    }.layoutWeight(1).width('100%').align(Alignment.Top).scrollBar(BarState.Off)
   }
   @Builder
   Home() {
-    Column() {
-      Row({ space: 12 }) {
-        Button({ type: ButtonType.Normal }) {
-          Row({ space: 6 }) {
-            Row() {}.width(6).height(6).borderRadius(3).backgroundColor(this.state.signal === 1 ? MobileTheme.green : MobileTheme.secondary)
-            Text(this.state.signalText).fontSize(12).fontWeight(600).fontColor(this.state.signal === 1 ? MobileTheme.green : MobileTheme.secondary)
+    Stack({ alignContent: Alignment.Bottom }) {
+      Column() {
+        Row({ space: 12 }) {
+          Text(this.homeTitle()).fontSize(30).fontWeight(700).fontColor(MobileTheme.ink).layoutWeight(1)
+            .maxLines(1).minFontSize(20).maxFontSize(30).textOverflow({ overflow: TextOverflow.Ellipsis })
+          if (this.homeTab === 0 && this.state.recent.length > 0) {
+            Button({ type: ButtonType.Normal }) {
+              Row({ space: 8 }) {
+                MobileIcon({ name: 'devices', iconExtent: 20, color: '#2B3340' })
+                Text(this.groupFilterLabel()).fontSize(15).fontColor('#2B3340').maxLines(1).constraintSize({ maxWidth: 120 })
+                  .textOverflow({ overflow: TextOverflow.Ellipsis })
+              }
+            }.height(38).padding({ left: 12, right: 14 }).backgroundColor('#E1E7F0').borderRadius(19)
+              .accessibilityText(tr("分组") + ' · ' + this.groupFilterLabel())
+              .bindMenu(this.RecentFilterMenu())
           }
-        }.padding({ left: 11, right: 11 }).height(34).backgroundColor(Color.White).borderRadius(17).onClick(() => this.controller?.reconnect())
-        Blank()
-        MobileIconButton({ icon: 'user', label: tr("我的账号"), action: () => this.navigate('account') })
-        Stack({ alignContent: Alignment.TopEnd }) {
-          MobileIconButton({ icon: 'envelope', label: tr("通知公告"), action: () => this.navigate('announcements') })
-          if (this.state.unread > 0) {
-            Text(this.state.unread > 99 ? '99+' : `${this.state.unread}`).fontSize(10).fontWeight(600).fontColor(Color.White)
-              .textAlign(TextAlign.Center).padding({ left: 4, right: 4 }).constraintSize({ minWidth: 16 }).height(16)
-              .backgroundColor(MobileTheme.red).borderRadius(8).translate({ x: 5, y: -3 }).hitTestBehavior(HitTestMode.None)
-          }
-        }
-        Stack({ alignContent: Alignment.TopEnd }) {
-          MobileIconButton({ icon: 'settings', label: tr("设置"), action: () => this.navigate('settings') })
-          if (this.state.update) {
-            Text('!').fontSize(10).fontWeight(600).fontColor(Color.White).textAlign(TextAlign.Center).width(16).height(16)
-              .backgroundColor(MobileTheme.red).borderRadius(8).translate({ x: 5, y: -3 }).hitTestBehavior(HitTestMode.None)
-          }
-        }
-      }.padding({ left: 20, right: 20 }).height(56).width('100%').constraintSize({ maxWidth: 1200 })
-      Scroll() {
-        if (this.viewWidth >= 900) {
-          Row({ space: 24 }) {
-            Column() { this.ConnectionCard() }.width(360)
-            Column() { this.Recent() }.layoutWeight(1).height('100%')
-          }.alignItems(VerticalAlign.Top).width('100%').constraintSize({ maxWidth: 1200 })
-            .height(Math.max(360, this.viewHeight - 56)).padding({ left: 20, right: 20, top: 24, bottom: 12 })
-        } else {
-          Column({ space: 20 }) {
-            this.ConnectionCard()
-            Column() { this.Recent() }.layoutWeight(1).width('100%')
-          }.width('100%').height(Math.max(440, this.viewHeight - 56)).padding({ left: 20, right: 20, top: 24, bottom: 12 })
-        }
-      }.layoutWeight(1).width('100%').align(Alignment.Top).scrollBar(BarState.Off)
+        }.padding({ left: 20, right: 20, top: 16, bottom: 4 }).constraintSize({ minHeight: 60 }).width('100%')
+        Row() {
+          Button({ type: ButtonType.Normal }) {
+            Row({ space: 6 }) {
+              Row() {}.width(6).height(6).borderRadius(3).backgroundColor(this.state.signal === 1 ? MobileTheme.online : MobileTheme.secondary)
+              Text(this.state.signalText).fontSize(12).fontWeight(600).fontColor(this.state.signal === 1 ? MobileTheme.green : MobileTheme.secondary)
+            }
+          }.padding({ left: 11, right: 11 }).height(30).backgroundColor(Color.White).borderRadius(15).onClick(() => this.controller?.reconnect())
+        }.padding({ left: 20, right: 20, top: 4, bottom: 6 }).width('100%')
+        if (this.homeTab === 0) { this.DevicesTab() }
+        else if (this.homeTab === 1) { this.ConnectTab() }
+        else { this.MineTab() }
+      }.width('100%').height('100%')
+      // 软键盘弹出（输入设备 ID）时收起悬浮 TabBar，避免遮挡输入框。
+      if (!this.idFocused) {
+        MobileTabBar({ titles: [tr("最近连接"), tr("远程桌面"), tr("我的")], icons: ['devices', 'remote', 'user'], selected: this.homeTab,
+          dot: this.state.unread > 0 || this.state.update !== '' ? 2 : -1, changed: (index: number) => { this.homeTab = index; } }).margin({ bottom: 14 })
+      }
     }.width('100%').height('100%')
   }
   @Builder

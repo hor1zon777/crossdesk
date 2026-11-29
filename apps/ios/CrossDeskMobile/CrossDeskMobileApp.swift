@@ -36,6 +36,21 @@ enum AppOrientation {
         }
     }
 
+    /// 会话页“旋转屏幕”：竖屏切到横屏、横屏切回竖屏（iPad 由系统自由旋转，不处理）。
+    /// 目标方向同时记为本次会话的方向策略，切到后台再回来时 resume() 会沿用它。
+    nonisolated static func toggleRotation() {
+        DispatchQueue.main.async { toggleRotationOnMain() }
+    }
+
+    private static func toggleRotationOnMain() {
+        guard UIDevice.current.userInterfaceIdiom != .pad else { return }
+        let scenes = UIApplication.shared.connectedScenes.compactMap { $0 as? UIWindowScene }
+        guard let scene = scenes.first(where: { $0.activationState == .foregroundActive }) ?? scenes.first else { return }
+        let target: UIInterfaceOrientationMask = scene.interfaceOrientation.isLandscape ? .portrait : .landscape
+        sessionOrientations = target
+        apply(to: target)
+    }
+
     nonisolated static func resume() {
         DispatchQueue.main.async {
             apply(to: sessionOrientations ?? .portrait)

@@ -1015,6 +1015,32 @@ export component StreamWindow inherits Window {
                     padding-right: root.custom-titlebar ? 0px : 8px;
                     spacing: 6px;
 
+                    // 左侧：品牌图标 + 远端设备名（参考样式的会话标题），之后是显示器标签。
+                    HorizontalLayout {
+                        horizontal-stretch: 0;
+                        padding-left: 4px;
+                        padding-right: 4px;
+                        spacing: 8px;
+                        VerticalLayout {
+                            alignment: center;
+                            Image {
+                                width: 18px;
+                                height: 18px;
+                                source: @image-url("../../../resources/linux/crossdesk_128x128.png");
+                                image-fit: contain;
+                                accessible-role: none;
+                            }
+                        }
+                        if root.displays.length > 0: Text {
+                            max-width: 180px;
+                            text: root.session-title;
+                            font-size: 12px;
+                            color: UuTheme.text-heading;
+                            overflow: elide;
+                            vertical-alignment: center;
+                        }
+                    }
+
                     // Left: Browser-style Multi-Display Tab Strip
                     HorizontalLayout {
                         horizontal-stretch: 1;
@@ -1178,14 +1204,12 @@ export component StreamWindow inherits Window {
                             height: 28px;
                             width: max(76px, signal-latency-text.preferred-width + 38px);
                             border-radius: 14px;
+                            // 参考样式：信号图标 + 数值直接放在标题栏上，无胶囊描边。
                             background: root.stats-visible
                                 ? (signal-touch.pressed ? UuTheme.brand-light-pressed : UuTheme.brand-light)
                                 : signal-touch.pressed ? UuTheme.pressed-fill
-                                : signal-touch.has-hover ? UuTheme.surface : #ffffffcc;
-                            border-width: 1px;
-                            border-color: root.stats-visible ? UuTheme.brand
-                                : signal-touch.has-hover ? UuTheme.brand-light-hover : UuTheme.border;
-                            animate background, border-color { duration: 130ms; easing: ease-out-quad; }
+                                : signal-touch.has-hover ? UuTheme.hover-fill : transparent;
+                            animate background { duration: 130ms; easing: ease-out-quad; }
                             accessible-role: button;
                             accessible-label: root.stats-visible ? StreamStrings.hide-stats : StreamStrings.show-stats;
                             accessible-action-default => { root.toggle-stats(); }
@@ -1222,8 +1246,7 @@ export component StreamWindow inherits Window {
                                     text: root.signal-latency-display;
                                     font-family: UuTheme.font-numeric;
                                     font-size: 12px;
-                                    font-weight: 600;
-                                    color: root.stats-visible ? UuTheme.brand-hover-solid : root.signal-accent-color;
+                                    color: root.stats-visible ? UuTheme.brand-hover-solid : UuTheme.text-secondary;
                                     vertical-alignment: center;
                                     animate color { duration: 130ms; easing: ease-out-quad; }
                                     accessible-role: none;

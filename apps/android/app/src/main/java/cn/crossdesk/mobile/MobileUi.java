@@ -189,6 +189,19 @@ final class MobileUi {
                 case "audio_off":path(c,3,9,7,9,12,4,12,20,7,15,3,15,3,9);path(c,16,9,22,15);path(c,22,9,16,15);break;
                 case "shield":path(c,12,2,20,5,20,12,12,22,4,12,4,5,12,2);path(c,13,7,9.5f,13,13.5f,13,11,18);break;
                 case "traffic":c.drawCircle(12,12,10,paint);path(c,9,17,9,8);path(c,6,11,9,8,12,11);path(c,15,7,15,16);path(c,12,13,15,16,18,13);break;
+                // 会话底部工具栏与操作面板使用的图标。
+                case "windows":c.drawRoundRect(3,4,21,20,2.5f,2.5f,paint);path(c,12,4,12,20);path(c,3,12,21,12);break;
+                case "desktop_show":c.drawRoundRect(3,3,21,17,2.5f,2.5f,paint);path(c,12,17,12,21);path(c,8,21,16,21);path(c,7,7.5f,11,7.5f);path(c,7,10.5f,9.5f,10.5f);break;
+                case "rotate":c.drawRoundRect(3,6,13,21,2,2,paint);c.drawArc(10,2,22,14,-100,190,false,paint);path(c,16.2f,11.2f,16,14,13.2f,13.6f);break;
+                case "pip":c.drawRoundRect(3,5,21,19,2.5f,2.5f,paint);paint.setStyle(Paint.Style.FILL);c.drawRoundRect(12,11,18.5f,16,1.5f,1.5f,paint);paint.setStyle(Paint.Style.STROKE);break;
+                case "image":c.drawRoundRect(3,4,21,20,3,3,paint);path(c,5,17,10,11.5f,13.5f,15,15.5f,13,19,17);c.drawCircle(16.5f,8.5f,1.6f,paint);break;
+                case "screen":c.drawRoundRect(3,6,21,18,3,3,paint);break;
+                case "usb":
+                    c.drawCircle(12,20.5f,1.8f,paint);path(c,12,18.7f,12,4);path(c,12,14.5f,7,11.5f,7,9.5f);c.drawCircle(7,8,1.5f,paint);
+                    path(c,12,11.5f,17,8.5f,17,7);c.drawRect(15.5f,4.5f,18.5f,7,paint);path(c,10.2f,5.8f,12,3,13.8f,5.8f,10.2f,5.8f);break;
+                case "cube":path(c,12,3,20,7.5f,20,16.5f,12,21,4,16.5f,4,7.5f,12,3);path(c,4,7.5f,12,12,20,7.5f);path(c,12,12,12,21);break;
+                case "grid":
+                    for(int gx=0;gx<2;gx++)for(int gy=0;gy<2;gy++){float left=4+gx*9.5f,top=4+gy*9.5f;c.drawRoundRect(left,top,left+6.5f,top+6.5f,2,2,paint);}break;
                 default:c.drawCircle(12,12,9,paint);path(c,12,10,12,17);c.drawPoint(12,6,paint);
             }c.restore();
         }

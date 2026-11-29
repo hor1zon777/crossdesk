@@ -204,7 +204,7 @@ private final class VirtualMouseKey: UIView {
     }
 
     private func highlight(_ pressed: Bool) {
-        face.backgroundColor = pressed ? UIColor(red: 46 / 255, green: 122 / 255, blue: 219 / 255, alpha: 1)
+        face.backgroundColor = pressed ? UIColor(red: 0x3A / 255, green: 0x7B / 255, blue: 0xFC / 255, alpha: 1)
             : UIColor(red: 237 / 255, green: 240 / 255, blue: 244 / 255, alpha: 1)
         wheelIcon.strokeColor = pressed ? .white
             : UIColor(red: 48 / 255, green: 54 / 255, blue: 64 / 255, alpha: 0.72)

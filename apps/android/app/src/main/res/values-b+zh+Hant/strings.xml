@@ -459,4 +459,19 @@
     <string name="text_ef611c008f803d1d" formatted="false">"線上裝置"</string>
     <string name="text_e14b0dad1dc7c875" formatted="false">"離線裝置"</string>
     <string name="text_7c01cf03f9e253b0" formatted="false">"IP 直連裝置"</string>
+    <string name="text_58d6d3a2ec4b6b4b" formatted="false">"展開所有視窗"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"退出遠控"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"旋轉螢幕"</string>
+    <string name="text_9859161216f66e3d" formatted="false">"小視窗"</string>
+    <string name="text_f9668f59abb58334" formatted="false">"本次連線已使用資料流量"</string>
+    <string name="text_15272ea346d86b8d" formatted="false">"隱私安全狀態需留意"</string>
+    <string name="text_77ccdb7ba817da96" formatted="false">"畫質"</string>
+    <string name="text_04d4aba0ab5fccc8" formatted="false">"螢幕"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"週邊"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"安全"</string>
+    <string name="text_5ca6730d44152201" formatted="false">"工具"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"更多"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"螢幕觸控"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"滑鼠指標"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"操作"</string>
 </resources>

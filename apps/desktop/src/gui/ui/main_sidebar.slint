@@ -98,8 +98,7 @@ component SidebarSectionHeader inherits Rectangle {
     }
 }
 
-// Collapsible 240px UU Fluent Left Sidebar with device tree, dynamic Controlled/Offline banner,
-// and bottom-pinned Settings entry.
+// 240px 左侧栏：可折叠的设备树与远程桌面入口，底部为轻量服务状态行与固定的“设置”入口。
 export component MainSidebar inherits Rectangle {
     in property <MainPage> active-page: MainPage.remote-assist;
     in property <string> selected-device-id: "";
@@ -118,9 +117,6 @@ export component MainSidebar inherits Rectangle {
     in property <bool> controller-panel-open: false;
     in property <int> announcement-unread: 0;
     in property <bool> update-available: false;
-    // 账号入口：已登录时显示用户名，否则显示“我的账号”。
-    in property <string> account-label;
-    in property <bool> account-logged-in: false;
 
     callback navigate(MainPage);
     callback select-device(string);
@@ -177,7 +173,54 @@ export component MainSidebar inherits Rectangle {
                     spacing: 2px;
                     alignment: start;
 
-                // Section 1: Remote Control / Quick Connect
+                // 分组一：设备（参考样式“我的设备”）——设备逐项列出，末尾为“全部设备”。
+                SidebarSectionHeader {
+                    title: UiStrings.recent-connections;
+                    icon-image: UuIcons.nav-recent;
+                    open <=> root.devices-section-open;
+                }
+
+                Rectangle {
+                    clip: true;
+                    height: root.devices-section-open ? devices-section-items.preferred-height : 0px;
+                    opacity: root.devices-section-open ? 1.0 : 0.0;
+                    animate height { duration: 180ms; easing: ease-out-quad; }
+                    animate opacity { duration: 140ms; easing: ease-out-quad; }
+
+                    devices-section-items := VerticalLayout {
+                        x: 0px;
+                        y: 0px;
+                        width: parent.width;
+                        padding: 0px;
+                        spacing: 2px;
+
+                        for conn in root.recent-connections: UuSidebarItem {
+                            private property <bool> available: conn.lan || conn.online || conn.connected;
+                            label: conn.display-name != "" ? conn.display-name : conn.remote-id;
+                            icon-image: UuIcons.os-icon-20(conn.platform, self.available);
+                            active: root.active-page == MainPage.device-detail && root.selected-device-id == conn.remote-id;
+                            indent: 8px;
+                            dot-leading: true;
+                            online: self.available;
+                            show-online-dot: true;
+                            connected: conn.connected;
+                            clicked => { root.select-device(conn.remote-id); }
+                            double-clicked => { root.connect-device(conn.remote-id); }
+                        }
+
+                        UuSidebarItem {
+                            label: GalleryStrings.texts[57];
+                            indent: 24px;
+                            icon-image: UuIcons.nav-all-devices-fill;
+                            active: root.active-page == MainPage.all-devices;
+                            clicked => { root.navigate(MainPage.all-devices); }
+                        }
+                    }
+                }
+
+                Rectangle { height: 4px; }
+
+                // 分组二：远程桌面（参考样式“远程协助”）——发起连接与桌面墙。
                 SidebarSectionHeader {
                     title: UiStrings.remote-desktop;
                     icon-image: UuIcons.nav-remote-assist;
@@ -213,153 +256,63 @@ export component MainSidebar inherits Rectangle {
                         }
                     }
                 }
-
-                Rectangle { height: 6px; }
-
-                // Section 2: Recent Connections / Devices
-                SidebarSectionHeader {
-                    title: UiStrings.recent-connections;
-                    icon-image: UuIcons.nav-recent;
-                    count: root.recent-connections.length;
-                    open <=> root.devices-section-open;
-                }
-
-                Rectangle {
-                    clip: true;
-                    height: root.devices-section-open ? devices-section-items.preferred-height : 0px;
-                    opacity: root.devices-section-open ? 1.0 : 0.0;
-                    animate height { duration: 180ms; easing: ease-out-quad; }
-                    animate opacity { duration: 140ms; easing: ease-out-quad; }
-
-                    devices-section-items := VerticalLayout {
-                        x: 0px;
-                        y: 0px;
-                        width: parent.width;
-                        padding: 0px;
-                        spacing: 2px;
-
-                        UuSidebarItem {
-                            label: GalleryStrings.texts[57];
-                            indent: 24px;
-                            icon-image: UuIcons.nav-all-devices-fill;
-                            active: root.active-page == MainPage.all-devices;
-                            clicked => { root.navigate(MainPage.all-devices); }
-                        }
-
-                        for conn in root.recent-connections: UuSidebarItem {
-                            private property <bool> available: conn.lan || conn.online || conn.connected;
-                            label: conn.display-name != "" ? conn.display-name : conn.remote-id;
-                            icon-image: UuIcons.os-icon-20(conn.platform, self.available);
-                            active: root.active-page == MainPage.device-detail && root.selected-device-id == conn.remote-id;
-                            indent: 8px;
-                            dot-leading: true;
-                            online: self.available;
-                            show-online-dot: true;
-                            connected: conn.connected;
-                            clicked => { root.select-device(conn.remote-id); }
-                            double-clicked => { root.connect-device(conn.remote-id); }
-                        }
-                    }
-                }
                 }
             }
         }
 
-        // Dynamic Bottom Status Banner (UU Controlled Blue Gradient / Offline Red Gradient / Compact Connected Bar)
+        // 被控提示：参考样式不使用大色块横幅，改为与侧栏条目同高的轻量行，点击展开控制端列表。
         if root.controller-count > 0: Rectangle {
-            height: 96px;
-            background: transparent;
-
+            height: 40px;
             Rectangle {
                 x: 6px;
-                y: controlled-touch.pressed ? 5px : controlled-touch.has-hover ? 3px : 4px;
+                y: 2px;
                 width: parent.width - 12px;
-                height: 88px;
+                height: parent.height - 4px;
                 border-radius: UuTheme.radius-control;
-                background: controlled-touch.pressed
-                    ? @linear-gradient(135deg, #2573e6 0%, #3a84f0 100%)
-                    : controlled-touch.has-hover
-                    ? @linear-gradient(135deg, #2b7ff5 0%, #4492ff 100%)
-                    : @linear-gradient(135deg, UuTheme.banner-controlled-start 0%, UuTheme.banner-controlled-end 100%);
-                clip: true;
-                animate y, background { duration: 140ms; easing: ease-out-quad; }
+                background: root.controller-panel-open ? UuTheme.brand-light
+                    : controlled-touch.pressed ? UuTheme.pressed-fill
+                    : controlled-touch.has-hover ? UuTheme.hover-fill : transparent;
+                animate background { duration: 120ms; easing: ease-out-quad; }
                 accessible-role: button;
                 accessible-label: ServerStrings.heading + " · " + GalleryStrings.device-count(root.controller-count);
                 accessible-expandable: true;
                 accessible-expanded: root.controller-panel-open;
                 accessible-action-default => { root.toggle-controllers(); }
 
-                // Subtle translucent watermark icon bottom-right
-                Text {
-                    x: parent.width - 54px;
-                    y: parent.height - 44px;
-                    width: 48px;
-                    height: 44px;
-                    text: FontAwesomeIcons.display;
-                    font-family: "Font Awesome 6 Free";
-                    font-weight: 900;
-                    font-size: 34px;
-                    color: #ffffff24;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-
-                // Expand icon top-right
-                Text {
-                    x: parent.width - 26px;
-                    y: 10px;
-                    width: 16px;
-                    height: 16px;
-                    text: FontAwesomeIcons.arrow-up-right-from-square;
-                    font-family: "Font Awesome 6 Free";
-                    font-weight: 900;
-                    font-size: 11px;
-                    color: #ffffffd9;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-
-                VerticalLayout {
-                    x: 12px;
-                    y: 12px;
-                    width: parent.width - 42px;
-                    height: parent.height - 24px;
-                    spacing: 4px;
-                    alignment: start;
-
-                    HorizontalLayout {
-                        spacing: 6px;
-                        VerticalLayout {
-                            alignment: center;
-                            Rectangle {
-                                width: 7px;
-                                height: 7px;
-                                border-radius: 3.5px;
-                                background: UuTheme.online-mint;
-                            }
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: ServerStrings.heading;
-                            font-size: 13px;
-                            font-weight: 600;
-                            color: white;
-                            overflow: elide;
-                            vertical-alignment: center;
+                HorizontalLayout {
+                    padding-left: 12px;
+                    padding-right: 12px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 7px;
+                            height: 7px;
+                            border-radius: 3.5px;
+                            background: UuTheme.brand;
                         }
                     }
-
                     Text {
+                        horizontal-stretch: 1;
                         text: ServerStrings.controlled-prefix + root.controller-count + ServerStrings.controlled-suffix;
                         font-size: 12px;
-                        color: #ffffffe6;
-                        wrap: word-wrap;
+                        color: UuTheme.brand-hover-solid;
                         overflow: elide;
+                        vertical-alignment: center;
+                        accessible-role: none;
+                    }
+                    Text {
+                        text: FontAwesomeIcons.angle-down;
+                        font-family: "Font Awesome 6 Free";
+                        font-weight: 900;
+                        font-size: 10px;
+                        color: UuTheme.brand-hover-solid;
+                        vertical-alignment: center;
+                        transform-rotation: root.controller-panel-open ? 180deg : 0deg;
+                        animate transform-rotation { duration: 180ms; easing: ease-out-quad; }
+                        accessible-role: none;
                     }
                 }
-
                 controlled-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { root.toggle-controllers(); }
@@ -367,90 +320,12 @@ export component MainSidebar inherits Rectangle {
             }
         }
 
-        if root.offline-banner-active: Rectangle {
-            height: 96px;
-            background: transparent;
-
-            Rectangle {
-                x: 6px;
-                y: 4px;
-                width: parent.width - 12px;
-                height: 88px;
-                border-radius: UuTheme.radius-control;
-                background: @linear-gradient(135deg, UuTheme.banner-offline-start 0%, UuTheme.banner-offline-end 100%);
-                clip: true;
-
-                // Subtle translucent shield watermark bottom-right
-                Text {
-                    x: parent.width - 48px;
-                    y: parent.height - 42px;
-                    width: 42px;
-                    height: 42px;
-                    text: FontAwesomeIcons.shield-halved;
-                    font-family: "Font Awesome 6 Free";
-                    font-weight: 900;
-                    font-size: 32px;
-                    color: #ffffff24;
-                    horizontal-alignment: center;
-                    vertical-alignment: center;
-                    accessible-role: none;
-                }
-
-                VerticalLayout {
-                    x: 12px;
-                    y: 10px;
-                    width: parent.width - 24px;
-                    height: parent.height - 20px;
-                    spacing: 8px;
-                    alignment: space-between;
-
-                    Text {
-                        text: root.status-summary;
-                        font-size: 12px;
-                        font-weight: 600;
-                        color: white;
-                        wrap: word-wrap;
-                        overflow: elide;
-                        max-height: 36px;
-                    }
-
-                    if !root.lan-mode && !root.signal-connected: Rectangle {
-                        width: max(76px, recon-lbl.preferred-width + 20px);
-                        height: 24px;
-                        border-radius: UuTheme.radius-control;
-                        background: recon-touch.pressed ? #ffffff55
-                            : recon-touch.has-hover ? #ffffff42 : #ffffff2e;
-                        border-width: 1px;
-                        border-color: recon-touch.has-hover ? #ffffff80 : #ffffff50;
-                        animate background, border-color { duration: 120ms; easing: ease-out-quad; }
-                        accessible-role: button;
-                        accessible-label: UiStrings.signal-reconnect;
-                        accessible-action-default => { root.reconnect-signal(); }
-
-                        recon-lbl := Text {
-                            text: UiStrings.signal-reconnect;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: white;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            accessible-role: none;
-                        }
-                        recon-touch := TouchArea {
-                            mouse-cursor: pointer;
-                            clicked => { root.reconnect-signal(); }
-                        }
-                    }
-                }
-            }
-        }
-
-        if root.controller-count == 0 && !root.offline-banner-active: Rectangle {
+        // 服务状态：圆点 + 文字；离线时圆点变红并提供“重新连接”文字链接。
+        Rectangle {
             height: 30px;
-            background: transparent;
             HorizontalLayout {
-                padding-left: 14px;
-                padding-right: 12px;
+                padding-left: 18px;
+                padding-right: 14px;
                 spacing: 7px;
                 VerticalLayout {
                     alignment: center;
@@ -458,9 +333,10 @@ export component MainSidebar inherits Rectangle {
                         width: 7px;
                         height: 7px;
                         border-radius: 3.5px;
-                        background: root.lan-mode
+                        background: root.offline-banner-active ? UuTheme.danger
+                            : root.lan-mode
                             ? (root.lan-listening ? UuTheme.good-green : root.lan-password-pending ? UuTheme.warn-orange : UuTheme.text-disabled)
-                            : UuTheme.good-green;
+                            : root.signal-reconnecting ? UuTheme.warn-orange : UuTheme.good-green;
                         animate background { duration: 150ms; easing: ease-out-quad; }
                     }
                 }
@@ -468,11 +344,24 @@ export component MainSidebar inherits Rectangle {
                     horizontal-stretch: 1;
                     text: root.status-summary;
                     font-size: 11px;
-                    color: UuTheme.text-secondary;
+                    color: root.offline-banner-active ? UuTheme.danger : UuTheme.text-secondary;
                     overflow: elide;
                     vertical-alignment: center;
                 }
-                if root.current-version != "": Text {
+                if !root.lan-mode && !root.signal-connected: Text {
+                    text: UiStrings.signal-reconnect;
+                    font-size: 11px;
+                    color: recon-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.brand;
+                    vertical-alignment: center;
+                    accessible-role: button;
+                    accessible-label: UiStrings.signal-reconnect;
+                    accessible-action-default => { root.reconnect-signal(); }
+                    recon-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => { root.reconnect-signal(); }
+                    }
+                }
+                if root.lan-mode || root.signal-connected: Text {
                     text: root.current-version;
                     font-family: UuTheme.font-numeric;
                     font-size: 11px;
@@ -482,31 +371,16 @@ export component MainSidebar inherits Rectangle {
             }
         }
 
-        // Bottom-pinned Account + Settings footer
+        // 底部固定“设置”入口（账号入口已移到标题栏）。
         SurfaceSeparator {
             height: 1px;
             outline-color: UuTheme.divider-solid;
         }
         Rectangle {
-            height: 40px;
+            height: 56px;
             background: transparent;
             UuSidebarItem {
-                y: 4px;
-                width: parent.width;
-                label: root.account-label;
-                icon-image: root.active-page == MainPage.account
-                    ? UuIcons.nav-account-active : UuIcons.nav-account;
-                active: root.active-page == MainPage.account;
-                online: root.account-logged-in;
-                show-online-dot: root.account-logged-in;
-                clicked => { root.navigate(MainPage.account); }
-            }
-        }
-        Rectangle {
-            height: 44px;
-            background: transparent;
-            UuSidebarItem {
-                y: 4px;
+                y: 6px;
                 width: parent.width;
                 label: UiStrings.settings;
                 icon-image: root.active-page == MainPage.settings

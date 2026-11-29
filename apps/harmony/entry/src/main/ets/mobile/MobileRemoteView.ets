@@ -7,14 +7,18 @@ import { RemoteViewport, MouseInput, TouchInput, TouchPoint, clamp, NetworkStati
 import { MobileTheme, MobileSegment, MobileIcon, MobileIconButton } from './MobileWidgets';
 
 interface KeyRow { keys: string[]; }
-const mouseBarWidth: number = 140;
-const mouseBarHeight: number = 68;
+// 虚拟鼠标：左键、右键两个圆形按钮 + 竖条滚轮，顶部 20 的细条用于拖动整体位置。
+const mouseWheelHeight: number = 104;
+const mouseBarWidth: number = 168;
+const mouseBarHeight: number = 124;
 @Component
 export struct MobileRemoteView {
   @ObjectLink @Watch('stateChanged') state: MobileState;
   controller?: MobileController;
   @State private viewWidth: number = 1;
   @State private viewHeight: number = 1;
+  // 含底部工具栏的整体高度，仅用于判断横屏低高度时压缩工具栏。
+  @State private totalHeight: number = 1;
   @State private videoWidth: number = 1;
   @State private videoHeight: number = 1;
   @State private videoLeft: number = 0;
@@ -22,13 +26,10 @@ export struct MobileRemoteView {
   @State private zoom: number = 1;
   @State private cursorX: number = 0;
   @State private cursorY: number = 0;
-  @State private orbX: number = 12;
-  @State private orbY: number = 100;
+  // 操作面板页面：'' 关闭；controls 总览；video/screen/device/security/tools/more/network 为二级页面。
   @State private menu: string = '';
-  @State private menuHeight: number = 390;
   @State private endpointsExpanded: boolean = false;
   @State private keyboardHeight: number = 220;
-  private orbPositioned: boolean = false;
   @State private keyboard: boolean = false;
   @State private computerKeyboard: boolean = false;
   @State private shortcutPanel: boolean = false;
@@ -42,6 +43,12 @@ export struct MobileRemoteView {
   @State private keyboardX: number = 8;
   @State private keyboardY: number = 150;
   @State private mouseVisible: boolean = true;
+  @State private statsVisible: boolean = true;
+  @State private toastDismissed: string = '';
+  // 本次连接累计流量（按每秒速率估算）与会话起点。
+  @State private trafficBytes: number = 0;
+  private sessionStart: number = 0;
+  private lastTick: number = 0;
   @State private mouseBarOrigin: TouchPoint | undefined = undefined;
   private mouseDragOrigin: TouchPoint = { x: 0, y: 0 };
   @State private leftHeld: boolean = false;
@@ -58,11 +65,6 @@ export struct MobileRemoteView {
   private lastWidth: number = 0;
   private lastHeight: number = 0;
   private lastRelative: boolean = true;
-  private orbStartX: number = 0;
-  private orbStartY: number = 0;
-  private originX: number = 0;
-  private originY: number = 0;
-  private orbMoved: boolean = false;
   private barX: number = 0;
   private barY: number = 0;
   private wheelY: number = 0;
@@ -71,6 +73,7 @@ export struct MobileRemoteView {
   private keyboardOriginY: number = 0;
   aboutToAppear(): void {
     if (this.controller) { this.controller.releaseInput = () => this.release(); this.shortcutStore = new RemoteShortcuts(this.controller.store); }
+    this.sessionStart = this.controller?.now() ?? 0; this.lastTick = this.state.networkTime;
     this.refreshShortcuts(); this.stateChanged();
   }
   private refreshShortcuts(): void { this.pinnedShortcuts = this.shortcutStore?.pinned(this.state.platform) ?? []; this.shortcutRevision++; }
@@ -95,6 +98,19 @@ export struct MobileRemoteView {
     if (this.lastWidth !== this.state.width || this.lastHeight !== this.state.height) {
       this.lastWidth = this.state.width; this.lastHeight = this.state.height; this.fit();
     }
+    if (!this.state.privacyFeedback) this.toastDismissed = '';
+    this.accumulateTraffic();
+  }
+  private positive(value: number): number { return Number.isFinite(value) && value > 0 ? value : 0; }
+  // 每秒统计刷新一次：用当前总收发速率（bps）乘以间隔估算本次连接累计流量。
+  private accumulateTraffic(): void {
+    if (this.lastTick === this.state.networkTime) return;
+    const report = this.controller?.network.current(this.state.networkTime);
+    if (this.lastTick > 0 && report) {
+      const seconds = Math.min(3, Math.max(0, (this.state.networkTime - this.lastTick) / 1000));
+      this.trafficBytes += (this.positive(report.total.inbound) + this.positive(report.total.outbound)) / 8 * seconds;
+    }
+    this.lastTick = this.state.networkTime;
   }
   private release(): void {
     this.touches.cancel(); this.leftHeld = this.rightHeld = false; this.modifiers = []; this.wheelOffset = 0;
@@ -129,16 +145,6 @@ export struct MobileRemoteView {
     if (button >= 0 && (event.action === MouseAction.Press || event.action === MouseAction.Release))
       this.controller?.pointer(this.mouse.x, this.mouse.y, (event.action === MouseAction.Press ? 1 : 2) + button * 2, 0);
   }
-  private orbTouch(event: TouchEvent): void {
-    const p = event.changedTouches[0]; if (!p) return;
-    if (event.type === TouchType.Down) { this.release(); this.orbStartX = p.screenX; this.orbStartY = p.screenY; this.originX = this.orbX; this.originY = this.orbY; this.orbMoved = false; }
-    if (event.type === TouchType.Move) {
-      const dx = p.screenX - this.orbStartX, dy = p.screenY - this.orbStartY;
-      if (Math.hypot(dx, dy) > 4) { this.orbMoved = true; this.menu = ''; }
-      if (this.orbMoved) { this.orbX = clamp(this.originX + dx, 8, this.viewWidth - 62); this.orbY = clamp(this.originY + dy, 8, this.viewHeight - 62); }
-    }
-    if (event.type === TouchType.Up && !this.orbMoved) this.menu = this.menu ? '' : 'controls';
-  }
   private barTouch(event: TouchEvent, button: number): void {
     const p = event.changedTouches[0]; if (!p) return;
     if (event.type === TouchType.Down) {
@@ -160,33 +166,76 @@ export struct MobileRemoteView {
     }
     this.leftHeld = this.mouse.left; this.rightHeld = this.mouse.right;
   }
-  private action(index: number): void {
-    if (index === 0) { this.keyboard = !this.keyboard; this.menu = ''; this.modifiers = []; if (this.keyboard) { this.keyboardX = (this.viewWidth - this.keyboardWidth()) / 2; this.keyboardY = Math.max(8, this.viewHeight - this.keyboardHeight - 20); } }
-    if (index === 1) this.controller?.setRelative(!this.state.relative);
-    if (index === 2) {
-      this.release();
-      this.mouseVisible = !this.mouseVisible; this.menu = '';
+  // 底部工具栏「展开所有窗口 / 显示桌面」：按远端平台发送对应的系统快捷键。
+  // kind 0 = 展开所有窗口（Win+Tab / Ctrl+↑ / 概览），kind 1 = 显示桌面（Win+D / F11 / Super+D）。
+  private systemShortcut(kind: number): void {
+    if (!this.state.ready) return;
+    this.menu = ''; this.modifiers = []; this.shift = false;
+    const os = RemoteShortcuts.platform(this.state.platform);
+    if (os === 'macos') {
+      if (kind === 0) this.controller?.chord(38, [17]); else this.controller?.chord(122, []);
+    } else if (os === 'linux') {
+      if (kind === 0) {
+        // KDE 用 Meta+W 概览；GNOME 及未选择桌面方案时单击 Super 进入活动概览。
+        if (this.shortcutStore?.desktop() === 'kde') this.controller?.chord(87, [91]); else this.controller?.chord(91, []);
+      } else this.controller?.chord(68, [91]);
+    } else {
+      this.controller?.chord(kind === 0 ? 9 : 68, [91]);
     }
-    if (index === 3) { this.state.modal = 'displays'; this.menu = ''; }
-    if (index === 4) this.menu = 'video';
-    if (index === 5) this.controller?.mute();
-    if (index === 6) this.controller?.chooseFile();
-    if (index === 7) this.menu = 'network';
-    if (index === 8) this.controller?.sas();
-    if (index === 9) { this.state.modal = 'clipboard'; this.menu = ''; }
-    if (index === 10) this.controller?.togglePrivacy();
   }
-  private labels(): string[] {
-    return [tr("键盘"), this.state.relative ? tr("相对鼠标") : tr("绝对鼠标"), this.mouseVisible ? tr("收起鼠标") : tr("虚拟鼠标"), tr("显示器"), tr("画面设置"), this.state.muted ? tr("静音") : tr("声音"), tr("发送文件"), tr("网络状态"), 'Ctrl+Alt+Del', tr("剪贴板"), this.state.privacyButtonTitle];
+  private toggleKeyboard(): void {
+    this.menu = ''; this.modifiers = []; this.keyboard = !this.keyboard;
+    if (this.keyboard) {
+      this.keyboardX = (this.viewWidth - this.keyboardWidth()) / 2;
+      this.keyboardY = Math.max(8, this.viewHeight - this.keyboardHeight - 20);
+    }
   }
-  private controlIds(): number[] {
-    return [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10].filter((index: number) =>
-      (index !== 8 || this.state.platform === 'windows') && (index !== 10 || this.state.privacyVisible));
+  private togglePanel(): void {
+    this.release();
+    if (this.menu) { this.menu = ''; return; }
+    this.keyboard = false; this.menu = 'controls';
   }
-  private icons(): string[] { return ['keyboard', 'mouse', 'mouse', 'display', 'sliders', this.state.muted ? 'muted' : 'audio', 'folder', 'chart', 'lock', 'clipboard', this.state.privacyEnabled ? 'eye_off' : 'eye']; }
-  private columns(): number { return this.viewHeight < 400 && this.viewWidth >= 400 ? 4 : 3; }
-  private menuWidth(): number { return Math.max(1, Math.min(this.viewWidth - 16, this.columns() === 4 ? 380 : Math.max(280, Math.min(340, this.viewWidth - 160)))); }
-  private menuX(): number { return clamp(this.orbX > this.viewWidth / 2 ? this.orbX - this.menuWidth() - 12 : this.orbX + 66, 8, this.viewWidth - this.menuWidth() - 8); }
+  private setMouseVisible(value: boolean): void {
+    this.release(); this.mouseVisible = value;
+  }
+  private compact(): boolean { return this.totalHeight < 420; }
+  private panelMaxHeight(): number {
+    return Math.max(140, this.viewHeight < 500 ? this.viewHeight - 12 : Math.min(this.viewHeight * 0.66, 560));
+  }
+  private panelTitle(): string {
+    switch (this.menu) {
+      case 'video': return tr("画质"); case 'screen': return tr("屏幕"); case 'device': return tr("外设");
+      case 'security': return tr("安全"); case 'tools': return tr("工具"); case 'more': return tr("更多");
+      case 'network': return tr("网络状态"); default: return tr("操作");
+    }
+  }
+  private duration(): string {
+    const total = Math.max(0, Math.floor((this.state.networkTime - this.sessionStart) / 1000));
+    const two = (n: number): string => n < 10 ? `0${n}` : `${n}`;
+    return `${two(Math.floor(total / 3600))}:${two(Math.floor(total / 60) % 60)}:${two(total % 60)}`;
+  }
+  private bytesText(): string {
+    const n = this.trafficBytes;
+    return n >= 1048576 ? `${(n / 1048576).toFixed(1)} MB` : `${(n / 1024).toFixed(1)} KB`;
+  }
+  // 左上角等宽统计：时长 / 通道 / fps / 码率 / RTT / 帧延迟 / 丢包 / 分辨率。
+  private statsText(): string {
+    const now = this.state.networkTime;
+    const network = this.controller?.network;
+    const report = network?.current(now);
+    const rtt = network !== undefined && now - network.rttTime < 3000 ? network.rtt : -1;
+    const lines: string[] = [
+      this.duration(),
+      network?.mode(now) ?? '—',
+      `${network?.fps(now) ?? 0} fps`,
+      NetworkStatistics.rate(report?.total.inbound ?? -1),
+      NetworkStatistics.delay(rtt),
+      `${NetworkStatistics.delay(network?.latency(now) ?? -1)} frm.`,
+      `${NetworkStatistics.loss(report?.total.loss ?? -1)} loss`
+    ];
+    if (this.state.hasFrame) lines.push(`${this.state.height}P`);
+    return lines.join('\n');
+  }
   private mousePosition(): TouchPoint {
     const x = clamp(this.mouseBarOrigin?.x ?? (this.viewWidth - mouseBarWidth - 16), 8, this.viewWidth - mouseBarWidth - 8);
     const maxY = this.viewHeight - mouseBarHeight - 8;
@@ -264,126 +313,327 @@ export struct MobileRemoteView {
   @Builder
   NetworkRow(title: string, traffic: Traffic | undefined) {
     Row({ space: 4 }) {
-      Text(title).fontSize(11).minFontSize(8).maxFontSize(11).maxLines(1).fontWeight(title === tr("合计") ? 600 : 400).fontColor(MobileTheme.ink).width(48)
-      Text(NetworkStatistics.rate(traffic?.inbound ?? -1)).fontSize(11).minFontSize(8).maxLines(1).layoutWeight(1).textAlign(TextAlign.End)
-      Text(NetworkStatistics.rate(traffic?.outbound ?? -1)).fontSize(11).minFontSize(8).maxLines(1).layoutWeight(1).textAlign(TextAlign.End)
-      Text(NetworkStatistics.loss(traffic?.loss ?? -1)).fontSize(11).width(46).textAlign(TextAlign.End)
-    }.padding({ left: 4, right: 4 }).height(26).width('100%').borderRadius(5).backgroundColor(title === tr("合计") ? '#122E7ADB' : Color.Transparent)
+      Text(title).fontSize(12).minFontSize(8).maxFontSize(12).maxLines(1).fontWeight(title === tr("合计") ? 600 : 400).fontColor(MobileTheme.panelInk).width(52)
+      Text(NetworkStatistics.rate(traffic?.inbound ?? -1)).fontSize(12).minFontSize(8).maxLines(1).fontColor(MobileTheme.panelInk).layoutWeight(1).textAlign(TextAlign.End)
+      Text(NetworkStatistics.rate(traffic?.outbound ?? -1)).fontSize(12).minFontSize(8).maxLines(1).fontColor(MobileTheme.panelInk).layoutWeight(1).textAlign(TextAlign.End)
+      Text(NetworkStatistics.loss(traffic?.loss ?? -1)).fontSize(12).fontColor(MobileTheme.panelInk).width(50).textAlign(TextAlign.End)
+    }.padding({ left: 8, right: 8 }).height(32).width('100%').borderRadius(8).backgroundColor(title === tr("合计") ? '#1F7BA6FF' : Color.Transparent)
   }
   @Builder
   NetworkDetail(label: string, value: string, encrypted: boolean = false) {
     Row({ space: 4 }) {
-      Text(label).fontSize(12).fontColor(MobileTheme.secondary).layoutWeight(1)
-      if (encrypted) { MobileIcon({ name: 'lock', iconExtent: 14, color: MobileTheme.green }) }
-      Text(value).fontSize(12).fontColor(encrypted ? MobileTheme.green : MobileTheme.ink).textAlign(TextAlign.End)
-    }.width('100%').constraintSize({ minHeight: 21 })
+      Text(label).fontSize(13).fontColor(MobileTheme.panelMuted).layoutWeight(1)
+      if (encrypted) { MobileIcon({ name: 'lock', iconExtent: 14, color: '#4CD27A' }) }
+      Text(value).fontSize(13).fontColor(encrypted ? '#4CD27A' : MobileTheme.panelInk).textAlign(TextAlign.End)
+    }.width('100%').constraintSize({ minHeight: 26 })
   }
   @Builder
   NetworkCodec(label: string, value: string) {
     Row({ space: 8 }) {
-      Text(label).fontSize(12).fontColor(MobileTheme.secondary).maxLines(1)
-      Text(value).fontSize(12).fontColor(MobileTheme.ink).textAlign(TextAlign.End).layoutWeight(1)
+      Text(label).fontSize(13).fontColor(MobileTheme.panelMuted).maxLines(1)
+      Text(value).fontSize(13).fontColor(MobileTheme.panelInk).textAlign(TextAlign.End).layoutWeight(1)
         .maxLines(1).textOverflow({ overflow: TextOverflow.MARQUEE })
         .marqueeOptions({ start: true, step: 0.5, loop: -1, fromStart: true })
-    }.width('100%').constraintSize({ minHeight: 21 })
+    }.width('100%').constraintSize({ minHeight: 26 })
+  }
+  // ---- 底部工具栏与深色操作面板 ----
+  @Builder
+  ToolButton(icon: string, label: string, active: boolean, action: () => void) {
+    Column({ space: 4 }) {
+      MobileIcon({ name: icon, iconExtent: 22, color: active ? '#7BA6FF' : '#D9DEE5' })
+      Text(label).fontSize(12).minFontSize(8).maxFontSize(12).maxLines(1).textAlign(TextAlign.Center)
+        .fontColor(active ? '#7BA6FF' : '#D9DEE5').width('100%')
+    }.layoutWeight(1).height('100%').padding({ left: 2, right: 2 }).justifyContent(FlexAlign.Center)
+      .accessibilityLevel('yes').accessibilityText(label).accessibilitySelected(active).onClick(action)
   }
   @Builder
-  Menu() {
-    Column({ space: 10 }) {
-      Row({ space: 6 }) {
-        if (this.menu !== 'controls') { MobileIconButton({ icon: 'back', label: tr("返回控制栏"), iconExtent: 30, iconSize: 19, action: () => this.menu = 'controls' }) }
-        Row({ space: 6 }) {
-          if (this.menu === 'controls') { Row() {}.width(6).height(6).borderRadius(3).backgroundColor(MobileTheme.green) }
-          Text(this.menu === 'controls' ? tr("已连接") : this.menu === 'video' ? tr("画面设置") : tr("网络状态")).fontSize(14).fontWeight(600).fontColor(MobileTheme.ink)
-        }.layoutWeight(1)
-        MobileIconButton({ icon: 'close', label: tr("关闭控制栏"), iconExtent: 30, iconSize: 20, action: () => this.menu = '' })
-      }.width('100%')
-      Scroll() {
-        Column({ space: 8 }) {
-          if (this.menu === 'controls') {
-            GridRow({ columns: this.columns(), gutter: 7 }) {
-              ForEach(this.controlIds(), (index: number) => {
-                GridCol() {
-                  Column({ space: 4 }) {
-                    MobileIcon({ name: this.icons()[index], iconExtent: 19 })
-                    Text(this.labels()[index]).fontSize(10).minFontSize(8).maxFontSize(10).fontColor(MobileTheme.ink).maxLines(2).textAlign(TextAlign.Center)
-                  }
-                    .height(52).width('100%').justifyContent(FlexAlign.Center)
-                    .backgroundColor('#F0F0F2').borderRadius(10)
-                    .enabled(index !== 10 || this.state.ready && this.state.privacyCanToggle)
-                    .opacity(index === 10 && (!this.state.ready || !this.state.privacyCanToggle) ? 0.45 : 1)
-                    .accessibilitySelected(index === 10 && this.state.privacyEnabled)
-                    .accessibilityText(index === 10 ? `${this.labels()[index]}，${this.state.privacyStatus}` : this.labels()[index]).accessibilityLevel('yes').onClick(() => this.action(index))
-                }
-              }, (index: number) => index.toString())
+  SessionToolbar() {
+    Row() {
+      this.ToolButton('windows_all', tr("展开所有窗口"), false, () => this.systemShortcut(0))
+      this.ToolButton('desktop', tr("显示桌面"), false, () => this.systemShortcut(1))
+      this.ToolButton('keyboard', tr("键盘"), this.keyboard, () => this.toggleKeyboard())
+      this.ToolButton('operate', tr("操作"), this.menu !== '', () => this.togglePanel())
+    }.width('100%').height(this.compact() ? 48 : 64).padding({ bottom: this.compact() ? 0 : 6 }).backgroundColor('#000000')
+      .enabled(!this.shortcutManager)
+  }
+  @Builder
+  PanelTile(icon: string, label: string, active: boolean, available: boolean, action: () => void, hint: string = '') {
+    Column({ space: 8 }) {
+      MobileIcon({ name: icon, iconExtent: 28, color: '#FFFFFF' })
+      Text(label).fontSize(14).minFontSize(9).maxFontSize(14).maxLines(2).textAlign(TextAlign.Center).fontColor('#FFFFFF').width('100%')
+    }.width(92).height(92).padding({ left: 4, right: 4 }).justifyContent(FlexAlign.Center).borderRadius(14)
+      .backgroundColor(active ? MobileTheme.blue : MobileTheme.panelTile).opacity(available ? 1 : 0.45).enabled(available)
+      .accessibilityLevel('yes').accessibilityText(hint ? `${label}，${hint}` : label).accessibilitySelected(active).onClick(action)
+  }
+  @Builder
+  PanelRule() { Divider().strokeWidth(0.5).color(MobileTheme.panelLine).margin({ left: 16, right: 16 }) }
+  // tone：'' 普通，'warn' 橙色（需要关注），'danger' 红色（断开）。
+  @Builder
+  PanelListRow(icon: string, title: string, detail: string, tone: string, action: () => void) {
+    Row({ space: 14 }) {
+      MobileIcon({ name: icon, iconExtent: 26, color: tone === 'warn' ? MobileTheme.orange : tone === 'danger' ? '#FF6B60' : '#FFFFFF' })
+      Text(title).fontSize(18).fontColor(tone === 'warn' ? MobileTheme.orange : tone === 'danger' ? '#FF6B60' : '#FFFFFF').layoutWeight(1).maxLines(2)
+      if (detail) { Text(detail).fontSize(15).fontColor(MobileTheme.panelMuted).maxLines(1) }
+      MobileIcon({ name: 'chevron', iconExtent: 18, color: MobileTheme.panelMuted })
+    }.width('100%').constraintSize({ minHeight: 58 }).padding({ left: 16, right: 12, top: 6, bottom: 6 })
+      .accessibilityLevel('yes').accessibilityText(detail ? `${title} ${detail}` : title).onClick(action)
+  }
+  @Builder
+  PanelToggle(icon: string, title: string, isOn: boolean, changed: (value: boolean) => void) {
+    Row({ space: 14 }) {
+      MobileIcon({ name: icon, iconExtent: 26, color: '#FFFFFF' })
+      Text(title).fontSize(18).fontColor('#FFFFFF').layoutWeight(1).maxLines(2)
+      Toggle({ type: ToggleType.Switch, isOn: isOn }).selectedColor(MobileTheme.blue).onChange(changed).accessibilityText(title)
+    }.width('100%').constraintSize({ minHeight: 58 }).padding({ left: 16, right: 16, top: 6, bottom: 6 })
+  }
+  // 「屏幕触控 / 鼠标指针」分段控件：屏幕触控 = 绝对位置，鼠标指针 = 相对位置。
+  @Builder
+  PanelSegment(first: string, second: string, selection: number, changed: (index: number) => void) {
+    Row({ space: 2 }) {
+      Text(first).fontSize(16).fontWeight(selection === 0 ? 600 : 400).fontColor(selection === 0 ? '#FFFFFF' : '#C7CCD4')
+        .textAlign(TextAlign.Center).maxLines(1).height(44).layoutWeight(1).borderRadius(10)
+        .backgroundColor(selection === 0 ? MobileTheme.blue : Color.Transparent)
+        .accessibilityLevel('yes').accessibilityText(first).accessibilitySelected(selection === 0).onClick(() => changed(0))
+      Text(second).fontSize(16).fontWeight(selection === 1 ? 600 : 400).fontColor(selection === 1 ? '#FFFFFF' : '#C7CCD4')
+        .textAlign(TextAlign.Center).maxLines(1).height(44).layoutWeight(1).borderRadius(10)
+        .backgroundColor(selection === 1 ? MobileTheme.blue : Color.Transparent)
+        .accessibilityLevel('yes').accessibilityText(second).accessibilitySelected(selection === 1).onClick(() => changed(1))
+    }.padding(3).width('100%').height(50).backgroundColor('#2F3339').borderRadius(13)
+  }
+  @Builder
+  PanelHeader(title: string) {
+    Row({ space: 8 }) {
+      MobileIconButton({ icon: 'back', label: tr("返回控制栏"), iconExtent: 40, iconSize: 22, color: MobileTheme.panelInk,
+        buttonFill: MobileTheme.panelTile, action: () => this.menu = 'controls' })
+      Text(title).fontSize(19).fontWeight(600).fontColor(MobileTheme.panelInk).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      MobileIconButton({ icon: 'close', label: tr("关闭控制栏"), iconExtent: 40, iconSize: 22, color: MobileTheme.panelInk,
+        buttonFill: MobileTheme.panelTile, action: () => this.menu = '' })
+    }.width('100%').constraintSize({ minHeight: 44 })
+  }
+  @Builder
+  PanelFileStatus() {
+    if (this.state.transfer) { Text(this.state.transfer).fontSize(13).fontColor(MobileTheme.panelMuted).width('100%') }
+    if (this.state.receivedPath) {
+      Button(tr("保存收到的文件"), { type: ButtonType.Normal }).fontSize(16).fontColor('#FFFFFF').backgroundColor(MobileTheme.panelTile)
+        .borderRadius(12).height(46).width('100%').onClick(() => this.controller?.saveFile())
+    }
+  }
+  // 总览：流量行、隐私/安全提示、横向磁贴、常用开关与分组列表。
+  @Builder
+  PanelRoot() {
+    Row({ space: 10 }) {
+      MobileIcon({ name: 'data', iconExtent: 24, color: MobileTheme.panelMuted })
+      Text(tr("本次连接已使用数据流量")).fontSize(16).fontColor(MobileTheme.panelMuted).layoutWeight(1).maxLines(1).textOverflow({ overflow: TextOverflow.Ellipsis })
+      Text(this.bytesText()).fontSize(17).fontColor(MobileTheme.panelMuted).maxLines(1)
+    }.width('100%').constraintSize({ minHeight: 36 }).accessibilityLevel('yes')
+      .accessibilityText(`${tr("本次连接已使用数据流量")} ${this.bytesText()}`).onClick(() => this.menu = 'network')
+    if (this.state.privacyVisible && this.state.privacyFeedback !== '') {
+      Row({ space: 10 }) {
+        MobileIcon({ name: 'shield', iconExtent: 24, color: MobileTheme.orange })
+        Text(tr("隐私安全状态需关注")).fontSize(16).fontColor(MobileTheme.orange).layoutWeight(1).maxLines(2)
+      }.width('100%').constraintSize({ minHeight: 32 }).accessibilityLevel('yes').onClick(() => this.menu = 'security')
+    }
+    Scroll() {
+      Row({ space: 10 }) {
+        this.PanelTile('exit', tr("退出远控"), false, true,
+          () => { this.release(); this.state.modal = 'disconnect'; this.menu = ''; this.keyboard = false; })
+        this.PanelTile(this.state.muted ? 'muted' : 'audio', this.state.muted ? tr("静音") : tr("声音"), !this.state.muted, true, () => this.controller?.mute())
+        if (this.state.privacyVisible) {
+          this.PanelTile(this.state.privacyEnabled ? 'eye_off' : 'eye', this.state.privacyButtonTitle, this.state.privacyEnabled,
+            this.state.ready && this.state.privacyCanToggle, () => this.controller?.togglePrivacy(), this.state.privacyStatus)
+        }
+        this.PanelTile('clipboard', tr("剪贴板"), false, true, () => { this.state.modal = 'clipboard'; this.menu = ''; })
+        this.PanelTile('folder', tr("发送文件"), false, true, () => this.controller?.chooseFile())
+        if (this.state.platform === 'windows') {
+          this.PanelTile('lock', 'Ctrl+Alt+Del', false, true, () => this.controller?.sas())
+        }
+      }
+    }.scrollable(ScrollDirection.Horizontal).scrollBar(BarState.Off).width('100%')
+    Text(tr("操作")).fontSize(16).fontColor(MobileTheme.panelMuted).width('100%').padding({ left: 4, top: 2 })
+    Column() {
+      Column() {
+        this.PanelSegment(tr("屏幕触控"), tr("鼠标指针"), this.state.relative ? 1 : 0,
+          (index: number) => this.controller?.setRelative(index === 1))
+      }.padding(6).width('100%')
+      this.PanelRule()
+      this.PanelToggle('mouse', tr("虚拟鼠标"), this.mouseVisible, (value: boolean) => this.setMouseVisible(value))
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+    Column() {
+      this.PanelListRow('image', tr("画质"), '', '', () => this.menu = 'video')
+      this.PanelRule()
+      this.PanelListRow('screen', tr("屏幕"), '', '', () => this.menu = 'screen')
+      this.PanelRule()
+      this.PanelListRow('usb', tr("外设"), '', '', () => this.menu = 'device')
+      this.PanelRule()
+      this.PanelListRow('shield', tr("安全"), '', this.state.privacyVisible && this.state.privacyFeedback !== '' ? 'warn' : '', () => this.menu = 'security')
+      this.PanelRule()
+      this.PanelListRow('cube', tr("工具"), '', '', () => this.menu = 'tools')
+      this.PanelRule()
+      this.PanelListRow('grid4', tr("更多"), '', '', () => this.menu = 'more')
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+    this.PanelFileStatus()
+  }
+  // 画质：画面质量、采集帧率、画面偏好。
+  @Builder
+  PanelVideo() {
+    if (this.state.videoFeedback) { Text(this.state.videoFeedback).fontSize(13).fontColor(MobileTheme.panelMuted).width('100%') }
+    Text(tr("画面质量")).fontSize(15).fontColor(MobileTheme.panelMuted).width('100%')
+    MobileSegment({ labels: [tr("低"), tr("中"), tr("高")], selection: this.state.videoQuality, dark: true,
+      available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(0, i) })
+    Text(tr("画面采集帧率")).fontSize(15).fontColor(MobileTheme.panelMuted).width('100%')
+    MobileSegment({ labels: ['30 fps', '60 fps'], selection: this.state.videoRate === 60 ? 1 : 0, dark: true,
+      available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(1, i ? 60 : 30) })
+    Text(tr("画面偏好")).fontSize(15).fontColor(MobileTheme.panelMuted).width('100%')
+    MobileSegment({ labels: [tr("帧率优先"), tr("画质优先"), tr("平衡")], selection: this.state.videoSelectedPreference, dark: true,
+      available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(2, i) })
+  }
+  // 屏幕：显示器切换与被控端分辨率。
+  @Builder
+  PanelScreen() {
+    Column() {
+      this.PanelListRow('display', tr("显示器"), this.state.displays.length ? `${this.state.selectedDisplay + 1}/${this.state.displays.length}` : '', '',
+        () => { this.state.modal = 'displays'; this.menu = ''; })
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+    Text(tr("被控端分辨率")).fontSize(15).fontColor(MobileTheme.panelMuted).width('100%')
+    Button(`${this.state.resolutionCurrent} ▾`, { type: ButtonType.Normal })
+      .fontSize(16).fontColor('#FFFFFF').backgroundColor(MobileTheme.panelTile).borderRadius(12)
+      .width('100%').height(48).enabled(this.state.resolutionEnabled)
+      .bindMenu(this.ResolutionMenu(this.state.resolutionModes, this.state.selectedDisplay, this.state.resolutionKey))
+    if (this.state.resolutionFeedback) { Text(this.state.resolutionFeedback).fontSize(13).fontColor(MobileTheme.panelMuted).width('100%') }
+  }
+  // 外设：软键盘、快捷键管理、虚拟鼠标。
+  @Builder
+  PanelDevice() {
+    Column() {
+      this.PanelListRow('keyboard', tr("键盘"), '', '', () => this.toggleKeyboard())
+      this.PanelRule()
+      this.PanelListRow('sliders', tr("管理快捷键"), '', '', () => this.manageShortcuts())
+      this.PanelRule()
+      this.PanelToggle('mouse', tr("虚拟鼠标"), this.mouseVisible, (value: boolean) => this.setMouseVisible(value))
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+  }
+  // 安全：隐私屏开关与 Ctrl+Alt+Del。
+  @Builder
+  PanelSecurity() {
+    Column() {
+      if (this.state.privacyVisible) {
+        Row({ space: 14 }) {
+          MobileIcon({ name: this.state.privacyEnabled ? 'eye_off' : 'eye', iconExtent: 26, color: this.state.privacyEnabled ? '#7BA6FF' : '#FFFFFF' })
+          Column({ space: 3 }) {
+            Text(this.state.privacyButtonTitle).fontSize(18).fontColor('#FFFFFF').width('100%')
+            Text(this.state.privacyStatus).fontSize(13).fontColor(MobileTheme.panelMuted).width('100%')
+          }.layoutWeight(1).alignItems(HorizontalAlign.Start)
+        }.width('100%').constraintSize({ minHeight: 64 }).padding({ left: 16, right: 16, top: 8, bottom: 8 })
+          .opacity(this.state.ready && this.state.privacyCanToggle ? 1 : 0.45).enabled(this.state.ready && this.state.privacyCanToggle)
+          .accessibilityLevel('yes').accessibilitySelected(this.state.privacyEnabled)
+          .accessibilityText(`${this.state.privacyButtonTitle}，${this.state.privacyStatus}`).onClick(() => this.controller?.togglePrivacy())
+      }
+      if (this.state.platform === 'windows') {
+        if (this.state.privacyVisible) { this.PanelRule() }
+        this.PanelListRow('lock', 'Ctrl+Alt+Del', '', '', () => this.controller?.sas())
+      }
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+    if (this.state.privacyVisible && this.state.privacyFeedback !== '') {
+      Text(this.state.privacyFeedback).fontSize(14).lineHeight(20).fontColor(MobileTheme.orange).width('100%')
+    }
+  }
+  // 工具：网络状态、剪贴板、文件传输。
+  @Builder
+  PanelTools() {
+    Column() {
+      this.PanelListRow('chart', tr("网络状态"), '', '', () => this.menu = 'network')
+      this.PanelRule()
+      this.PanelListRow('clipboard', tr("剪贴板"), '', '', () => { this.state.modal = 'clipboard'; this.menu = ''; })
+      this.PanelRule()
+      this.PanelListRow('folder', tr("发送文件"), '', '', () => this.controller?.chooseFile())
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+    this.PanelFileStatus()
+  }
+  // 更多：统计信息开关与断开连接。
+  @Builder
+  PanelMore() {
+    Column() {
+      this.PanelToggle('info', tr("显示统计信息"), this.statsVisible, (value: boolean) => this.statsVisible = value)
+      this.PanelRule()
+      this.PanelListRow('exit', tr("退出远控"), '', 'danger',
+        () => { this.release(); this.state.modal = 'disconnect'; this.menu = ''; this.keyboard = false; })
+    }.width('100%').backgroundColor(MobileTheme.panelCard).borderRadius(16).clip(true)
+  }
+  @Builder
+  PanelNetwork() {
+    Row({ space: 4 }) {
+      Text('').width(52)
+      Text(tr("接收")).fontSize(12).fontColor(MobileTheme.panelMuted).layoutWeight(1).textAlign(TextAlign.End)
+      Text(tr("发送")).fontSize(12).fontColor(MobileTheme.panelMuted).layoutWeight(1).textAlign(TextAlign.End)
+      Text(tr("丢包率")).fontSize(12).minFontSize(8).maxFontSize(12).maxLines(2).fontColor(MobileTheme.panelMuted).width(50).textAlign(TextAlign.End)
+    }.padding({ left: 8, right: 8 }).height(24).width('100%')
+    Column() {
+      this.NetworkRow(tr("视频"), this.controller?.network.current(this.state.networkTime)?.video)
+      this.NetworkRow(tr("音频"), this.controller?.network.current(this.state.networkTime)?.audio)
+      this.NetworkRow(tr("数据"), this.controller?.network.current(this.state.networkTime)?.data)
+      this.NetworkRow(tr("合计"), this.controller?.network.current(this.state.networkTime)?.total)
+    }.width('100%')
+    Divider().strokeWidth(0.5).color(MobileTheme.panelLine).margin({ top: 2, bottom: 2 })
+    this.NetworkDetail(tr("帧率"), `${this.controller?.network.fps(this.state.networkTime) ?? '—'} FPS`)
+    this.NetworkDetail(tr("分辨率"), this.state.hasFrame ? `${this.state.width} × ${this.state.height}` : '—')
+    this.NetworkDetail(tr("画面延时"), NetworkStatistics.delay(this.controller?.network.latency(this.state.networkTime) ?? -1))
+    this.NetworkDetail(tr("连接延时（RTT）"), NetworkStatistics.delay(this.state.networkTime - (this.controller?.network.rttTime ?? 0) < 3000 ? this.controller?.network.rtt ?? -1 : -1))
+    if (this.controller?.network.current(this.state.networkTime)?.mode === 0
+      && this.controller?.network.report?.localEndpoint && this.controller?.network.report?.remoteEndpoint) {
+      Row({ space: 4 }) {
+        Text(tr("连接方式")).fontSize(13).fontColor(MobileTheme.panelMuted).layoutWeight(1)
+        Text(tr("P2P 直连")).fontSize(13).fontColor('#7BA6FF')
+        MobileIcon({ name: 'chevron', iconExtent: 14, color: '#7BA6FF' })
+          .rotate({ angle: this.endpointsExpanded ? 90 : 0 })
+      }.width('100%').constraintSize({ minHeight: 32 })
+        .onClick(() => { this.endpointsExpanded = !this.endpointsExpanded; })
+        .onDisAppear(() => { this.endpointsExpanded = false; })
+      if (this.endpointsExpanded) {
+        this.NetworkCodec(tr("本端地址"), this.controller?.network.report?.localEndpoint || '—')
+        this.NetworkCodec(tr("对端地址"), this.controller?.network.report?.remoteEndpoint || '—')
+      }
+    } else {
+      this.NetworkDetail(tr("连接方式"), this.controller?.network.mode(this.state.networkTime) ?? '—')
+    }
+    this.NetworkDetail(tr("媒体加密"), this.controller?.network.current(this.state.networkTime) === undefined ? '—' : this.controller?.network.report?.srtp ? tr("SRTP 已启用") : tr("未启用"), this.controller?.network.current(this.state.networkTime)?.srtp === true)
+    this.NetworkCodec(tr("被控端编码器"), this.controller?.network.remoteEncoder || '—')
+    this.NetworkCodec(tr("控制端解码器"), this.controller?.network.report?.decoder || '—')
+  }
+  @Builder
+  ControlPanel() {
+    Column() {
+      // 面板上方的空白区域作为遮罩，点击收起面板。
+      Column() {}.layoutWeight(1).width('100%').onClick(() => this.menu = '')
+      Column() {
+        Scroll() {
+          Column({ space: 12 }) {
+            if (this.menu === 'controls') { this.PanelRoot() }
+            else {
+              this.PanelHeader(this.panelTitle())
+              if (this.menu === 'video') { this.PanelVideo() }
+              else if (this.menu === 'screen') { this.PanelScreen() }
+              else if (this.menu === 'device') { this.PanelDevice() }
+              else if (this.menu === 'security') { this.PanelSecurity() }
+              else if (this.menu === 'tools') { this.PanelTools() }
+              else if (this.menu === 'more') { this.PanelMore() }
+              else { this.PanelNetwork() }
             }
-            if (this.state.privacyFeedback) { Text(this.state.privacyFeedback).fontSize(11).fontColor(MobileTheme.secondary).width('100%') }
-            if (this.state.transfer) { Text(this.state.transfer).fontSize(11).fontColor(MobileTheme.secondary).width('100%') }
-            if (this.state.receivedPath) { Button(tr("保存收到的文件"), { type: ButtonType.Normal }).fontSize(14).fontColor(MobileTheme.blue).backgroundColor(Color.White).height(42).width('100%').onClick(() => this.controller?.saveFile()) }
-          } else if (this.menu === 'video') {
-            Text(tr("被控端分辨率")).fontSize(12).width('100%')
-            Button(`${this.state.resolutionCurrent} ▾`, { type: ButtonType.Normal })
-              .fontSize(13).fontColor(MobileTheme.ink).backgroundColor('#F0F0F2').borderRadius(7)
-              .width('100%').height(34).enabled(this.state.resolutionEnabled)
-              .bindMenu(this.ResolutionMenu(this.state.resolutionModes, this.state.selectedDisplay, this.state.resolutionKey))
-            if (this.state.resolutionFeedback) { Text(this.state.resolutionFeedback).fontSize(12).fontColor(MobileTheme.secondary).width('100%') }
-            Text(this.state.videoFeedback).fontSize(12).fontColor(MobileTheme.secondary).width('100%')
-            Text(tr("画面质量")).fontSize(12).width('100%')
-            MobileSegment({ labels: [tr("低"), tr("中"), tr("高")], selection: this.state.videoQuality,
-              available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(0, i) })
-            Text(tr("画面采集帧率")).fontSize(12).width('100%')
-            MobileSegment({ labels: ['30 fps', '60 fps'], selection: this.state.videoRate === 60 ? 1 : 0,
-              available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(1, i ? 60 : 30) })
-            Text(tr("画面偏好")).fontSize(12).width('100%')
-            MobileSegment({ labels: [tr("帧率优先"), tr("画质优先"), tr("平衡")], selection: this.state.videoSelectedPreference,
-              available: this.state.videoSupported, changed: (i: number) => this.controller?.updateVideo(2, i) })
-          } else {
-            Row({ space: 4 }) {
-              Text('').width(48)
-              Text(tr("接收")).fontSize(11).fontColor(MobileTheme.secondary).layoutWeight(1).textAlign(TextAlign.End)
-              Text(tr("发送")).fontSize(11).fontColor(MobileTheme.secondary).layoutWeight(1).textAlign(TextAlign.End)
-              Text(tr("丢包率")).fontSize(11).minFontSize(8).maxFontSize(11).maxLines(2).fontColor(MobileTheme.secondary).width(46).textAlign(TextAlign.End)
-            }.padding({ left: 4, right: 4 }).height(24).width('100%')
-            Column() {
-              this.NetworkRow(tr("视频"), this.controller?.network.current(this.state.networkTime)?.video)
-              this.NetworkRow(tr("音频"), this.controller?.network.current(this.state.networkTime)?.audio)
-              this.NetworkRow(tr("数据"), this.controller?.network.current(this.state.networkTime)?.data)
-              this.NetworkRow(tr("合计"), this.controller?.network.current(this.state.networkTime)?.total)
-            }.width('100%')
-            Divider().strokeWidth(0.5).color(MobileTheme.line).margin({ top: 2, bottom: 2 })
-            this.NetworkDetail(tr("帧率"), `${this.controller?.network.fps(this.state.networkTime) ?? '—'} FPS`)
-            this.NetworkDetail(tr("分辨率"), this.state.hasFrame ? `${this.state.width} × ${this.state.height}` : '—')
-            this.NetworkDetail(tr("画面延时"), NetworkStatistics.delay(this.controller?.network.latency(this.state.networkTime) ?? -1))
-            this.NetworkDetail(tr("连接延时（RTT）"), NetworkStatistics.delay(this.state.networkTime - (this.controller?.network.rttTime ?? 0) < 3000 ? this.controller?.network.rtt ?? -1 : -1))
-            if (this.controller?.network.current(this.state.networkTime)?.mode === 0
-              && this.controller?.network.report?.localEndpoint && this.controller?.network.report?.remoteEndpoint) {
-              Row({ space: 4 }) {
-                Text(tr("连接方式")).fontSize(12).fontColor(MobileTheme.secondary).layoutWeight(1)
-                Text(tr("P2P 直连")).fontSize(12).fontColor(MobileTheme.blue)
-                MobileIcon({ name: 'chevron', iconExtent: 13, color: MobileTheme.blue })
-                  .rotate({ angle: this.endpointsExpanded ? 90 : 0 })
-              }.width('100%').constraintSize({ minHeight: 28 })
-                .onClick(() => { this.endpointsExpanded = !this.endpointsExpanded; })
-                .onDisAppear(() => { this.endpointsExpanded = false; })
-              if (this.endpointsExpanded) {
-                this.NetworkCodec(tr("本端地址"), this.controller?.network.report?.localEndpoint || '—')
-                this.NetworkCodec(tr("对端地址"), this.controller?.network.report?.remoteEndpoint || '—')
-              }
-            } else {
-              this.NetworkDetail(tr("连接方式"), this.controller?.network.mode(this.state.networkTime) ?? '—')
-            }
-            this.NetworkDetail(tr("媒体加密"), this.controller?.network.current(this.state.networkTime) === undefined ? '—' : this.controller?.network.report?.srtp ? tr("SRTP 已启用") : tr("未启用"), this.controller?.network.current(this.state.networkTime)?.srtp === true)
-            this.NetworkCodec(tr("被控端编码器"), this.controller?.network.remoteEncoder || '—')
-            this.NetworkCodec(tr("控制端解码器"), this.controller?.network.report?.decoder || '—')
-          }
-        }.width('100%')
-      }.constraintSize({ maxHeight: Math.max(48, this.viewHeight - 132) }).width('100%').scrollBar(BarState.Off)
-      Button(tr("断开连接"), { type: ButtonType.Normal }).fontSize(14).fontColor(Color.White).width('100%').height(34).borderRadius(8).backgroundColor(MobileTheme.red)
-        .onClick(() => { this.release(); this.state.modal = 'disconnect'; this.menu = ''; this.keyboard = false; })
-    }.padding(12).width(this.menuWidth()).backgroundColor(Color.White).borderRadius(18)
-      .border({ width: 0.5, color: MobileTheme.line }).shadow({ radius: 24, color: '#33000000', offsetY: 6 })
-      .onAreaChange((_old: Area, next: Area) => this.menuHeight = Number(next.height))
-      .position({ x: this.menuX(), y: clamp(this.orbY, 8, Math.max(8, this.viewHeight - this.menuHeight - 8)) })
+          }.width('100%').padding({ left: 14, right: 14, top: 16, bottom: 16 })
+        }.width('100%').constraintSize({ maxHeight: this.panelMaxHeight() }).scrollBar(BarState.Off)
+      }.width(Math.min(this.viewWidth, 560)).backgroundColor(MobileTheme.panel)
+        .borderRadius({ topLeft: 24, topRight: 24, bottomLeft: 0, bottomRight: 0 }).backdropBlur(30)
+    }.width('100%').height('100%').alignItems(HorizontalAlign.Center)
+  }
+  // 顶部居中的提示条：深色半透明胶囊，带关闭按钮。
+  @Builder
+  HintToast(text: string) {
+    Row({ space: 6 }) {
+      Text(text).fontSize(14).fontColor('#FFFFFF').maxLines(3).textOverflow({ overflow: TextOverflow.Ellipsis }).layoutWeight(1)
+      Stack() { MobileIcon({ name: 'close', iconExtent: 16, color: '#FFFFFF' }) }.width(36).height(36)
+        .accessibilityLevel('yes').accessibilityText(tr("关闭")).onClick(() => this.toastDismissed = text)
+    }.padding({ left: 16, right: 6, top: 4, bottom: 4 }).width(Math.min(340, Math.max(120, this.viewWidth - 32)))
+      .backgroundColor('#B31F2329').borderRadius(22).backdropBlur(20).border({ width: 0.75, color: '#33FFFFFF' })
+      .position({ x: (this.viewWidth - Math.min(340, Math.max(120, this.viewWidth - 32))) / 2, y: 52 })
   }
   @Builder
   Keyboard() {
@@ -447,72 +697,80 @@ export struct MobileRemoteView {
       })
       .onDisAppear(() => { this.viewport.setKeyboardBounds(); this.applyViewport(); })
   }
+  // 虚拟鼠标按键：圆形深灰底，鼠标图标对应一侧为品牌蓝，按下时底色提亮。
+  @Builder
+  MouseButton(button: number) {
+    Stack() {
+      MobileIcon({ name: 'mbody', iconExtent: 30, color: '#B8BDC6' })
+      MobileIcon({ name: button === 0 ? 'mhl' : 'mhr', iconExtent: 30, color: MobileTheme.blue })
+    }.width(52).height(52).borderRadius(26)
+      .backgroundColor(button === 0 && this.leftHeld || button === 2 && this.rightHeld ? '#4A5778' : '#2C2E33')
+      .accessibilityText(button === 0 ? tr("鼠标左键，按住拖动") : tr("鼠标右键，按住拖动"))
+      .onTouch((event: TouchEvent) => this.barTouch(event, button))
+  }
   @Builder
   MouseBar() {
     Column() {
-      Stack() { Row() {}.width(28).height(3).borderRadius(2).backgroundColor(MobileTheme.secondary) }
+      Stack() { Row() {}.width(28).height(3).borderRadius(2).backgroundColor('#5F656E') }
         .width('100%').height(20).accessibilityText(tr('拖动虚拟鼠标'))
         .gesture(PanGesture().onActionStart(() => { this.mouseDragOrigin = this.mousePosition(); })
           .onActionUpdate((event: GestureEvent) => this.dragMouseBar(event)))
-      Row({ space: 2 }) {
-        ForEach([0, 1, 2], (button: number) => {
+      Row({ space: 10 }) {
+        this.MouseButton(0)
+        this.MouseButton(2)
+        Stack() {
           Stack() {
-            if (button === 1) {
-              Stack() {
-                Column({ space: 4 }) {
-                  ForEach([0, 1, 2, 3, 4, 5, 6], (line: number) => { Row() {}.height(3).width(14).backgroundColor('#737378') })
-                }.translate({ y: this.wheelOffset - 8 })
-              }.width(18).height(30).clip(true)
-            } else { MobileIcon({ name: button === 0 ? 'mouse_left' : 'mouse_right', iconExtent: 22 }) }
-          }.width(44).height(44).borderRadius(7).clip(true)
-            .backgroundColor(button === 0 && this.leftHeld || button === 2 && this.rightHeld ? '#9BC7F7' : '#E9E9EE')
-            .accessibilityText(button === 0 ? tr("鼠标左键，按住拖动") : button === 1 ? tr("滚轮，上下滑动") : tr("鼠标右键，按住拖动"))
-            .onTouch((event: TouchEvent) => this.barTouch(event, button))
-        })
-      }.height(48)
-    }.width(mouseBarWidth).height(mouseBarHeight).backgroundColor('#FFFFFF').borderRadius(10)
-      .border({ width: 0.5, color: MobileTheme.line }).shadow({ radius: 12, color: '#33000000', offsetY: 4 }).position(this.mousePosition())
+            MobileIcon({ name: 'wheel', iconExtent: 28, color: MobileTheme.blue })
+          }.width(34).height(52).borderRadius(10).backgroundColor('#DADDE3').translate({ y: this.wheelOffset - 4 })
+        }.width(44).height(mouseWheelHeight).borderRadius(14).backgroundColor('#1E2024').clip(true)
+          .accessibilityText(tr("滚轮，上下滑动"))
+          .onTouch((event: TouchEvent) => this.barTouch(event, 1))
+      }.height(mouseWheelHeight).alignItems(VerticalAlign.Center)
+    }.width(mouseBarWidth).height(mouseBarHeight).position(this.mousePosition())
   }
   build() {
     Stack({ alignContent: Alignment.TopStart }) {
-      XComponent({ id: 'mobileVideo', type: XComponentType.SURFACE, controller: this.surface })
-        .width(this.videoWidth).height(this.videoHeight).position({ x: this.videoLeft, y: this.videoTop })
-        .scale({ x: this.zoom, y: this.zoom }).onLoad(() => this.controller?.surface(this.surface.getXComponentSurfaceId(), this.surface))
-        .onDestroy(() => this.controller?.surface('0'))
-      if (!this.state.hasFrame) {
-        Column({ space: 12 }) {
-          LoadingProgress().width(32).height(32).color(Color.White)
-          Text(tr("等待远端画面…")).fontSize(14).fontColor(Color.White)
-        }.padding(20).constraintSize({ minWidth: 200 }).backgroundColor('#B0202024').borderRadius(14)
-          .position({ x: (this.viewWidth - 200) / 2, y: (this.viewHeight - 104) / 2 }).hitTestBehavior(HitTestMode.None)
-      }
-      Column() {}.width('100%').height('100%').focusable(!this.shortcutManager).enabled(!this.shortcutManager).defaultFocus(true)
-        .onTouch((e: TouchEvent) => this.touch(e)).onMouse((e: MouseEvent) => this.physicalMouse(e))
-        .onAxisEvent((event: AxisEvent) => { const delta = event.getVerticalAxisValue(); if (delta) this.mouse.scroll(-delta); })
-        .onKeyEvent((e: KeyEvent) => { if (this.shortcutManager) return false; if (e.type === KeyType.Down || e.type === KeyType.Up) { this.controller?.physicalKey(e.keyCode, e.type === KeyType.Down); return true; } return false; })
-        .onBlur(() => this.controller?.release())
-        .accessibilityText(tr("远程桌面：轻触点击、长按右键、双指捏合缩放、放大后双指拖动画面，原始比例下双指滚动"))
-      MobileIcon({ name: 'cursor', iconExtent: 24, color: '#000000' })
-        .position({ x: this.cursorX - 1, y: this.cursorY - 1 }).hitTestBehavior(HitTestMode.None)
-      if (this.menu) { Column() {}.width('100%').height('100%').onClick(() => this.menu = '') }
-      if (this.keyboard) { this.Keyboard() }
-      if (this.mouseVisible && this.state.hasFrame) { this.MouseBar() }
-      if (this.menu) { this.Menu() }
-      Stack() {
-        Image($r('app.media.mobile_brand')).width(46).height(46).objectFit(ImageFit.Cover).borderRadius(23).draggable(false).hitTestBehavior(HitTestMode.None)
-      }.width(54).height(54).backgroundColor('#F5F5F7').borderRadius(27).shadow({ radius: 14, color: '#33000000', offsetY: 4 })
-        .position({ x: this.orbX, y: this.orbY }).accessibilityText(tr("远程控制菜单，拖动可移动")).accessibilityLevel('yes')
-        .onTouch((e: TouchEvent) => this.orbTouch(e))
+      Column() {
+        Stack({ alignContent: Alignment.TopStart }) {
+          XComponent({ id: 'mobileVideo', type: XComponentType.SURFACE, controller: this.surface })
+            .width(this.videoWidth).height(this.videoHeight).position({ x: this.videoLeft, y: this.videoTop })
+            .scale({ x: this.zoom, y: this.zoom }).onLoad(() => this.controller?.surface(this.surface.getXComponentSurfaceId(), this.surface))
+            .onDestroy(() => this.controller?.surface('0'))
+          if (!this.state.hasFrame) {
+            Column({ space: 12 }) {
+              LoadingProgress().width(32).height(32).color(Color.White)
+              Text(tr("等待远端画面…")).fontSize(14).fontColor(Color.White)
+            }.padding(20).constraintSize({ minWidth: 200 }).backgroundColor('#B0202024').borderRadius(14)
+              .position({ x: (this.viewWidth - 200) / 2, y: (this.viewHeight - 104) / 2 }).hitTestBehavior(HitTestMode.None)
+          }
+          Column() {}.width('100%').height('100%').focusable(!this.shortcutManager).enabled(!this.shortcutManager).defaultFocus(true)
+            .onTouch((e: TouchEvent) => this.touch(e)).onMouse((e: MouseEvent) => this.physicalMouse(e))
+            .onAxisEvent((event: AxisEvent) => { const delta = event.getVerticalAxisValue(); if (delta) this.mouse.scroll(-delta); })
+            .onKeyEvent((e: KeyEvent) => { if (this.shortcutManager) return false; if (e.type === KeyType.Down || e.type === KeyType.Up) { this.controller?.physicalKey(e.keyCode, e.type === KeyType.Down); return true; } return false; })
+            .onBlur(() => this.controller?.release())
+            .accessibilityText(tr("远程桌面：轻触点击、长按右键、双指捏合缩放、放大后双指拖动画面，原始比例下双指滚动"))
+          MobileIcon({ name: 'cursor', iconExtent: 24, color: '#000000' })
+            .position({ x: this.cursorX - 1, y: this.cursorY - 1 }).hitTestBehavior(HitTestMode.None)
+          if (this.statsVisible) {
+            Text(this.statsText()).fontSize(12).lineHeight(17).fontFamily('monospace').fontColor('#F2F2F2')
+              .position({ x: 14, y: 14 }).hitTestBehavior(HitTestMode.None).accessibilityLevel('no')
+          }
+          if (this.state.privacyFeedback !== '' && this.state.privacyFeedback !== this.toastDismissed && this.menu === '') { this.HintToast(this.state.privacyFeedback) }
+          if (this.keyboard) { this.Keyboard() }
+          if (this.mouseVisible && this.state.hasFrame) { this.MouseBar() }
+          if (this.menu) { this.ControlPanel() }
+        }.width('100%').layoutWeight(1).backgroundColor(Color.Black).clip(true)
+          .onAreaChange((_old: Area, next: Area) => {
+            this.release(); this.viewWidth = Number(next.width); this.viewHeight = Number(next.height); this.fit();
+            this.keyboardX = clamp(this.keyboardX, 8, this.viewWidth - this.keyboardWidth() - 8);
+          })
+        this.SessionToolbar()
+      }.width('100%').height('100%').backgroundColor(Color.Black)
+        .onAreaChange((_old: Area, next: Area) => { this.totalHeight = Number(next.height); })
       if (this.shortcutManager) {
         RemoteShortcutManager({ store: this.shortcutStore, platform: RemoteShortcuts.platform(this.state.platform),
           changed: () => this.refreshShortcuts(), close: () => { this.shortcutManager = false; this.refreshShortcuts(); } })
       }
-    }.width('100%').height('100%').backgroundColor(Color.Black).clip(true)
-      .onAreaChange((_old: Area, next: Area) => {
-        this.release(); this.viewWidth = Number(next.width); this.viewHeight = Number(next.height); this.fit();
-        if (!this.orbPositioned && this.viewWidth > 100) { this.orbX = this.viewWidth - 66; this.orbY = 17; this.orbPositioned = true; }
-        this.orbX = clamp(this.orbX, 8, this.viewWidth - 62); this.orbY = clamp(this.orbY, 8, this.viewHeight - 62);
-        this.keyboardX = clamp(this.keyboardX, 8, this.viewWidth - this.keyboardWidth() - 8);
-      })
+    }.width('100%').height('100%').backgroundColor(Color.Black)
   }
 }

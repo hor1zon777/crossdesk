@@ -361,7 +361,8 @@ export component UuSettingsCard inherits FlatSurface {
     in property <bool> enabled: true;
     in property <length> right-reserve: 140px;
 
-    min-height: root.description != "" ? 68px : 60px;
+    // 参考样式：有无说明文字的卡片等高。
+    min-height: 72px;
     background: UuTheme.surface;
     outline-color: UuTheme.border-solid;
     border-radius: UuTheme.radius-control;

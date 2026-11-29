@@ -276,7 +276,13 @@ private struct FloatingTabBar: View {
             .frame(maxWidth: .infinity, minHeight: 56)
             .background {
                 if selected {
-                    Capsule().fill(MobileTheme.brand.opacity(0.14))
+                    Capsule()
+                        .fill(LinearGradient(colors: [MobileTheme.brand.opacity(0.22),
+                                                      MobileTheme.brand.opacity(0.08)],
+                                             startPoint: .top, endPoint: .bottom))
+                        .overlay {
+                            Capsule().strokeBorder(Color.white.opacity(0.7), lineWidth: 0.8)
+                        }
                 }
             }
             .contentShape(Capsule())
@@ -731,14 +737,13 @@ private struct ConnectionHomeView: View {
             }
         } label: {
             HStack(spacing: 6) {
-                Image(systemName: "rectangle.stack")
-                    .font(.system(size: 15, weight: .medium))
+                Image(systemName: UIImage(systemName: "laptopcomputer.and.iphone") == nil
+                      ? "rectangle.stack" : "laptopcomputer.and.iphone")
+                    .font(.system(size: 16, weight: .regular))
                 Text(verbatim: selected)
                     .lineLimit(1)
-                Image(systemName: "chevron.up.chevron.down")
-                    .font(.caption2.weight(.semibold))
             }
-            .font(.system(size: 15, weight: .medium))
+            .font(.system(size: 16, weight: .regular))
             .foregroundStyle(Color.primary.opacity(0.78))
             .padding(.horizontal, 14)
             .padding(.vertical, 9)
@@ -1078,7 +1083,7 @@ private struct RecentConnectionCard: View {
         HStack(spacing: 8) {
             VStack(alignment: .leading, spacing: 6) {
                 Text(connection.displayName)
-                    .font(.system(size: 17, weight: .medium))
+                    .font(.system(size: 19, weight: .regular))
                     .foregroundStyle(dimmed ? Color(uiColor: .secondaryLabel) : Color(uiColor: .label))
                     .lineLimit(1)
                     .minimumScaleFactor(0.8)
@@ -1118,10 +1123,10 @@ private struct RecentConnectionCard: View {
             RoundedRectangle(cornerRadius: 5, style: .continuous)
                 .fill(dimmed ? Color(.systemGray3) : MobileTheme.brand)
             Image(systemName: platformSymbol)
-                .font(.system(size: 11, weight: .bold))
+                .font(.system(size: 12, weight: .bold))
                 .foregroundStyle(.white)
         }
-        .frame(width: 20, height: 20)
+        .frame(width: 22, height: 22)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(String(format: NSLocalizedString("被控端平台：%1$@", comment: ""), String(describing: connection.platform.displayName)))
     }

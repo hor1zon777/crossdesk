@@ -185,10 +185,11 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   if (!Check(main->get_settings_tab() == 1, "Settings tabs must switch without pointer movement")) return false;
   screen.Click(298.0f, 118.0f, 4);
   if (!Check(main->get_settings_tab() == 0, "Settings tabs must switch back immediately")) return false;
-  // Language SettingsSelect (width 184) right-aligned in 600px card at x=680..864, y=206.
+  // Language SettingsSelect (width 184) right-aligned in the first 72px card (no section
+  // header above it) at x=680..864, y=186.
   const int combo_x = 772;
-  const int combo_y = 206;
-  const int popup_y = 224;
+  const int combo_y = 186;
+  const int popup_y = 204;
   const auto combo_closed = screen.Region(combo_x - 35, popup_y + 2, 60, 60);
   screen.Click(float(combo_x), float(combo_y));
   if (!Check(screen.Region(combo_x - 35, popup_y + 2, 60, 60) != combo_closed,
@@ -199,11 +200,11 @@ bool VerifyWorkbenchPopups(RenderTestPlatform& platform) {
   screen.Click(float(combo_x), float(combo_y));
   screen.Click(float(combo_x), float(popup_y + 42), 4);
   if (!Check(main->get_language_index() == 1, "Settings dropdown must apply a selected row")) return false;
-  // Switch to Tab 1 ("视频 · 桌面墙") where Codec dropdown lives (x=744..864, y=206).
+  // Switch to Tab 1 ("视频 · 桌面墙") where Codec dropdown lives (x=744..864, y=186).
   // A session starting while a codec menu is open disables the setting.
   screen.Click(560.0f, 118.0f, 4);
   const int codec_x = 804;
-  const int codec_y = 206;
+  const int codec_y = 186;
   screen.Click(float(codec_x), float(codec_y));
   main->set_settings_session_active(true);
   screen.Settle();
@@ -241,8 +242,8 @@ bool VerifyAutostartSettings(RenderTestPlatform& platform) {
   main->on_refresh_autostart_status([&] { ++refreshes; });
   main->show(); main->set_settings_open(true); screen.Settle();
   if (!Check(refreshes == 1, "Opening managed autostart settings must query the system")) return false;
-  // Autostart card is directly visible on Tab 0 (x=280..880, y=278..342); ToggleSwitch center at (845, 310).
-  const float toggle_x = 845.0f, toggle_y = 308.0f;
+  // Autostart card is the second 72px card on Tab 0 (x=280..880, y=226..298); ToggleSwitch center at (845, 262).
+  const float toggle_x = 845.0f, toggle_y = 262.0f;
   const auto toggle_pixels = [&] {
     return screen.Region(int(toggle_x - 18), int(toggle_y - 10), 36, 20);
   };

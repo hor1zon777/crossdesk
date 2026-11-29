@@ -79,6 +79,8 @@ export component SponsorshipButtonRow inherits VerticalLayout {
 export component RemoteAssistPage inherits Rectangle {
     in property <bool> lan-mode: false;
     in property <bool> ip-direct-enabled: true;
+    // 连接中禁止切换 ID / IP 模式。
+    in property <bool> mode-switch-enabled: true;
     in property <bool> window-active: true;
     in property <bool> main-unobstructed: true;
     in property <bool> compact-language: false;
@@ -106,6 +108,7 @@ export component RemoteAssistPage inherits Rectangle {
     in property <[string]> recent-groups;
     in-out property <int> recent-group-index: 0;
 
+    callback select-connection-mode(bool);
     callback copy-local-address();
     callback toggle-password-visibility();
     callback refresh-password();
@@ -195,21 +198,54 @@ export component RemoteAssistPage inherits Rectangle {
                                 overflow: elide;
                             }
                         }
-                        VerticalLayout {
+                        // 连接方式切换：由标题栏移入本卡片右上角，标题栏只保留品牌与工具图标。
+                        if root.ip-direct-enabled: VerticalLayout {
                             alignment: center;
                             Rectangle {
-                                width: mode-chip-lbl.preferred-width + 16px;
-                                height: 22px;
-                                border-radius: 11px;
-                                background: UuTheme.brand-light;
-                                animate width { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
-                                mode-chip-lbl := Text {
-                                    text: root.lan-mode ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
-                                    font-size: 11px;
-                                    font-weight: 600;
-                                    color: UuTheme.brand-hover-solid;
-                                    horizontal-alignment: center;
-                                    vertical-alignment: center;
+                                width: 136px;
+                                height: 28px;
+                                border-radius: 14px;
+                                background: UuTheme.titlebar-bg;
+                                border-width: 1px;
+                                border-color: UuTheme.border;
+                                opacity: root.mode-switch-enabled ? 1.0 : 0.55;
+                                animate opacity { duration: 150ms; easing: ease-out-quad; }
+                                accessible-role: switch;
+                                accessible-label: GalleryStrings.texts[65];
+                                accessible-checked: root.lan-mode;
+                                accessible-action-default => { root.select-connection-mode(!root.lan-mode); }
+
+                                Rectangle {
+                                    x: root.lan-mode ? parent.width / 2 : 2px;
+                                    y: 2px;
+                                    width: parent.width / 2 - 2px;
+                                    height: parent.height - 4px;
+                                    border-radius: 12px;
+                                    background: UuTheme.brand;
+                                    animate x { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                                }
+
+                                for is-lan in [false, true]: Rectangle {
+                                    x: is-lan ? parent.width / 2 : 2px;
+                                    width: parent.width / 2 - 2px;
+                                    height: parent.height;
+                                    Text {
+                                        text: is-lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
+                                        font-size: 12px;
+                                        font-weight: root.lan-mode == is-lan ? 600 : 400;
+                                        color: root.lan-mode == is-lan ? white
+                                            : mode-seg-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                                        horizontal-alignment: center;
+                                        vertical-alignment: center;
+                                        overflow: elide;
+                                        animate color { duration: 130ms; easing: ease-out-quad; }
+                                        accessible-role: none;
+                                    }
+                                    mode-seg-touch := TouchArea {
+                                        enabled: root.mode-switch-enabled;
+                                        mouse-cursor: pointer;
+                                        clicked => { root.select-connection-mode(is-lan); }
+                                    }
                                 }
                             }
                         }

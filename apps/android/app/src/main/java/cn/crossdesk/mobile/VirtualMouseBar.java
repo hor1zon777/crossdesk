@@ -16,7 +16,7 @@ import android.widget.LinearLayout;
 /** Touch ownership continues outside the original key bounds. */
 @SuppressLint("ViewConstructor")
 final class VirtualMouseBar extends LinearLayout {
-    static final int WIDTH_DP = 168, HEIGHT_DP = 72;
+    static final int WIDTH_DP = 176, HEIGHT_DP = 132;
     final FrameLayout dragHandle;
     private final RemoteMouseInput input;
     private final MobileUi ui;
@@ -26,28 +26,34 @@ final class VirtualMouseBar extends LinearLayout {
     VirtualMouseBar(MobileUi ui, RemoteMouseInput input) {
         super(ui.context); this.ui = ui; this.input = input;
         setOrientation(VERTICAL);
-        // 深色半透明的圆角底座，左右为圆形鼠标键，中间是滚轮。
-        GradientDrawable shell = ui.background(0xE61E2228, 30);
-        shell.setStroke(ui.dp(.75f), 0x33FFFFFF);
-        setBackground(shell);
+        // 无底座：左右两个圆形深灰鼠标键（对应一侧高亮为品牌蓝）与右侧的竖条滚轮各自悬浮，顶部是拖动把手。
         setMotionEventSplittingEnabled(true);
         dragHandle = new FrameLayout(ui.context);
         dragHandle.setContentDescription(L10n.tr("拖动虚拟鼠标"));
+        FrameLayout pill = new FrameLayout(ui.context);
+        GradientDrawable pillShape = ui.background(0xCC1E2228, 9);
+        pillShape.setStroke(ui.dp(.75f), 0x33FFFFFF);
+        pill.setBackground(pillShape);
         View grip = new View(ui.context);
-        grip.setBackground(ui.background(0x66FFFFFF, 2));
-        dragHandle.addView(grip, new FrameLayout.LayoutParams(ui.dp(28), ui.dp(3), Gravity.CENTER));
+        grip.setBackground(ui.background(0x88FFFFFF, 2));
+        pill.addView(grip, new FrameLayout.LayoutParams(ui.dp(24), ui.dp(3), Gravity.CENTER));
+        dragHandle.addView(pill, new FrameLayout.LayoutParams(ui.dp(56), ui.dp(18), Gravity.CENTER));
         addView(dragHandle, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(20)));
         LinearLayout row = ui.row();
         row.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         row.setMotionEventSplittingEnabled(true);
-        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(52)));
+        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(112)));
         keys[0] = key(L10n.tr("鼠标左键，按住并拖动，松开结束拖拽"), 0);
         keys[1] = key(L10n.tr("鼠标滚轮，上下滑动，可滑出按键范围"), 1);
         keys[2] = key(L10n.tr("鼠标右键，按住并拖动，松开结束拖拽"), 2);
-        // 三个按键都保留不小于 44 × 44 dp 的触控范围；滚轮略窄，两侧圆形键各 52 dp。
+        // 三个按键都保留不小于 44 × 44 dp 的触控范围：两个圆形键各 52 dp，竖条滚轮 44 × 112 dp。
         row.addView(keys[0], new LayoutParams(ui.dp(52), ui.dp(52)));
-        row.addView(keys[1], new LayoutParams(0, ui.dp(52), 1));
-        row.addView(keys[2], new LayoutParams(ui.dp(52), ui.dp(52)));
+        LayoutParams rightKey = new LayoutParams(ui.dp(52), ui.dp(52));
+        rightKey.setMarginStart(ui.dp(6));
+        row.addView(keys[2], rightKey);
+        LayoutParams wheel = new LayoutParams(0, LayoutParams.MATCH_PARENT, 1);
+        wheel.setMarginStart(ui.dp(6));
+        row.addView(keys[1], wheel);
         input.didCancel = this::resetTouches;
         setContentDescription(L10n.tr("虚拟鼠标"));
     }
@@ -158,7 +164,7 @@ final class VirtualMouseBar extends LinearLayout {
             canvas.restore();
         }
     }
-    /** 滚轮：深色轨道里的浅色滑块，等距横纹随手指循环移动（每 5 dp 一圈），蓝色箭头标示上下滚动。 */
+    /** 滚轮：竖条深色轨道里的浅色滑块，等距横纹随手指循环移动（每 5 dp 一圈），蓝色箭头标示上下滚动。 */
     private static final class WheelKey extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
         private final Path clip = new Path(), arrows = new Path();
@@ -173,8 +179,8 @@ final class VirtualMouseBar extends LinearLayout {
             invalidate();
         }
         @Override protected void onDraw(Canvas canvas) {
-            float w = Math.min(getWidth(), 34 * density), h = 46 * density;
-            float left = (getWidth() - w) / 2f, top = (getHeight() - h) / 2f;
+            float w = Math.min(getWidth(), 30 * density), h = getHeight();
+            float left = (getWidth() - w) / 2f, top = 0;
             paint.setStyle(Paint.Style.FILL);
             paint.setColor(isPressed() ? 0xFF4C525B : 0xFF2B2F36);
             canvas.drawRoundRect(left, top, left + w, top + h, w / 2f, w / 2f, paint);

@@ -440,3 +440,12 @@
 "断开前请求 Windows 电脑锁屏" = "Bağlantı kesilmeden önce Windows bilgisayarı kilitler";
 "操作" = "Kontroller";
 "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Oturum sırasında gizlilik ekranını açıp kapatmak bu seçeneği günceller ve sonraki bağlantıda geri yüklenir. Masaüstünü kilitleme yalnızca Windows ana bilgisayarlarda desteklenir; “Bağlantı kesilince ekranı kilitle” açık olan ana bilgisayarlar bağlantı kesildikten sonra her zaman kilitlenir.";
+"展开所有窗口" = "Tüm pencereler";
+"退出远控" = "Oturumdan çık";
+"旋转屏幕" = "Ekranı döndür";
+"画质" = "Görüntü kalitesi";
+"屏幕" = "Ekran";
+"外设" = "Çevre birimleri";
+"安全" = "Güvenlik";
+"工具" = "Araçlar";
+"更多" = "Diğer";

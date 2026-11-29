@@ -459,4 +459,19 @@
     <string name="text_ef611c008f803d1d" formatted="false">"Устройства в сети"</string>
     <string name="text_e14b0dad1dc7c875" formatted="false">"Устройства не в сети"</string>
     <string name="text_7c01cf03f9e253b0" formatted="false">"Устройства по прямому IP"</string>
+    <string name="text_58d6d3a2ec4b6b4b" formatted="false">"Все окна"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"Выйти из сеанса"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"Повернуть экран"</string>
+    <string name="text_9859161216f66e3d" formatted="false">"Мини-окно"</string>
+    <string name="text_f9668f59abb58334" formatted="false">"Трафик за это подключение"</string>
+    <string name="text_15272ea346d86b8d" formatted="false">"Требуется внимание: конфиденциальность и безопасность"</string>
+    <string name="text_77ccdb7ba817da96" formatted="false">"Качество"</string>
+    <string name="text_04d4aba0ab5fccc8" formatted="false">"Экран"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"Периферия"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"Безопасность"</string>
+    <string name="text_5ca6730d44152201" formatted="false">"Инструменты"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"Ещё"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"Сенсорный экран"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"Указатель мыши"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"Управление"</string>
 </resources>

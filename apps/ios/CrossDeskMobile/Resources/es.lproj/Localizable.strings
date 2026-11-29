@@ -440,3 +440,12 @@
 "断开前请求 Windows 电脑锁屏" = "Bloquea el equipo Windows antes de desconectar";
 "操作" = "Controles";
 "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Activar o desactivar la pantalla de privacidad durante una sesión actualiza esta opción, que se restaura en la próxima conexión. El bloqueo del escritorio solo es compatible con equipos Windows; los equipos con «Pantalla de bloqueo al desconectar» activado siempre se bloquean tras la desconexión.";
+"展开所有窗口" = "Todas las ventanas";
+"退出远控" = "Salir de la sesión";
+"旋转屏幕" = "Girar pantalla";
+"画质" = "Calidad de imagen";
+"屏幕" = "Pantalla";
+"外设" = "Periféricos";
+"安全" = "Seguridad";
+"工具" = "Herramientas";
+"更多" = "Más";

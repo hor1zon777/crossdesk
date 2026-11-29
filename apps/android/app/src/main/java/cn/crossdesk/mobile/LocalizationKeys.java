@@ -465,6 +465,21 @@ final class LocalizationKeys {
         IDS.put("在线设备", R.string.text_ef611c008f803d1d);
         IDS.put("离线设备", R.string.text_e14b0dad1dc7c875);
         IDS.put("IP 直连设备", R.string.text_7c01cf03f9e253b0);
+        IDS.put("展开所有窗口", R.string.text_58d6d3a2ec4b6b4b);
+        IDS.put("退出远控", R.string.text_5a767b28ce1b0564);
+        IDS.put("旋转屏幕", R.string.text_5809b1531fd7298a);
+        IDS.put("小窗", R.string.text_9859161216f66e3d);
+        IDS.put("本次连接已使用数据流量", R.string.text_f9668f59abb58334);
+        IDS.put("隐私安全状态需关注", R.string.text_15272ea346d86b8d);
+        IDS.put("画质", R.string.text_77ccdb7ba817da96);
+        IDS.put("屏幕", R.string.text_04d4aba0ab5fccc8);
+        IDS.put("外设", R.string.text_949926cfe6197f3c);
+        IDS.put("安全", R.string.text_afb63a620bdcff15);
+        IDS.put("工具", R.string.text_5ca6730d44152201);
+        IDS.put("更多", R.string.text_38844b135cf70dfc);
+        IDS.put("屏幕触控", R.string.text_906fec90ace905e6);
+        IDS.put("鼠标指针", R.string.text_a34dc213ad56b0db);
+        IDS.put("操作", R.string.text_ed31fbb483ee1b0a);
     }
     private LocalizationKeys() {}
 }

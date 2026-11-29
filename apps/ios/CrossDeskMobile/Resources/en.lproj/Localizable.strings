@@ -440,3 +440,12 @@
 "断开前请求 Windows 电脑锁屏" = "Asks the Windows computer to lock before disconnecting";
 "操作" = "Controls";
 "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Turning the privacy screen on or off during a session updates this option, and it is restored on the next connection. Locking the desktop is supported only on Windows hosts; hosts with “Lock screen on disconnect” enabled always lock after disconnecting.";
+"展开所有窗口" = "Show all windows";
+"退出远控" = "Exit remote";
+"旋转屏幕" = "Rotate screen";
+"画质" = "Quality";
+"屏幕" = "Screen";
+"外设" = "Peripherals";
+"安全" = "Security";
+"工具" = "Tools";
+"更多" = "More";

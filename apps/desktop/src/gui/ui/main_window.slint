@@ -991,7 +991,7 @@ export component MainWindow inherits Window {
                 }
             }
 
-            // Left: Brand Logo + Wordmark + ID|IP Pill Switch
+            // 左侧：品牌图标 + 应用名（常规字重，与参考样式一致）
             HorizontalLayout {
                 x: 16px; y: 0px;
                 width: self.preferred-width;
@@ -1010,66 +1010,11 @@ export component MainWindow inherits Window {
                 }
                 Text {
                     text: root.window-title;
-                    font-size: 15px;
-                    font-weight: 600;
+                    font-size: 13px;
                     color: UuTheme.text-heading;
                     vertical-alignment: center;
                 }
 
-                // Clean ID | IP Segmented Pill Switch (when !gallery-mode && ip-direct-enabled)
-                if !root.gallery-mode && root.ip-direct-enabled: VerticalLayout {
-                    alignment: center;
-                    padding-left: 10px;
-                    mode-pill := Rectangle {
-                        width: 124px;
-                        height: 28px;
-                        border-radius: 14px;
-                        background: #e4ecf4;
-                        border-width: 1px;
-                        border-color: UuTheme.border;
-                        opacity: !root.connection-pending && !root.lan-connecting ? 1.0 : 0.55;
-                        animate opacity { duration: 150ms; easing: ease-out-quad; }
-                        accessible-role: switch;
-                        accessible-label: GalleryStrings.texts[65];
-                        accessible-checked: root.lan-mode;
-                        accessible-action-default => { root.select-connection-mode(!root.lan-mode); }
-
-                        Rectangle {
-                            x: root.lan-mode ? parent.width / 2 : 2px;
-                            y: 2px;
-                            width: parent.width / 2 - 2px;
-                            height: parent.height - 4px;
-                            border-radius: 12px;
-                            background: UuTheme.surface;
-                            border-width: 1px;
-                            border-color: UuTheme.border-solid;
-                            animate x, width { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
-                        }
-
-                        for is-lan in [false, true]: Rectangle {
-                            x: is-lan ? parent.width / 2 : 2px;
-                            y: 0px;
-                            width: parent.width / 2 - 2px;
-                            height: parent.height;
-                            Text {
-                                text: is-lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
-                                font-size: 11px;
-                                font-weight: root.lan-mode == is-lan ? 600 : 500;
-                                color: root.lan-mode == is-lan ? UuTheme.brand-hover-solid
-                                    : seg-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
-                                horizontal-alignment: center;
-                                vertical-alignment: center;
-                                animate color { duration: 130ms; easing: ease-out-quad; }
-                                accessible-role: none;
-                            }
-                            seg-touch := TouchArea {
-                                enabled: !root.connection-pending && !root.lan-connecting;
-                                mouse-cursor: pointer;
-                                clicked => { root.select-connection-mode(is-lan); }
-                            }
-                        }
-                    }
-                }
             }
 
             // Right: 48×48 Utility Strip + 1×16 Divider + Minimize + Close
@@ -1165,6 +1110,41 @@ export component MainWindow inherits Window {
                     }
                 }
 
+                // 账号入口（48×48），由侧栏底部移到标题栏，已登录时右上角显示绿点。
+                if !root.gallery-mode: Rectangle {
+                    width: 48px; height: 48px;
+                    background: root.active-page == MainPage.account ? UuTheme.brand-light
+                        : tb-acct-touch.pressed ? UuTheme.pressed-fill
+                        : tb-acct-touch.has-hover ? UuTheme.hover-fill : transparent;
+                    animate background { duration: 120ms; easing: ease-out-quad; }
+                    accessible-role: button;
+                    accessible-label: root.account-logged-in ? root.account-username : AccountStrings.title;
+                    accessible-action-default => { root.navigate-to(MainPage.account); }
+                    Image {
+                        x: 14px; y: 14px; width: 20px; height: 20px;
+                        source: root.active-page == MainPage.account ? UuIcons.nav-account-active : UuIcons.nav-account;
+                        image-fit: contain;
+                        opacity: tb-acct-touch.pressed ? 0.72 : 1.0;
+                        animate opacity { duration: 100ms; easing: ease-out-quad; }
+                        accessible-role: none;
+                    }
+                    if root.account-logged-in: Rectangle {
+                        x: 30px; y: 13px; width: 7px; height: 7px;
+                        border-radius: 3.5px;
+                        background: UuTheme.online-green;
+                        border-width: 1px;
+                        border-color: UuTheme.titlebar-bg;
+                    }
+                    tb-acct-touch := TouchArea {
+                        mouse-cursor: pointer;
+                        clicked => {
+                            root.menu-open = false;
+                            if root.active-page == MainPage.account { root.navigate-to(root.last-content-page); }
+                            else { root.navigate-to(MainPage.account); }
+                        }
+                    }
+                }
+
                 // Help / More Menu Trigger (48×48)
                 if !root.gallery-mode: Rectangle {
                     width: 48px; height: 48px;
@@ -1177,7 +1157,7 @@ export component MainWindow inherits Window {
                     accessible-action-default => { root.menu-open = !root.menu-open; }
                     Image {
                         x: 14px; y: 14px; width: 20px; height: 20px;
-                        source: UuIcons.nav-more; image-fit: contain;
+                        source: UuIcons.nav-menu; image-fit: contain;
                         opacity: tb-menu-touch.pressed ? 0.72 : 1.0;
                         animate opacity { duration: 100ms; easing: ease-out-quad; }
                         accessible-role: none;
@@ -1299,7 +1279,7 @@ export component MainWindow inherits Window {
                 clicked => { focus-sink.focus(); }
             }
 
-            // Native-titlebar macOS / Wayland compact top utility strip (so ID|IP, Upgrade, Messages, Help remain accessible)
+            // Native-titlebar macOS / Wayland compact top utility strip (Upgrade, Messages, Account, Help remain accessible)
             if root.show-inline-utility-bar: Rectangle {
                 x: 0px; y: 0px;
                 width: parent.width;
@@ -1311,40 +1291,6 @@ export component MainWindow inherits Window {
                     padding-left: 16px;
                     padding-right: 12px;
                     spacing: 8px;
-
-                    if root.ip-direct-enabled: VerticalLayout {
-                        alignment: center;
-                        Rectangle {
-                            width: 124px; height: 26px; border-radius: 13px;
-                            background: #e4ecf4; border-width: 1px; border-color: UuTheme.border;
-                            opacity: !root.connection-pending && !root.lan-connecting ? 1.0 : 0.55;
-                            animate opacity { duration: 150ms; easing: ease-out-quad; }
-                            Rectangle {
-                                x: root.lan-mode ? parent.width / 2 : 2px; y: 2px;
-                                width: parent.width / 2 - 2px; height: parent.height - 4px;
-                                border-radius: 11px; background: UuTheme.surface;
-                                border-width: 1px; border-color: UuTheme.border-solid;
-                                animate x, width { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
-                            }
-                            for is-lan in [false, true]: Rectangle {
-                                x: is-lan ? parent.width / 2 : 2px;
-                                width: parent.width / 2 - 2px; height: parent.height;
-                                Text {
-                                    text: is-lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
-                                    font-size: 11px; font-weight: root.lan-mode == is-lan ? 600 : 500;
-                                    color: root.lan-mode == is-lan ? UuTheme.brand-hover-solid
-                                        : inline-seg-t.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
-                                    horizontal-alignment: center; vertical-alignment: center;
-                                    animate color { duration: 130ms; easing: ease-out-quad; }
-                                }
-                                inline-seg-t := TouchArea {
-                                    enabled: !root.connection-pending && !root.lan-connecting;
-                                    mouse-cursor: pointer;
-                                    clicked => { root.select-connection-mode(is-lan); }
-                                }
-                            }
-                        }
-                    }
 
                     Rectangle { horizontal-stretch: 1; }
 
@@ -1401,13 +1347,39 @@ export component MainWindow inherits Window {
                         alignment: center;
                         Rectangle {
                             width: 32px; height: 32px; border-radius: UuTheme.radius-control;
+                            background: root.active-page == MainPage.account ? UuTheme.brand-light
+                                : mac-acct-t.pressed ? UuTheme.pressed-fill
+                                : mac-acct-t.has-hover ? UuTheme.hover-fill : transparent;
+                            animate background { duration: 120ms; easing: ease-out-quad; }
+                            accessible-role: button;
+                            accessible-label: root.account-logged-in ? root.account-username : AccountStrings.title;
+                            accessible-action-default => { root.navigate-to(MainPage.account); }
+                            Image {
+                                x: 6px; y: 6px; width: 20px; height: 20px;
+                                source: root.active-page == MainPage.account ? UuIcons.nav-account-active : UuIcons.nav-account;
+                                image-fit: contain;
+                            }
+                            mac-acct-t := TouchArea {
+                                mouse-cursor: pointer;
+                                clicked => {
+                                    if root.active-page == MainPage.account { root.navigate-to(root.last-content-page); }
+                                    else { root.navigate-to(MainPage.account); }
+                                }
+                            }
+                        }
+                    }
+
+                    VerticalLayout {
+                        alignment: center;
+                        Rectangle {
+                            width: 32px; height: 32px; border-radius: UuTheme.radius-control;
                             background: root.menu-open ? UuTheme.brand-light
                                 : mac-menu-t.pressed ? UuTheme.pressed-fill
                                 : mac-menu-t.has-hover ? UuTheme.hover-fill : transparent;
                             animate background { duration: 120ms; easing: ease-out-quad; }
                             Image {
                                 x: 6px; y: 6px; width: 20px; height: 20px;
-                                source: UuIcons.nav-more; image-fit: contain;
+                                source: UuIcons.nav-menu; image-fit: contain;
                             }
                             mac-menu-t := TouchArea {
                                 mouse-cursor: pointer;
@@ -1452,8 +1424,6 @@ export component MainWindow inherits Window {
                         controller-panel-open: root.controller-panel-open;
                         announcement-unread: root.announcement-unread;
                         update-available: root.update-available;
-                        account-label: root.account-logged-in ? root.account-username : AccountStrings.title;
-                        account-logged-in: root.account-logged-in;
                         navigate(page) => { root.navigate-to(page); }
                         select-device(id) => {
                             root.selected-device-id = id;
@@ -1500,6 +1470,8 @@ export component MainWindow inherits Window {
                             height: parent.height;
                             lan-mode: root.lan-mode;
                             ip-direct-enabled: root.ip-direct-enabled;
+                            mode-switch-enabled: !root.connection-pending && !root.lan-connecting;
+                            select-connection-mode(lan) => { root.select-connection-mode(lan); }
                             window-active: root.window-active;
                             main-unobstructed: root.main-unobstructed;
                             compact-language: root.compact-language;

@@ -440,3 +440,12 @@
 "断开前请求 Windows 电脑锁屏" = "Verrouille l'ordinateur Windows avant la déconnexion";
 "操作" = "Commandes";
 "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Activer ou désactiver l'écran de confidentialité pendant une session met à jour cette option, qui est rétablie à la connexion suivante. Le verrouillage du bureau n'est pris en charge que sur les hôtes Windows ; les hôtes dont l'option « Écran de verrouillage à la déconnexion » est activée se verrouillent toujours après la déconnexion.";
+"展开所有窗口" = "Toutes les fenêtres";
+"退出远控" = "Quitter la session";
+"旋转屏幕" = "Pivoter l'écran";
+"画质" = "Qualité d'image";
+"屏幕" = "Écran";
+"外设" = "Périphériques";
+"安全" = "Sécurité";
+"工具" = "Outils";
+"更多" = "Plus";

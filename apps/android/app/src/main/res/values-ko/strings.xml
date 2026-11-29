@@ -459,4 +459,19 @@
     <string name="text_ef611c008f803d1d" formatted="false">"온라인 장치"</string>
     <string name="text_e14b0dad1dc7c875" formatted="false">"오프라인 장치"</string>
     <string name="text_7c01cf03f9e253b0" formatted="false">"IP 직접 연결 장치"</string>
+    <string name="text_58d6d3a2ec4b6b4b" formatted="false">"모든 창 보기"</string>
+    <string name="text_5a767b28ce1b0564" formatted="false">"원격 제어 종료"</string>
+    <string name="text_5809b1531fd7298a" formatted="false">"화면 회전"</string>
+    <string name="text_9859161216f66e3d" formatted="false">"미니 창"</string>
+    <string name="text_f9668f59abb58334" formatted="false">"이번 연결 데이터 사용량"</string>
+    <string name="text_15272ea346d86b8d" formatted="false">"개인정보 보호 및 보안 상태 확인 필요"</string>
+    <string name="text_77ccdb7ba817da96" formatted="false">"화질"</string>
+    <string name="text_04d4aba0ab5fccc8" formatted="false">"화면"</string>
+    <string name="text_949926cfe6197f3c" formatted="false">"주변기기"</string>
+    <string name="text_afb63a620bdcff15" formatted="false">"보안"</string>
+    <string name="text_5ca6730d44152201" formatted="false">"도구"</string>
+    <string name="text_38844b135cf70dfc" formatted="false">"더보기"</string>
+    <string name="text_906fec90ace905e6" formatted="false">"화면 터치"</string>
+    <string name="text_a34dc213ad56b0db" formatted="false">"마우스 포인터"</string>
+    <string name="text_ed31fbb483ee1b0a" formatted="false">"조작"</string>
 </resources>
