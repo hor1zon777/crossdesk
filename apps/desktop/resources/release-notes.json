@@ -1,62 +1,62 @@
 {
   "zh-CN": [
-    "桌面端界面焕新：侧栏与标题栏连成一体，设备详情页改为大预览图加横排功能栏，设置页开关旁直接显示“开/关”。",
-    "Android 与 iOS 主页改为带画面预览的设备卡片和悬浮底部导航，远控时改用底部工具栏与深色操作面板。",
-    "iOS 会记住隐私屏以及结束控制后锁定桌面的选择，下次连接时自动沿用。"
+    "桌面端标题栏新增账号入口与菜单，ID/IP 切换移入连接页；侧栏设备列表置前，设置页改用线性图标并为每一项补充说明文字。",
+    "Android、iOS 与鸿蒙首页按在线/离线分组显示设备，分组可折叠；远控时底部改为“展开所有窗口/显示桌面/键盘/操作”四个按钮，操作面板按画质、屏幕、外设、安全等分类。",
+    "本版本暂不提供 Linux 安装包，Linux 用户请继续使用 1.7.10。"
   ],
   "en-US": [
-    "Refreshed desktop design: the sidebar now blends with the title bar, device details show a large preview with a tool bar, and settings switches display On/Off.",
-    "Android and iOS home screens now list devices as preview cards with a floating bottom bar, and remote sessions use a bottom toolbar with a dark controls panel.",
-    "iOS remembers your privacy screen and lock-desktop-on-exit choices for the next connection."
+    "The desktop title bar adds an account button and a menu, and the ID/IP switch moves to the connect page; the sidebar lists devices first, and settings use line icons with a description for every option.",
+    "Android, iOS and HarmonyOS home screens group devices into collapsible Online and Offline sections; remote sessions use four bottom buttons (Show all windows, Show desktop, Keyboard, Actions), and the actions panel is organized into Quality, Screen, Peripherals, Security and more.",
+    "This release does not include Linux packages; Linux users can keep using 1.7.10."
   ],
   "zh-Hant": [
-    "桌面端介面煥新：側欄與標題列連成一體，裝置詳情頁改為大預覽圖加橫排功能列，設定頁開關旁直接顯示「開/關」。",
-    "Android 與 iOS 首頁改為帶畫面預覽的裝置卡片與懸浮底部導覽，遠端控制時改用底部工具列與深色操作面板。",
-    "iOS 會記住隱私螢幕以及結束控制後鎖定桌面的選擇，下次連線時自動沿用。"
+    "桌面端標題列新增帳號入口與選單，ID/IP 切換移入連線頁；側欄裝置清單置前，設定頁改用線性圖示並為每一項補充說明文字。",
+    "Android、iOS 與鴻蒙首頁依上線/離線分組顯示裝置，分組可摺疊；遠端控制時底部改為「展開所有視窗/顯示桌面/鍵盤/操作」四個按鈕，操作面板依畫質、螢幕、周邊、安全等分類。",
+    "本版本暫不提供 Linux 安裝包，Linux 使用者請繼續使用 1.7.10。"
   ],
   "ru-RU": [
-    "Обновлённый дизайн для компьютера: боковая панель слита с заголовком окна, сведения об устройстве показывают крупный предпросмотр с панелью действий, а переключатели в настройках подписаны «Вкл./Выкл.».",
-    "На главном экране Android и iOS устройства показаны карточками с предпросмотром и плавающей нижней панелью, а в сеансе используются нижняя панель инструментов и тёмная панель управления.",
-    "iOS запоминает выбор экрана конфиденциальности и блокировки рабочего стола после завершения управления для следующего подключения."
+    "В заголовке окна на компьютере появились кнопка учётной записи и меню, а переключатель ID/IP перенесён на страницу подключения; список устройств в боковой панели теперь идёт первым, а настройки используют контурные значки и описание для каждого параметра.",
+    "На главном экране Android, iOS и HarmonyOS устройства сгруппированы в сворачиваемые разделы «В сети» и «Не в сети»; в сеансе внизу четыре кнопки («Все окна», «Показать рабочий стол», «Клавиатура», «Действия»), а панель действий разделена на «Качество», «Экран», «Периферия», «Безопасность» и другие.",
+    "В этом выпуске нет пакетов для Linux; пользователи Linux могут продолжать использовать 1.7.10."
   ],
   "ja": [
-    "デスクトップ版のデザインを刷新：サイドバーとタイトルバーを一体化し、デバイス詳細は大きなプレビューと横並びの操作バーに、設定のスイッチには「オン/オフ」を表示します。",
-    "Android と iOS のホーム画面はプレビュー付きのデバイスカードとフローティングの下部バーになり、リモート操作中は下部ツールバーとダークな操作パネルを使います。",
-    "iOS はプライバシースクリーンと操作終了時のデスクトップロックの選択を記憶し、次回の接続でも引き継ぎます。"
+    "デスクトップ版のタイトルバーにアカウントボタンとメニューを追加し、ID/IP の切り替えは接続ページに移動しました。サイドバーではデバイス一覧を先頭に表示し、設定は線画アイコンと各項目の説明付きになりました。",
+    "Android、iOS、HarmonyOS のホーム画面ではデバイスをオンライン/オフラインの折りたたみ可能なグループに分けて表示します。リモート操作中は下部に「すべてのウィンドウ/デスクトップを表示/キーボード/操作」の 4 ボタンを表示し、操作パネルは画質・画面・周辺機器・セキュリティなどに分類しました。",
+    "このリリースには Linux パッケージは含まれません。Linux をお使いの方は引き続き 1.7.10 をご利用ください。"
   ],
   "ko": [
-    "데스크톱 디자인 개편: 사이드바가 제목 표시줄과 하나로 이어지고, 기기 상세 화면은 큰 미리보기와 가로 도구 모음으로 바뀌었으며, 설정 스위치 옆에 켬/끔이 표시됩니다.",
-    "Android와 iOS 홈 화면이 미리보기가 있는 기기 카드와 떠 있는 하단 탭으로 바뀌었고, 원격 제어 중에는 하단 도구 모음과 어두운 조작 패널을 사용합니다.",
-    "iOS가 개인정보 보호 화면과 제어 종료 후 데스크톱 잠금 선택을 기억해 다음 연결에도 적용합니다."
+    "데스크톱 제목 표시줄에 계정 버튼과 메뉴가 추가되고 ID/IP 전환이 연결 페이지로 옮겨졌습니다. 사이드바는 기기 목록을 먼저 보여 주며, 설정은 선형 아이콘과 항목별 설명을 사용합니다.",
+    "Android, iOS, HarmonyOS 홈 화면이 기기를 접을 수 있는 온라인/오프라인 그룹으로 나눠 보여 줍니다. 원격 제어 중에는 하단에 모든 창 펼치기, 바탕 화면 보기, 키보드, 작업의 네 버튼이 표시되고, 작업 패널은 화질·화면·주변 기기·보안 등으로 분류됩니다.",
+    "이번 릴리스에는 Linux 패키지가 포함되지 않습니다. Linux 사용자는 1.7.10을 계속 사용해 주세요."
   ],
   "de": [
-    "Neues Desktop-Design: Die Seitenleiste geht in die Titelleiste über, die Gerätedetails zeigen eine große Vorschau mit Werkzeugleiste, und Schalter in den Einstellungen zeigen Ein/Aus an.",
-    "Die Startseiten von Android und iOS zeigen Geräte als Vorschaukarten mit schwebender unterer Leiste; Fernsitzungen nutzen eine untere Werkzeugleiste und ein dunkles Bedienfeld.",
-    "iOS merkt sich die Auswahl für Sichtschutz und das Sperren des Desktops nach Sitzungsende für die nächste Verbindung."
+    "Die Titelleiste der Desktop-App erhält eine Kontoschaltfläche und ein Menü, der ID/IP-Umschalter wandert auf die Verbindungsseite; die Seitenleiste zeigt die Geräteliste zuerst, und die Einstellungen nutzen Linien-Symbole mit einer Beschreibung für jede Option.",
+    "Auf Android, iOS und HarmonyOS zeigt der Startbildschirm Geräte in einklappbaren Gruppen „Online“ und „Offline“; in Fernsitzungen gibt es unten vier Schaltflächen (Alle Fenster, Desktop anzeigen, Tastatur, Aktionen), und das Aktionsfeld ist in Qualität, Bildschirm, Peripherie, Sicherheit und mehr gegliedert.",
+    "Diese Version enthält keine Linux-Pakete; Linux-Nutzer können weiterhin 1.7.10 verwenden."
   ],
   "fr": [
-    "Nouveau design sur ordinateur : la barre latérale se fond dans la barre de titre, les détails de l'appareil affichent un grand aperçu avec une barre d'outils, et les interrupteurs des paramètres indiquent Activé/Désactivé.",
-    "Sur Android et iOS, l'accueil présente les appareils sous forme de cartes avec aperçu et une barre inférieure flottante ; les sessions à distance utilisent une barre d'outils en bas et un panneau de commandes sombre.",
-    "iOS mémorise vos choix d'écran de confidentialité et de verrouillage du bureau en fin de session pour la connexion suivante."
+    "La barre de titre de l’application de bureau ajoute un bouton de compte et un menu, et le choix ID/IP passe sur la page de connexion ; la barre latérale affiche d’abord la liste des appareils, et les paramètres utilisent des icônes au trait avec une description pour chaque option.",
+    "Sur Android, iOS et HarmonyOS, l’écran d’accueil regroupe les appareils en sections repliables « En ligne » et « Hors ligne » ; en session à distance, quatre boutons en bas (Toutes les fenêtres, Afficher le bureau, Clavier, Actions), et le panneau d’actions est classé en Qualité, Écran, Périphériques, Sécurité, etc.",
+    "Cette version ne comprend pas de paquets Linux ; les utilisateurs Linux peuvent continuer à utiliser la 1.7.10."
   ],
   "es": [
-    "Nuevo diseño en el escritorio: la barra lateral se integra con la barra de título, los detalles del dispositivo muestran una vista previa grande con barra de herramientas y los interruptores de los ajustes indican Activado/Desactivado.",
-    "Las pantallas de inicio de Android e iOS muestran los dispositivos como tarjetas con vista previa y una barra inferior flotante; las sesiones remotas usan una barra de herramientas inferior y un panel de control oscuro.",
-    "iOS recuerda tus opciones de pantalla de privacidad y de bloquear el escritorio al terminar para la próxima conexión."
+    "La barra de título de la app de escritorio añade un botón de cuenta y un menú, y el selector ID/IP pasa a la página de conexión; la barra lateral muestra primero la lista de dispositivos y los ajustes usan iconos lineales con una descripción para cada opción.",
+    "En Android, iOS y HarmonyOS, la pantalla de inicio agrupa los dispositivos en secciones plegables «En línea» y «Sin conexión»; en las sesiones remotas hay cuatro botones abajo (Todas las ventanas, Mostrar escritorio, Teclado, Acciones) y el panel de acciones se organiza en Calidad, Pantalla, Periféricos, Seguridad y más.",
+    "Esta versión no incluye paquetes para Linux; los usuarios de Linux pueden seguir usando la 1.7.10."
   ],
   "pt-BR": [
-    "Novo visual no computador: a barra lateral se integra à barra de título, os detalhes do dispositivo mostram uma prévia grande com barra de ferramentas e os interruptores das configurações exibem Ligado/Desligado.",
-    "As telas iniciais do Android e do iOS mostram os dispositivos em cartões com prévia e uma barra inferior flutuante; as sessões remotas usam uma barra de ferramentas inferior e um painel de controle escuro.",
-    "O iOS lembra suas escolhas de tela de privacidade e de bloquear a área de trabalho ao encerrar para a próxima conexão."
+    "A barra de título do app para desktop ganha um botão de conta e um menu, e a troca ID/IP vai para a página de conexão; a barra lateral mostra primeiro a lista de dispositivos, e as configurações usam ícones de linha com uma descrição para cada opção.",
+    "No Android, iOS e HarmonyOS, a tela inicial agrupa os dispositivos em seções recolhíveis “Online” e “Offline”; nas sessões remotas há quatro botões na parte inferior (Todas as janelas, Mostrar área de trabalho, Teclado, Ações), e o painel de ações é organizado em Qualidade, Tela, Periféricos, Segurança e mais.",
+    "Esta versão não inclui pacotes para Linux; usuários de Linux podem continuar usando a 1.7.10."
   ],
   "tr": [
-    "Yenilenen masaüstü tasarımı: kenar çubuğu başlık çubuğuyla bütünleşti, cihaz ayrıntıları araç çubuklu büyük bir önizleme gösteriyor ve ayar anahtarlarının yanında Açık/Kapalı yazıyor.",
-    "Android ve iOS ana ekranları cihazları önizlemeli kartlar ve yüzen alt çubukla gösteriyor; uzak oturumlarda alt araç çubuğu ve koyu kontrol paneli kullanılıyor.",
-    "iOS, gizlilik ekranı ve kontrol bitince masaüstünü kilitleme tercihlerinizi sonraki bağlantı için hatırlar."
+    "Masaüstü uygulamasının başlık çubuğuna hesap düğmesi ve menü eklendi, ID/IP geçişi bağlantı sayfasına taşındı; kenar çubuğu önce cihaz listesini gösteriyor, ayarlar ise çizgi simgeler ve her seçenek için açıklama kullanıyor.",
+    "Android, iOS ve HarmonyOS ana ekranı cihazları daraltılabilir Çevrimiçi ve Çevrimdışı gruplarında gösteriyor; uzak oturumlarda altta dört düğme (Tüm pencereler, Masaüstünü göster, Klavye, İşlemler) bulunuyor ve işlem paneli Kalite, Ekran, Çevre birimleri, Güvenlik gibi bölümlere ayrıldı.",
+    "Bu sürümde Linux paketi bulunmuyor; Linux kullanıcıları 1.7.10'u kullanmaya devam edebilir."
   ],
   "he": [
-    "עיצוב חדש למחשב: הסרגל הצדדי מתמזג עם שורת הכותרת, פרטי המכשיר מציגים תצוגה מקדימה גדולה עם סרגל כלים, ומתגי ההגדרות מציגים פועל/כבוי.",
-    "מסכי הבית ב-Android וב-iOS מציגים מכשירים ככרטיסים עם תצוגה מקדימה וסרגל תחתון צף; בהפעלה מרחוק יש סרגל כלים תחתון ולוח בקרה כהה.",
-    "האפליקציה ל-iOS זוכרת את הבחירות שלכם למסך הפרטיות ולנעילת שולחן העבודה בסיום השליטה לחיבור הבא."
+    "בשורת הכותרת של אפליקציית המחשב נוספו כפתור חשבון ותפריט, ובורר ה-ID/IP עבר לדף החיבור; סרגל הצד מציג קודם את רשימת המכשירים, וההגדרות משתמשות בסמלי קו עם תיאור לכל אפשרות.",
+    "במסך הבית של Android,‏ iOS ו-HarmonyOS המכשירים מקובצים לקבוצות מתקפלות „מחובר” ו„לא מחובר”; בהפעלה מרחוק מוצגים בתחתית ארבעה כפתורים (כל החלונות, הצג שולחן עבודה, מקלדת, פעולות), ולוח הפעולות מחולק לאיכות, מסך, ציוד היקפי, אבטחה ועוד.",
+    "גרסה זו אינה כוללת חבילות Linux; משתמשי Linux יכולים להמשיך להשתמש בגרסה 1.7.10."
   ]
 }
