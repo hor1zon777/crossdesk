@@ -104,6 +104,8 @@ jobs:
 
   build-linux:
     name: Build Linux (${{ matrix.arch }})
+    # 暂不编译 Linux 端；恢复时删除此行，并把 build-linux 加回 release 的 needs 及发布步骤。
+    if: ${{ false }}
     needs: prepare-version
     runs-on: ${{ matrix.runner }}
     env:
@@ -628,7 +630,7 @@ jobs:
     name: Publish Release
     # sign-android 在 fork 上被跳过，仍需继续发布。
     if: ${{ !cancelled() && !failure() && startsWith(github.ref, 'refs/tags/v') }}
-    needs: [prepare-version, build-linux, build-macos, build-ios, build-android, sign-android, build-windows-x64]
+    needs: [prepare-version, build-macos, build-ios, build-android, sign-android, build-windows-x64]
     runs-on: ubuntu-latest
     concurrency:
       group: publish-release-metadata
@@ -659,14 +661,6 @@ jobs:
           The Android arm64 Release APK is signed with the CrossDesk publishing key and can be installed directly.
           It includes the exact application and MiniRTC revisions, license documents and native build recipes.
 
-          ## Linux packages
-
-          Choose one package for your architecture; both contain the complete CrossDesk application:
-          - Standard (recommended): crossdesk-linux-ARCH-VERSION.deb, for existing desktops.
-          - Virtual desktop: crossdesk-virtual-desktop-xfce-linux-ARCH-VERSION.deb, which additionally installs Xfce, Xvfb and D-Bus session tools through APT.
-          The packages replace each other and preserve user settings. Installation does not switch your default desktop or start a virtual session.
-          [Linux setup and switching packages](https://github.com/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}/docs/HEADLESS_EN.md).
-
           ## Code signing policy
 
           Free code signing provided by [SignPath.io](https://signpath.io/), certificate by [SignPath Foundation](https://signpath.org/).
@@ -677,12 +671,6 @@ jobs:
           mkdir -p release
           cp artifacts/crossdesk-macos-x64-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-macos-x64-${{ needs.prepare-version.outputs.version }}.pkg
           cp artifacts/crossdesk-macos-arm64-${{ needs.prepare-version.outputs.version }}/* release/crossdesk-macos-arm64-${{ needs.prepare-version.outputs.version }}.pkg
-          for ARCH in amd64 arm64; do
-            for PACKAGE in crossdesk crossdesk-virtual-desktop-xfce; do
-              FILE="${PACKAGE}-linux-${ARCH}-${{ needs.prepare-version.outputs.version }}.deb"
-              cp "artifacts/crossdesk-linux-${ARCH}-${{ needs.prepare-version.outputs.version }}/${FILE}" "release/${FILE}"
-            done
-          done
           cp artifacts/crossdesk-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}/* release/crossdesk-ios-arm64-unsigned-${{ needs.build-ios.outputs.version }}.ipa
           if [ -d "artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}" ]; then
             cp artifacts/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}/*.apk release/crossdesk-android-arm64-${{ needs.build-android.outputs.version }}.apk
