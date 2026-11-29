@@ -1,62 +1,62 @@
 {
   "zh-CN": [
-    "提高说明文字、标题和占位提示的对比度，缓解高分屏缩放（125%/150%）下文字发虚的问题。",
-    "iOS 安装包改为未签名 IPA，可用侧载工具或自己的证书重新签名后安装。",
-    "账号登录：在各平台登录同一账号后，可直接查看并控制账号下的电脑，无需输入设备 ID 和密码。"
+    "桌面端界面焕新：侧栏与标题栏连成一体，设备详情页改为大预览图加横排功能栏，设置页开关旁直接显示“开/关”。",
+    "Android 与 iOS 主页改为带画面预览的设备卡片和悬浮底部导航，远控时改用底部工具栏与深色操作面板。",
+    "iOS 会记住隐私屏以及结束控制后锁定桌面的选择，下次连接时自动沿用。"
   ],
   "en-US": [
-    "Higher contrast for descriptions, headings and hints reduces blurry-looking text at 125% and 150% display scaling.",
-    "The iOS package is now an unsigned IPA that you can re-sign with your own certificate or a sideloading tool.",
-    "Account sign-in: sign in to the same account on any platform to see and control the account's computers without entering a device ID or password."
+    "Refreshed desktop design: the sidebar now blends with the title bar, device details show a large preview with a tool bar, and settings switches display On/Off.",
+    "Android and iOS home screens now list devices as preview cards with a floating bottom bar, and remote sessions use a bottom toolbar with a dark controls panel.",
+    "iOS remembers your privacy screen and lock-desktop-on-exit choices for the next connection."
   ],
   "zh-Hant": [
-    "提高說明文字、標題與提示的對比度，改善高解析度縮放（125%/150%）下文字發虛的問題。",
-    "iOS 安裝包改為未簽署的 IPA，可使用側載工具或自己的憑證重新簽署後安裝。",
-    "帳號登入：在各平台登入同一帳號後，可直接查看並控制帳號下的電腦，無需輸入裝置 ID 和密碼。"
+    "桌面端介面煥新：側欄與標題列連成一體，裝置詳情頁改為大預覽圖加橫排功能列，設定頁開關旁直接顯示「開/關」。",
+    "Android 與 iOS 首頁改為帶畫面預覽的裝置卡片與懸浮底部導覽，遠端控制時改用底部工具列與深色操作面板。",
+    "iOS 會記住隱私螢幕以及結束控制後鎖定桌面的選擇，下次連線時自動沿用。"
   ],
   "ru-RU": [
-    "Повышена контрастность описаний, заголовков и подсказок: текст выглядит чётче при масштабе 125% и 150%.",
-    "Пакет для iOS теперь неподписанный IPA: подпишите его своим сертификатом или установите через инструмент sideload.",
-    "Вход в учётную запись: войдите в одну учётную запись на любой платформе, чтобы видеть компьютеры учётной записи и управлять ими без ввода ID и пароля."
+    "Обновлённый дизайн для компьютера: боковая панель слита с заголовком окна, сведения об устройстве показывают крупный предпросмотр с панелью действий, а переключатели в настройках подписаны «Вкл./Выкл.».",
+    "На главном экране Android и iOS устройства показаны карточками с предпросмотром и плавающей нижней панелью, а в сеансе используются нижняя панель инструментов и тёмная панель управления.",
+    "iOS запоминает выбор экрана конфиденциальности и блокировки рабочего стола после завершения управления для следующего подключения."
   ],
   "ja": [
-    "説明文、見出し、ヒントのコントラストを高め、125%・150% の拡大表示で文字がぼやけて見える問題を軽減しました。",
-    "iOS パッケージは未署名の IPA になりました。自分の証明書やサイドロードツールで再署名してインストールできます。",
-    "アカウントサインイン：どのプラットフォームでも同じアカウントにサインインすると、デバイス ID やパスワードなしでアカウント内のコンピューターを表示・操作できます。"
+    "デスクトップ版のデザインを刷新：サイドバーとタイトルバーを一体化し、デバイス詳細は大きなプレビューと横並びの操作バーに、設定のスイッチには「オン/オフ」を表示します。",
+    "Android と iOS のホーム画面はプレビュー付きのデバイスカードとフローティングの下部バーになり、リモート操作中は下部ツールバーとダークな操作パネルを使います。",
+    "iOS はプライバシースクリーンと操作終了時のデスクトップロックの選択を記憶し、次回の接続でも引き継ぎます。"
   ],
   "ko": [
-    "설명, 제목, 힌트의 대비를 높여 125%·150% 배율에서 글자가 흐릿하게 보이는 문제를 줄였습니다.",
-    "iOS 패키지가 서명되지 않은 IPA로 바뀌었습니다. 자신의 인증서나 사이드로드 도구로 다시 서명해 설치할 수 있습니다.",
-    "계정 로그인: 어느 플랫폼에서든 같은 계정으로 로그인하면 기기 ID와 비밀번호 없이 계정의 컴퓨터를 보고 제어할 수 있습니다."
+    "데스크톱 디자인 개편: 사이드바가 제목 표시줄과 하나로 이어지고, 기기 상세 화면은 큰 미리보기와 가로 도구 모음으로 바뀌었으며, 설정 스위치 옆에 켬/끔이 표시됩니다.",
+    "Android와 iOS 홈 화면이 미리보기가 있는 기기 카드와 떠 있는 하단 탭으로 바뀌었고, 원격 제어 중에는 하단 도구 모음과 어두운 조작 패널을 사용합니다.",
+    "iOS가 개인정보 보호 화면과 제어 종료 후 데스크톱 잠금 선택을 기억해 다음 연결에도 적용합니다."
   ],
   "de": [
-    "Höherer Kontrast für Beschreibungen, Überschriften und Hinweise: Text wirkt bei 125 % und 150 % Skalierung schärfer.",
-    "Das iOS-Paket ist jetzt eine unsignierte IPA, die Sie mit Ihrem eigenen Zertifikat oder einem Sideloading-Tool neu signieren können.",
-    "Kontoanmeldung: Melden Sie sich auf jeder Plattform mit demselben Konto an, um die Computer des Kontos ohne Geräte-ID und Passwort zu sehen und zu steuern."
+    "Neues Desktop-Design: Die Seitenleiste geht in die Titelleiste über, die Gerätedetails zeigen eine große Vorschau mit Werkzeugleiste, und Schalter in den Einstellungen zeigen Ein/Aus an.",
+    "Die Startseiten von Android und iOS zeigen Geräte als Vorschaukarten mit schwebender unterer Leiste; Fernsitzungen nutzen eine untere Werkzeugleiste und ein dunkles Bedienfeld.",
+    "iOS merkt sich die Auswahl für Sichtschutz und das Sperren des Desktops nach Sitzungsende für die nächste Verbindung."
   ],
   "fr": [
-    "Contraste renforcé pour les descriptions, titres et indications : le texte paraît plus net à 125 % et 150 % de mise à l’échelle.",
-    "Le paquet iOS est désormais une IPA non signée, à re-signer avec votre propre certificat ou un outil de sideloading.",
-    "Connexion par compte : connectez-vous au même compte sur n’importe quelle plateforme pour voir et contrôler les ordinateurs du compte sans ID ni mot de passe."
+    "Nouveau design sur ordinateur : la barre latérale se fond dans la barre de titre, les détails de l'appareil affichent un grand aperçu avec une barre d'outils, et les interrupteurs des paramètres indiquent Activé/Désactivé.",
+    "Sur Android et iOS, l'accueil présente les appareils sous forme de cartes avec aperçu et une barre inférieure flottante ; les sessions à distance utilisent une barre d'outils en bas et un panneau de commandes sombre.",
+    "iOS mémorise vos choix d'écran de confidentialité et de verrouillage du bureau en fin de session pour la connexion suivante."
   ],
   "es": [
-    "Mayor contraste en descripciones, títulos y sugerencias: el texto se ve más nítido con escalado del 125 % y 150 %.",
-    "El paquete de iOS ahora es un IPA sin firmar que puedes volver a firmar con tu propio certificado o una herramienta de sideloading.",
-    "Inicio de sesión con cuenta: inicia sesión con la misma cuenta en cualquier plataforma para ver y controlar los equipos de la cuenta sin ID ni contraseña."
+    "Nuevo diseño en el escritorio: la barra lateral se integra con la barra de título, los detalles del dispositivo muestran una vista previa grande con barra de herramientas y los interruptores de los ajustes indican Activado/Desactivado.",
+    "Las pantallas de inicio de Android e iOS muestran los dispositivos como tarjetas con vista previa y una barra inferior flotante; las sesiones remotas usan una barra de herramientas inferior y un panel de control oscuro.",
+    "iOS recuerda tus opciones de pantalla de privacidad y de bloquear el escritorio al terminar para la próxima conexión."
   ],
   "pt-BR": [
-    "Mais contraste em descrições, títulos e dicas: o texto fica mais nítido com escala de 125% e 150%.",
-    "O pacote do iOS agora é um IPA sem assinatura, que você pode assinar com seu próprio certificado ou uma ferramenta de sideload.",
-    "Login por conta: entre com a mesma conta em qualquer plataforma para ver e controlar os computadores da conta sem ID ou senha."
+    "Novo visual no computador: a barra lateral se integra à barra de título, os detalhes do dispositivo mostram uma prévia grande com barra de ferramentas e os interruptores das configurações exibem Ligado/Desligado.",
+    "As telas iniciais do Android e do iOS mostram os dispositivos em cartões com prévia e uma barra inferior flutuante; as sessões remotas usam uma barra de ferramentas inferior e um painel de controle escuro.",
+    "O iOS lembra suas escolhas de tela de privacidade e de bloquear a área de trabalho ao encerrar para a próxima conexão."
   ],
   "tr": [
-    "Açıklama, başlık ve ipuçlarında daha yüksek kontrast: %125 ve %150 ölçeklemede metin daha net görünür.",
-    "iOS paketi artık imzasız bir IPA; kendi sertifikanızla veya bir sideload aracıyla yeniden imzalayıp yükleyebilirsiniz.",
-    "Hesap girişi: herhangi bir platformda aynı hesapla oturum açarak hesaptaki bilgisayarları kimlik veya parola girmeden görün ve kontrol edin."
+    "Yenilenen masaüstü tasarımı: kenar çubuğu başlık çubuğuyla bütünleşti, cihaz ayrıntıları araç çubuklu büyük bir önizleme gösteriyor ve ayar anahtarlarının yanında Açık/Kapalı yazıyor.",
+    "Android ve iOS ana ekranları cihazları önizlemeli kartlar ve yüzen alt çubukla gösteriyor; uzak oturumlarda alt araç çubuğu ve koyu kontrol paneli kullanılıyor.",
+    "iOS, gizlilik ekranı ve kontrol bitince masaüstünü kilitleme tercihlerinizi sonraki bağlantı için hatırlar."
   ],
   "he": [
-    "ניגודיות גבוהה יותר לתיאורים, כותרות ורמזים: הטקסט נראה חד יותר בהגדלה של 125% ו-150%.",
-    "חבילת iOS היא כעת IPA לא חתום, שאפשר לחתום מחדש בתעודה שלכם או בכלי sideload.",
-    "התחברות לחשבון: התחברו לאותו חשבון בכל פלטפורמה כדי לראות ולשלוט במחשבי החשבון ללא מזהה או סיסמה."
+    "עיצוב חדש למחשב: הסרגל הצדדי מתמזג עם שורת הכותרת, פרטי המכשיר מציגים תצוגה מקדימה גדולה עם סרגל כלים, ומתגי ההגדרות מציגים פועל/כבוי.",
+    "מסכי הבית ב-Android וב-iOS מציגים מכשירים ככרטיסים עם תצוגה מקדימה וסרגל תחתון צף; בהפעלה מרחוק יש סרגל כלים תחתון ולוח בקרה כהה.",
+    "האפליקציה ל-iOS זוכרת את הבחירות שלכם למסך הפרטיות ולנעילת שולחן העבודה בסיום השליטה לחיבור הבא."
   ]
 }
