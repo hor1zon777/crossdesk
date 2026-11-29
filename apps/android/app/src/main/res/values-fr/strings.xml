@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"Saisissez une IP ou un nom d’hôte avec un port facultatif"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"Saisissez une IP ou un nom d’hôte valide"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"Vérifiez le réseau local, la résolution locale et les autorisations réseau"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"Appareils en ligne"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"Appareils hors ligne"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"Appareils en IP directe"</string>
 </resources>

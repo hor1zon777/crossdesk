@@ -25,12 +25,19 @@ final class SegmentedControl extends LinearLayout {
     private ValueAnimator animator;
 
     SegmentedControl(MobileUi ui,String[] titles,int selection,boolean enabled,IntConsumer changed){
+        this(ui,titles,selection,enabled,false,changed);
+    }
+
+    /** dark 为远程会话底部面板的深色样式：深色轨道、蓝色选中块、选中项白字。 */
+    SegmentedControl(MobileUi ui,String[] titles,int selection,boolean enabled,boolean dark,IntConsumer changed){
         super(ui.context);this.changed=changed;selected=Math.max(0,Math.min(titles.length-1,selection));
-        int inset=ui.dp(MobileUi.SEGMENT_INSET),height=ui.dp(MobileUi.SEGMENT_HEIGHT)-inset*2;
+        int total=dark?40:MobileUi.SEGMENT_HEIGHT;
+        int inset=ui.dp(MobileUi.SEGMENT_INSET),height=ui.dp(total)-inset*2;
         radius=height/2f;
-        setGravity(Gravity.CENTER_VERTICAL);setPadding(inset,inset,inset,inset);setBackground(ui.background(0xFFE9E9EF,MobileUi.SEGMENT_HEIGHT/2));paint.setColor(Color.WHITE);
+        setGravity(Gravity.CENTER_VERTICAL);setPadding(inset,inset,inset,inset);setBackground(ui.background(dark?0xFF22252B:0xFFE9E9EF,total/2));paint.setColor(dark?MobileUi.BLUE:Color.WHITE);
         for(int i=0;i<titles.length;i++){
             final int index=i;TextView choice=ui.action(titles[i],MobileUi.INK,()->select(index));
+            if(dark)choice.setTextColor(new android.content.res.ColorStateList(new int[][]{{android.R.attr.state_selected},{}},new int[]{Color.WHITE,0xFFC9CED6}));
             choice.setTextSize(13);choice.setSingleLine();choice.setAutoSizeTextTypeUniformWithConfiguration(9,13,1,android.util.TypedValue.COMPLEX_UNIT_SP);choice.setMinHeight(height);choice.setSelected(i==selected);choice.setEnabled(enabled);choice.setAlpha(enabled?1:.45f);
             addView(choice,new LayoutParams(0,height,1));
         }

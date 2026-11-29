@@ -462,6 +462,9 @@ final class LocalizationKeys {
         IDS.put("输入 IP 或域名，可指定端口", R.string.text_ff7241ff93bd6907);
         IDS.put("请输入有效的 IP 或域名", R.string.text_f36b579d49cdc4c1);
         IDS.put("请检查同一局域网、本地名称解析和本地网络权限", R.string.text_8d6b894fd86867bb);
+        IDS.put("在线设备", R.string.text_ef611c008f803d1d);
+        IDS.put("离线设备", R.string.text_e14b0dad1dc7c875);
+        IDS.put("IP 直连设备", R.string.text_7c01cf03f9e253b0);
     }
     private LocalizationKeys() {}
 }

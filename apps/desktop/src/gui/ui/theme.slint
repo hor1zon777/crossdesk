@@ -13,7 +13,7 @@ export global UuTheme {
     out property <color> brand-pressed: #3a7bfca6;       // 65% alpha
     out property <color> brand-pressed-solid: #1740b0;
     out property <color> brand-gradient-end: #5d9eff;
-    out property <color> brand-light: #deeaff;           // tonal fill & active sidebar pill
+    out property <color> brand-light: #deeaff;           // tonal fill & selected chips
     out property <color> brand-light-hover: #b5d3ff;
     out property <color> brand-light-pressed: #8cb8ff;
     out property <color> pale-blue: #def0ff;             // info banner tint
@@ -28,6 +28,9 @@ export global UuTheme {
     out property <color> menu-surface: #fafafaee;        // Frosted floating menus (~94-98%)
     out property <color> input-idle: #f1f3f6;            // ComboBox / chip idle fill
     out property <color> hover-fill: #0000000d;          // 5% black subtle item hover
+    out property <color> sidebar-active: #e4e9eb;        // 侧栏选中项的中性灰底（配合蓝色竖条）
+    out property <color> sidebar-active-hover: #dde3e6;
+    out property <color> preview-dock: #ffffffcc;        // 设备预览图底部半透明功能栏
     out property <color> card-hover: #f9f9f999;          // 60% soft card hover
     out property <color> inset-fill: #00000005;          // 2% recessed fill
     out property <color> pressed-fill: #dadada4d;        // 30% pressed neutral
@@ -84,6 +87,7 @@ export global UuTheme {
     out property <length> font-body: 14px;
     out property <length> font-title: 16px;
     out property <length> font-hero: 20px;
+    out property <length> font-display: 22px;           // 页面大标题（设置、设备名）
 
     // ── Radii ──
     out property <length> radius-xs: 3px;                // Checkbox, menu item hover
@@ -92,11 +96,12 @@ export global UuTheme {
     out property <length> radius-modal: 7px;             // Modals, floating menus
     out property <length> radius-popup: 8px;             // Dropdowns, toasts, floating ball
     out property <length> radius-pill: 12px;             // Status pills, switches
+    out property <length> radius-workspace: 8px;         // 右侧内容面板左上角
 
     // ── Layout Metrics ──
     out property <length> titlebar-height: 48px;
     out property <length> sidebar-width: 240px;
-    out property <length> sidebar-item-height: 36px;
+    out property <length> sidebar-item-height: 40px;
     out property <length> workspace-margin: 40px;        // 680px - 80px = 600px column
     out property <length> column-width: 600px;
     out property <length> card-gap: 4px;
@@ -152,6 +157,11 @@ export global UuIcons {
     out property <image> nav-about-active: @image-url("icons/uu/nav_about_active.svg");
     out property <image> nav-refresh: @image-url("icons/uu/nav_refresh.svg");
     out property <image> nav-more: @image-url("icons/uu/nav_more.svg");
+    // 侧栏分组标题用线性图标，组内入口用蓝色实心图标。
+    out property <image> nav-recent: @image-url("icons/uu/nav_recent.svg");
+    out property <image> nav-connect-fill: @image-url("icons/uu/nav_connect_fill.svg");
+    out property <image> nav-deskhub-fill: @image-url("icons/uu/nav_deskhub_fill.svg");
+    out property <image> nav-all-devices-fill: @image-url("icons/uu/nav_all_devices_fill.svg");
 
     // ── Status Dots (8×8 / 10×10) ──
     out property <image> status-dot-online: @image-url("icons/uu/status_dot_online.svg");

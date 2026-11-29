@@ -902,6 +902,113 @@ export component RemoteAssistPage inherits Rectangle {
     }
 }
 
+// 预览图底部功能栏的单项：图标 + 文字横排。
+component PreviewDockItem inherits Rectangle {
+    in property <string> icon;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> destructive: false;
+    in property <bool> accent: false;
+    out property <bool> hovered: self.enabled && touch.has-hover;
+    callback clicked();
+
+    horizontal-stretch: 1;
+    height: 52px;
+    opacity: root.enabled ? 1.0 : 0.4;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-enabled: root.enabled;
+    accessible-action-default => { if root.enabled { root.clicked(); } }
+
+    private property <color> tint: root.destructive ? UuTheme.destructive
+        : root.accent || (root.enabled && touch.has-hover) ? UuTheme.brand : UuTheme.text-heading;
+
+    Rectangle {
+        x: 4px;
+        y: 8px;
+        width: parent.width - 8px;
+        height: parent.height - 16px;
+        border-radius: UuTheme.radius-control;
+        background: !root.enabled ? transparent
+            : touch.pressed ? (root.destructive ? #f8cbc6 : UuTheme.pressed-fill)
+            : touch.has-hover ? (root.destructive ? UuTheme.destructive-bg : UuTheme.hover-fill) : transparent;
+        animate background { duration: 120ms; easing: ease-out-quad; }
+    }
+
+    HorizontalLayout {
+        alignment: center;
+        spacing: 8px;
+        padding-left: 8px;
+        padding-right: 8px;
+        Text {
+            text: root.icon;
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            font-size: 14px;
+            color: root.tint;
+            vertical-alignment: center;
+            animate color { duration: 120ms; easing: ease-out-quad; }
+            accessible-role: none;
+        }
+        Text {
+            text: root.label;
+            font-size: 13px;
+            color: root.destructive ? UuTheme.destructive
+                : root.enabled && touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
+            vertical-alignment: center;
+            overflow: elide;
+            animate color { duration: 120ms; easing: ease-out-quad; }
+            accessible-role: none;
+        }
+    }
+
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PreviewDockDivider inherits Rectangle {
+    width: 1px;
+    Rectangle {
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 20px;
+        background: #0000001f;
+    }
+}
+
+// 设备信息卡片中的“标签 / 值”字段。
+component DetailInfoField inherits VerticalLayout {
+    in property <string> label;
+    in property <string> value;
+    in property <bool> numeric: false;
+    in property <color> value-color: UuTheme.text-heading;
+
+    horizontal-stretch: 1;
+    spacing: 4px;
+    Text {
+        text: root.label;
+        font-size: 12px;
+        color: UuTheme.text-secondary;
+    }
+    if root.numeric: Text {
+        text: root.value;
+        font-family: UuTheme.font-numeric;
+        font-size: 14px;
+        font-weight: 600;
+        color: root.value-color;
+        overflow: elide;
+    }
+    if !root.numeric: Text {
+        text: root.value;
+        font-size: 14px;
+        color: root.value-color;
+        overflow: elide;
+    }
+}
+
 // Inner body for a resolved device inside DeviceDetailPage.
 component DeviceDetailBody inherits Rectangle {
     in property <RecentConnection> device;
@@ -942,69 +1049,31 @@ component DeviceDetailBody inherits Rectangle {
             spacing: 16px;
             alignment: start;
 
-            // Header bar (DeviceInfoTitle: 32×32 OS icon + device name + status + More menu)
+            // 标题行：状态胶囊 + 设备名 + 竖排“⋮”更多菜单
             HorizontalLayout {
                 height: 44px;
-                spacing: 12px;
+                spacing: 10px;
 
                 VerticalLayout {
                     alignment: center;
-                    Image {
-                        width: 32px;
-                        height: 32px;
-                        source: UuIcons.os-icon-32(root.device.platform, root.available);
-                        image-fit: contain;
-                        accessible-role: none;
+                    UuStatusPill {
+                        height: 24px;
+                        text: root.device.connected ? GalleryStrings.texts[202]
+                            : root.device.lan ? "LAN"
+                            : root.available ? UiStrings.online : UiStrings.offline;
+                        pill-background: root.available ? UuTheme.text-heading : UuTheme.text-secondary;
+                        dot-color: root.available ? UuTheme.online-mint : UuTheme.text-disabled;
                     }
                 }
 
-                VerticalLayout {
+                Text {
                     horizontal-stretch: 1;
-                    alignment: center;
-                    spacing: 2px;
-                    Text {
-                        text: root.device.display-name != "" ? root.device.display-name : root.device.remote-id;
-                        font-size: UuTheme.font-title;
-                        font-weight: 600;
-                        color: UuTheme.text-heading;
-                        overflow: elide;
-                    }
-                    HorizontalLayout {
-                        spacing: 6px;
-                        Text {
-                            text: root.platform-label;
-                            font-size: 12px;
-                            color: UuTheme.text-secondary;
-                        }
-                        Text {
-                            text: "·";
-                            font-size: 12px;
-                            color: UuTheme.text-muted;
-                        }
-                        Text {
-                            text: root.device.connected ? GalleryStrings.texts[202]
-                                : root.device.lan ? "LAN"
-                                : root.available ? UiStrings.online : UiStrings.offline;
-                            font-size: 12px;
-                            font-weight: 500;
-                            color: root.device.connected ? UuTheme.brand
-                                : root.available ? UuTheme.good-green : UuTheme.text-muted;
-                            animate color { duration: 150ms; easing: ease-out-quad; }
-                        }
-                        Text {
-                            text: "·";
-                            font-size: 12px;
-                            color: UuTheme.text-muted;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: root.device.lan ? root.device.endpoint : root.device.remote-id;
-                            font-family: UuTheme.font-numeric;
-                            font-size: 12px;
-                            color: UuTheme.text-secondary;
-                            overflow: elide;
-                        }
-                    }
+                    text: root.device.display-name != "" ? root.device.display-name : root.device.remote-id;
+                    font-size: UuTheme.font-display;
+                    font-weight: 700;
+                    color: UuTheme.text-heading;
+                    overflow: elide;
+                    vertical-alignment: center;
                 }
 
                 VerticalLayout {
@@ -1013,6 +1082,7 @@ component DeviceDetailBody inherits Rectangle {
                         width: 32px;
                         height: 32px;
                         compact-trigger: true;
+                        quiet-trigger: true;
                         compact-menu: false;
                         text: GalleryStrings.texts[94];
                         menu-width: root.compact-language ? 132px : 164px;
@@ -1032,13 +1102,11 @@ component DeviceDetailBody inherits Rectangle {
                 }
             }
 
-            // UU Hero Live Desktop Preview Card (600 × 292, rx=6, 2px #3A7BFC hover glow + 52px frosted tool dock)
+            // 桌面预览大图（600 × 292）：中部“进入桌面 →”，底部半透明横排功能栏
             hero-card := Rectangle {
                 private property <bool> hero-glow: hero-hover.has-hover
-                    || dock-conn-touch.has-hover
-                    || dock-alias-touch.has-hover
-                    || (!root.device.lan && dock-group-touch.has-hover)
-                    || dock-del-touch.has-hover;
+                    || dock-conn.hovered || dock-alias.hovered
+                    || dock-group.hovered || dock-del.hovered;
                 height: 292px;
                 border-radius: UuTheme.radius-preview;
                 background: #111111;
@@ -1060,11 +1128,11 @@ component DeviceDetailBody inherits Rectangle {
                 }
                 if !root.device.has-thumbnail && !root.available: Rectangle {
                     width: parent.width;
-                    height: parent.height - 52px;
+                    height: parent.height;
                     background: #161b24;
                     VerticalLayout {
-                        alignment: center;
-                        padding-bottom: 44px;
+                        alignment: start;
+                        padding-top: 64px;
                         spacing: 8px;
                         HorizontalLayout {
                             alignment: center;
@@ -1084,11 +1152,14 @@ component DeviceDetailBody inherits Rectangle {
                     }
                 }
 
-                // Hover scrim over preview area above tool dock
+                // Hover scrim over preview area above tool dock（显式 y，否则会被居中下移）
                 Rectangle {
+                    x: 0px;
+                    y: 0px;
                     width: parent.width;
                     height: parent.height - 52px;
-                    background: hero-hover.has-hover ? #13243466 : (root.available ? #040b1814 : #040b1830);
+                    background: hero-hover.has-hover && !root.device.connected ? #13243440
+                        : (root.available ? #040b1808 : #040b1830);
                     animate background { duration: 160ms; easing: ease-out-quad; }
                     hero-hover := TouchArea {
                         mouse-cursor: !root.device.connected ? pointer : MouseCursor.default;
@@ -1100,208 +1171,90 @@ component DeviceDetailBody inherits Rectangle {
                     }
                 }
 
-                // Top-left dark #040B18 + #0EFFAF status pill
-                UuStatusPill {
-                    x: 16px;
-                    y: 16px;
-                    text: root.device.connected ? GalleryStrings.texts[202]
-                        : root.device.lan ? "LAN"
-                        : root.available ? UiStrings.online : UiStrings.offline;
-                    pill-background: root.available ? UuTheme.text-heading : UuTheme.text-secondary;
-                    dot-color: root.available ? UuTheme.online-mint : UuTheme.text-disabled;
-                }
-
-                // Centered Primary CTA over preview (always available to allow on-demand presence probe & connect)
-                HorizontalLayout {
+                // 中部入口：半透明深色胶囊承载白字，任何壁纸上都清晰可读
+                Rectangle {
                     x: (parent.width - self.width) / 2;
-                    y: (root.available || root.device.has-thumbnail ? (240px - self.height) / 2 : 158px)
-                        - (hero-hover.has-hover ? 1px : 0px);
+                    y: 150px - (hero-hover.has-hover ? 2px : 0px);
+                    width: cta-row.preferred-width + 36px;
                     height: 36px;
-                    spacing: 10px;
-                    alignment: center;
+                    border-radius: 18px;
+                    background: hero-hover.has-hover && !root.device.connected ? #040b1866 : #040b1833;
+                    animate background { duration: 160ms; easing: ease-out-quad; }
                     animate y { duration: 160ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
+                    accessible-role: button;
+                    accessible-label: root.device.connected ? GalleryStrings.texts[202] : GalleryStrings.texts[240];
+                    accessible-enabled: !root.device.connected;
+                    accessible-action-default => { if !root.device.connected { root.connect(root.device.remote-id); } }
 
-                    PrimaryButton {
-                        width: 124px;
-                        height: 36px;
-                        text-size: 14px;
-                        text: UiStrings.connect;
-                        clicked => { root.connect(root.device.remote-id); }
-                    }
-                    if root.device.connected: SecondaryButton {
-                        width: 108px;
-                        height: 36px;
-                        destructive: true;
-                        text: GalleryStrings.texts[96];
-                        clicked => { root.disconnect(root.device.remote-id, root.device.display-name); }
+                    cta-row := HorizontalLayout {
+                        x: 18px;
+                        height: parent.height;
+                        spacing: 6px;
+                        Text {
+                            text: root.device.connected ? GalleryStrings.texts[202] : GalleryStrings.texts[240];
+                            font-size: 15px;
+                            font-weight: 500;
+                            color: white;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
+                        if !root.device.connected: Text {
+                            text: FontAwesomeIcons.arrow-right-long;
+                            font-family: "Font Awesome 6 Free";
+                            font-weight: 900;
+                            font-size: 13px;
+                            color: white;
+                            vertical-alignment: center;
+                            accessible-role: none;
+                        }
                     }
                 }
 
-                // Docked 600 × 52 Frosted White Bottom Tool Dock
+                // 底部 52px 半透明功能栏：图标 + 文字横排，项间竖线分隔
                 Rectangle {
                     x: 0px;
                     y: parent.height - 52px;
                     width: parent.width;
                     height: 52px;
-                    background: #fffffff2;
-
-                    SurfaceSeparator {
-                        y: 0px;
-                        width: parent.width;
-                        outline-color: #00000018;
-                    }
+                    background: UuTheme.preview-dock;
 
                     HorizontalLayout {
                         padding-left: 8px;
                         padding-right: 8px;
-                        spacing: 4px;
+                        spacing: 0px;
 
-                        // Tool 1: Connect / Disconnect (always enabled)
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 52px;
-                            border-radius: UuTheme.radius-control;
-                            background: dock-conn-touch.pressed ? UuTheme.pressed-fill
-                                : dock-conn-touch.has-hover ? UuTheme.hover-fill : transparent;
-                            animate background { duration: 120ms; easing: ease-out-quad; }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 3px;
-                                Text {
-                                    text: root.device.connected ? FontAwesomeIcons.xmark : FontAwesomeIcons.display;
-                                    font-family: "Font Awesome 6 Free";
-                                    font-weight: 900;
-                                    font-size: 14px;
-                                    color: root.device.connected ? UuTheme.destructive
-                                        : dock-conn-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.brand;
-                                    horizontal-alignment: center;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                                Text {
-                                    text: root.device.connected ? GalleryStrings.texts[96] : UiStrings.connect;
-                                    font-size: 11px;
-                                    color: root.device.connected ? UuTheme.destructive
-                                        : dock-conn-touch.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-heading;
-                                    horizontal-alignment: center;
-                                    overflow: elide;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                            }
-                            dock-conn-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => {
-                                    if root.device.connected {
-                                        root.disconnect(root.device.remote-id, root.device.display-name);
-                                    } else {
-                                        root.connect(root.device.remote-id);
-                                    }
+                        dock-conn := PreviewDockItem {
+                            icon: root.device.connected ? FontAwesomeIcons.xmark : FontAwesomeIcons.display;
+                            label: root.device.connected ? GalleryStrings.texts[96] : UiStrings.connect;
+                            destructive: root.device.connected;
+                            accent: !root.device.connected;
+                            clicked => {
+                                if root.device.connected {
+                                    root.disconnect(root.device.remote-id, root.device.display-name);
+                                } else {
+                                    root.connect(root.device.remote-id);
                                 }
                             }
                         }
-
-                        // Tool 2: Edit Alias
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 52px;
-                            border-radius: UuTheme.radius-control;
-                            background: dock-alias-touch.pressed ? UuTheme.pressed-fill
-                                : dock-alias-touch.has-hover ? UuTheme.hover-fill : transparent;
-                            animate background { duration: 120ms; easing: ease-out-quad; }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 3px;
-                                Text {
-                                    text: FontAwesomeIcons.pen;
-                                    font-family: "Font Awesome 6 Free";
-                                    font-weight: 900;
-                                    font-size: 14px;
-                                    color: dock-alias-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
-                                    horizontal-alignment: center;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                                Text {
-                                    text: GalleryStrings.texts[35];
-                                    font-size: 11px;
-                                    color: dock-alias-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
-                                    horizontal-alignment: center;
-                                    overflow: elide;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                            }
-                            dock-alias-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.edit-alias(root.device.remote-id, root.device.display-name); }
-                            }
+                        PreviewDockDivider { }
+                        dock-alias := PreviewDockItem {
+                            icon: FontAwesomeIcons.pen;
+                            label: GalleryStrings.texts[35];
+                            clicked => { root.edit-alias(root.device.remote-id, root.device.display-name); }
                         }
-
-                        // Tool 3: Device Groups
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 52px;
-                            border-radius: UuTheme.radius-control;
-                            background: !root.device.lan && dock-group-touch.pressed ? UuTheme.pressed-fill
-                                : !root.device.lan && dock-group-touch.has-hover ? UuTheme.hover-fill : transparent;
-                            opacity: root.device.lan ? 0.4 : 1.0;
-                            animate background { duration: 120ms; easing: ease-out-quad; }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 3px;
-                                Text {
-                                    text: FontAwesomeIcons.tags;
-                                    font-family: "Font Awesome 6 Free";
-                                    font-weight: 900;
-                                    font-size: 14px;
-                                    color: !root.device.lan && dock-group-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
-                                    horizontal-alignment: center;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                                Text {
-                                    text: GalleryStrings.texts[30];
-                                    font-size: 11px;
-                                    color: !root.device.lan && dock-group-touch.has-hover ? UuTheme.brand : UuTheme.text-heading;
-                                    horizontal-alignment: center;
-                                    overflow: elide;
-                                    animate color { duration: 120ms; easing: ease-out-quad; }
-                                }
-                            }
-                            dock-group-touch := TouchArea {
-                                enabled: !root.device.lan;
-                                mouse-cursor: pointer;
-                                clicked => { root.edit-groups(root.device.remote-id, root.device.display-name); }
-                            }
+                        PreviewDockDivider { }
+                        dock-group := PreviewDockItem {
+                            icon: FontAwesomeIcons.tags;
+                            label: GalleryStrings.texts[30];
+                            enabled: !root.device.lan;
+                            clicked => { root.edit-groups(root.device.remote-id, root.device.display-name); }
                         }
-
-                        // Tool 4: Delete Record
-                        Rectangle {
-                            horizontal-stretch: 1;
-                            height: 52px;
-                            border-radius: UuTheme.radius-control;
-                            background: dock-del-touch.pressed ? #f8cbc6
-                                : dock-del-touch.has-hover ? UuTheme.destructive-bg : transparent;
-                            animate background { duration: 120ms; easing: ease-out-quad; }
-                            VerticalLayout {
-                                alignment: center;
-                                spacing: 3px;
-                                Text {
-                                    text: FontAwesomeIcons.trash-can;
-                                    font-family: "Font Awesome 6 Free";
-                                    font-weight: 900;
-                                    font-size: 14px;
-                                    color: UuTheme.destructive;
-                                    horizontal-alignment: center;
-                                }
-                                Text {
-                                    text: GalleryStrings.texts[95];
-                                    font-size: 11px;
-                                    color: UuTheme.destructive;
-                                    horizontal-alignment: center;
-                                    overflow: elide;
-                                }
-                            }
-                            dock-del-touch := TouchArea {
-                                mouse-cursor: pointer;
-                                clicked => { root.delete-device(root.device.remote-id); }
-                            }
+                        PreviewDockDivider { }
+                        dock-del := PreviewDockItem {
+                            icon: FontAwesomeIcons.trash-can;
+                            label: GalleryStrings.texts[95];
+                            destructive: true;
+                            clicked => { root.delete-device(root.device.remote-id); }
                         }
                     }
                 }
@@ -1318,87 +1271,67 @@ component DeviceDetailBody inherits Rectangle {
                 }
             }
 
-            // Metadata Info Card (600px white card)
-            FlatSurface {
-                background: UuTheme.surface;
-                outline-color: UuTheme.border-solid;
-                border-radius: UuTheme.radius-control;
+            // 设备信息：小标题 + 白色卡片
+            VerticalLayout {
+                spacing: 10px;
+                Text {
+                    text: GalleryStrings.texts[241];
+                    font-size: UuTheme.font-body;
+                    color: UuTheme.text-heading;
+                }
 
-                VerticalLayout {
-                    padding: 16px;
-                    spacing: 12px;
+                FlatSurface {
+                    background: UuTheme.surface;
+                    outline-color: UuTheme.border-solid;
+                    border-radius: UuTheme.radius-control;
 
-                    HorizontalLayout {
-                        spacing: 16px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: root.device.lan ? GalleryStrings.texts[234] : UiStrings.remote-id;
-                                font-size: 11px;
-                                color: UuTheme.text-secondary;
+                    VerticalLayout {
+                        padding: 20px;
+                        spacing: 14px;
+
+                        HorizontalLayout {
+                            spacing: 16px;
+                            DetailInfoField {
+                                label: root.device.lan ? GalleryStrings.texts[234] : UiStrings.remote-id;
+                                value: root.device.lan ? root.device.endpoint : root.device.remote-id;
+                                numeric: true;
                             }
-                            Text {
-                                text: root.device.lan ? root.device.endpoint : root.device.remote-id;
-                                font-family: UuTheme.font-numeric;
-                                font-size: 14px;
-                                font-weight: 600;
-                                color: UuTheme.text-heading;
-                                overflow: elide;
+                            DetailInfoField {
+                                label: UiStrings.device-name;
+                                value: root.device.host-name != "" ? root.device.host-name : root.device.display-name;
                             }
                         }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: UiStrings.device-name;
-                                font-size: 11px;
-                                color: UuTheme.text-secondary;
+
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+
+                        HorizontalLayout {
+                            spacing: 16px;
+                            DetailInfoField {
+                                label: GalleryStrings.texts[101];
+                                value: root.device.group-names == "" ? GalleryStrings.texts[31] : root.device.group-names;
+                                value-color: root.device.group-names == "" ? UuTheme.text-muted : UuTheme.brand;
                             }
-                            Text {
-                                text: root.device.host-name != "" ? root.device.host-name : root.device.display-name;
-                                font-size: 14px;
-                                font-weight: 500;
-                                color: UuTheme.text-heading;
-                                overflow: elide;
+                            DetailInfoField {
+                                label: GalleryStrings.texts[116];
+                                value: root.device.lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
                             }
                         }
-                    }
 
-                    SurfaceSeparator { outline-color: UuTheme.divider-solid; }
+                        SurfaceSeparator { outline-color: UuTheme.divider-solid; }
 
-                    HorizontalLayout {
-                        spacing: 16px;
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: GalleryStrings.texts[101];
-                                font-size: 11px;
-                                color: UuTheme.text-secondary;
+                        HorizontalLayout {
+                            spacing: 16px;
+                            DetailInfoField {
+                                label: GalleryStrings.texts[242];
+                                value: root.platform-label;
                             }
-                            Text {
-                                text: root.device.group-names == "" ? GalleryStrings.texts[31] : root.device.group-names;
-                                font-size: 13px;
-                                font-weight: 500;
-                                color: root.device.group-names == "" ? UuTheme.text-muted : UuTheme.brand;
-                                overflow: elide;
-                            }
-                        }
-                        VerticalLayout {
-                            horizontal-stretch: 1;
-                            spacing: 3px;
-                            Text {
-                                text: GalleryStrings.texts[116];
-                                font-size: 11px;
-                                color: UuTheme.text-secondary;
-                            }
-                            Text {
-                                text: root.device.lan ? GalleryStrings.texts[66] : GalleryStrings.texts[67];
-                                font-size: 13px;
-                                font-weight: 500;
-                                color: UuTheme.text-heading;
-                                overflow: elide;
+                            DetailInfoField {
+                                label: GalleryStrings.texts[49];
+                                value: root.device.connected ? GalleryStrings.texts[202]
+                                    : root.device.lan ? "LAN"
+                                    : root.available ? UiStrings.online : UiStrings.offline;
+                                value-color: root.device.connected ? UuTheme.brand
+                                    : root.available ? UuTheme.good-green : UuTheme.text-muted;
                             }
                         }
                     }

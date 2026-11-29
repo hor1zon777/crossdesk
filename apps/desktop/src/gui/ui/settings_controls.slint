@@ -13,6 +13,7 @@ import {
     ButtonStyle
 } from "common.slint";
 import { WorkbenchStyle } from "workbench_controls.slint";
+import { GalleryStrings } from "device_strings.slint";
 
 // Shared visual treatment for settings pages and Fluent modals.
 export component SettingsButton inherits FlatSurface {
@@ -360,7 +361,7 @@ export component UuSettingsCard inherits FlatSurface {
     in property <bool> enabled: true;
     in property <length> right-reserve: 140px;
 
-    min-height: root.description != "" ? 64px : 56px;
+    min-height: root.description != "" ? 68px : 60px;
     background: UuTheme.surface;
     outline-color: UuTheme.border-solid;
     border-radius: UuTheme.radius-control;
@@ -373,24 +374,21 @@ export component UuSettingsCard inherits FlatSurface {
     }
 
     HorizontalLayout {
-        padding-left: 16px;
-        padding-right: 16px;
-        padding-top: 10px;
-        padding-bottom: 10px;
-        spacing: 12px;
+        padding-left: 20px;
+        padding-right: 20px;
+        padding-top: 12px;
+        padding-bottom: 12px;
+        spacing: 16px;
 
+        // 样例风格：图标直接放在卡片上，不加底色方块。
         if root.icon-image.width > 0 || root.fa-icon != "": VerticalLayout {
             alignment: center;
             Rectangle {
-                width: 32px;
-                height: 32px;
-                border-radius: 6px;
-                background: root.icon-image.width > 0 ? transparent
-                    : (root.enabled && card-hover.has-hover ? UuTheme.brand-light : UuTheme.panel-bg);
-                animate background { duration: 120ms; easing: ease-out-quad; }
+                width: 24px;
+                height: 24px;
                 if root.icon-image.width > 0: Image {
-                    width: 32px;
-                    height: 32px;
+                    width: 24px;
+                    height: 24px;
                     source: root.icon-image;
                     image-fit: contain;
                     accessible-role: none;
@@ -399,8 +397,8 @@ export component UuSettingsCard inherits FlatSurface {
                     text: root.fa-icon;
                     font-family: "Font Awesome 6 Free";
                     font-weight: 900;
-                    font-size: 14px;
-                    color: root.enabled && card-hover.has-hover ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                    font-size: 15px;
+                    color: root.enabled && card-hover.has-hover ? UuTheme.brand : UuTheme.text-heading;
                     horizontal-alignment: center;
                     vertical-alignment: center;
                     animate color { duration: 120ms; easing: ease-out-quad; }
@@ -416,7 +414,7 @@ export component UuSettingsCard inherits FlatSurface {
             Text {
                 text: root.title;
                 font-size: UuTheme.font-body;
-                font-weight: 500;
+                font-weight: 400;
                 color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
                 overflow: elide;
             }
@@ -439,7 +437,7 @@ export component UuSettingsCard inherits FlatSurface {
     }
 }
 
-// Clean UU horizontal tab bar with smoothly sliding #3A7BFC active underline indicator.
+// 横向标签栏：选中项为深色文字，下方居中一段 16px 品牌蓝圆角短线，切换时平滑滑动。
 export component UuSegmentTabs inherits Rectangle {
     in property <[string]> tabs;
     in-out property <int> current-index: 0;
@@ -488,12 +486,6 @@ export component UuSegmentTabs inherits Rectangle {
     probe-6 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 6 ? 600 : 400; text: root.tabs.length > 6 ? root.tabs[6] : ""; }
     probe-7 := Text { visible: false; accessible-role: none; font-size: UuTheme.font-body; font-weight: root.current-index == 7 ? 600 : 400; text: root.tabs.length > 7 ? root.tabs[7] : ""; }
 
-    SurfaceSeparator {
-        y: parent.height - 1px;
-        width: parent.width;
-        outline-color: UuTheme.divider-solid;
-    }
-
     HorizontalLayout {
         padding-left: 0px;
         padding-right: 0px;
@@ -527,8 +519,8 @@ export component UuSegmentTabs inherits Rectangle {
                 text: label;
                 font-size: UuTheme.font-body;
                 font-weight: index == root.current-index ? 600 : 400;
-                color: index == root.current-index ? UuTheme.brand
-                    : tab-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+                color: index == root.current-index || tab-touch.has-hover
+                    ? UuTheme.text-heading : UuTheme.text-secondary;
                 horizontal-alignment: center;
                 vertical-alignment: center;
                 animate color { duration: 130ms; easing: ease-out-quad; }
@@ -536,11 +528,11 @@ export component UuSegmentTabs inherits Rectangle {
             }
 
             if index >= 8 && index == root.current-index: Rectangle {
-                x: 2px;
-                y: parent.height - 2px;
-                width: max(0px, parent.width - 4px);
-                height: 2px;
-                border-radius: 1px;
+                x: (parent.width - self.width) / 2;
+                y: parent.height - 3px;
+                width: 16px;
+                height: 3px;
+                border-radius: 1.5px;
                 background: UuTheme.brand;
                 accessible-role: none;
             }
@@ -557,13 +549,46 @@ export component UuSegmentTabs inherits Rectangle {
 
     // Smoothly sliding #3A7BFC active tab indicator bar
     if root.tabs.length > 0 && root.current-index >= 0 && root.current-index < 8 && root.current-index < root.tabs.length: Rectangle {
-        x: root.active-tab-x + 2px;
-        y: parent.height - 2px;
-        width: max(0px, root.active-tab-width - 4px);
-        height: 2px;
-        border-radius: 1px;
+        x: root.active-tab-x + (root.active-tab-width - self.width) / 2;
+        y: parent.height - 3px;
+        width: 16px;
+        height: 3px;
+        border-radius: 1.5px;
         background: UuTheme.brand;
         animate x, width { duration: 180ms; easing: cubic-bezier(0.22, 1.0, 0.36, 1.0); }
         accessible-role: none;
+    }
+}
+
+// 设置项开关：左侧显示“开/关”状态文字，接口与 ToggleSwitch 保持一致。
+export component SettingsToggle inherits HorizontalLayout {
+    in-out property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> toggle-on-click: true;
+    callback clicked();
+    callback toggled(bool);
+
+    spacing: 10px;
+    alignment: end;
+
+    VerticalLayout {
+        alignment: center;
+        Text {
+            text: root.checked ? GalleryStrings.texts[238] : GalleryStrings.texts[239];
+            font-size: UuTheme.font-body;
+            color: root.enabled ? UuTheme.text-heading : UuTheme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+    }
+    VerticalLayout {
+        alignment: center;
+        ToggleSwitch {
+            checked <=> root.checked;
+            enabled: root.enabled;
+            toggle-on-click: root.toggle-on-click;
+            clicked => { root.clicked(); }
+            toggled(value) => { root.toggled(value); }
+        }
     }
 }

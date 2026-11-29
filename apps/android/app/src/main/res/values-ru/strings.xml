@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"Введите IP или имя узла, при желании с портом"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"Введите корректный IP или имя узла"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"Проверьте локальную сеть, разрешение локальных имён и права доступа"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"Устройства в сети"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"Устройства не в сети"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"Устройства по прямому IP"</string>
 </resources>

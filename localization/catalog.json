@@ -14,6 +14,62 @@
     "he"
   ],
   "strings": {
+    "开": {
+      "zh-Hans": "开",
+      "en": "On",
+      "ru": "Вкл.",
+      "zh-Hant": "開",
+      "ja": "オン",
+      "ko": "켬",
+      "de": "Ein",
+      "fr": "Activé",
+      "es": "Activado",
+      "pt-BR": "Ligado",
+      "tr": "Açık",
+      "he": "פועל"
+    },
+    "关": {
+      "zh-Hans": "关",
+      "en": "Off",
+      "ru": "Выкл.",
+      "zh-Hant": "關",
+      "ja": "オフ",
+      "ko": "끔",
+      "de": "Aus",
+      "fr": "Désactivé",
+      "es": "Desactivado",
+      "pt-BR": "Desligado",
+      "tr": "Kapalı",
+      "he": "כבוי"
+    },
+    "进入桌面": {
+      "zh-Hans": "进入桌面",
+      "en": "Open desktop",
+      "ru": "Открыть рабочий стол",
+      "zh-Hant": "進入桌面",
+      "ja": "デスクトップを開く",
+      "ko": "데스크톱 열기",
+      "de": "Desktop öffnen",
+      "fr": "Ouvrir le bureau",
+      "es": "Abrir escritorio",
+      "pt-BR": "Abrir área de trabalho",
+      "tr": "Masaüstünü aç",
+      "he": "פתיחת שולחן העבודה"
+    },
+    "设备信息": {
+      "zh-Hans": "设备信息",
+      "en": "Device info",
+      "ru": "Сведения об устройстве",
+      "zh-Hant": "裝置資訊",
+      "ja": "デバイス情報",
+      "ko": "기기 정보",
+      "de": "Geräteinformationen",
+      "fr": "Informations sur l'appareil",
+      "es": "Información del dispositivo",
+      "pt-BR": "Informações do dispositivo",
+      "tr": "Cihaz bilgileri",
+      "he": "פרטי המכשיר"
+    },
     "鼠标灵敏度": {
       "zh-Hans": "鼠标灵敏度",
       "en": "Pointer sensitivity",
@@ -6201,6 +6257,48 @@
       "ru": "Недавние связи",
       "tr": "Son bağlantılar",
       "he": "חיבורים אחרונים"
+    },
+    "在线设备": {
+      "zh-Hans": "在线设备",
+      "en": "Online devices",
+      "ru": "Устройства в сети",
+      "zh-Hant": "線上裝置",
+      "ja": "オンラインのデバイス",
+      "ko": "온라인 장치",
+      "de": "Geräte online",
+      "fr": "Appareils en ligne",
+      "es": "Dispositivos en línea",
+      "pt-BR": "Dispositivos on-line",
+      "tr": "Çevrimiçi cihazlar",
+      "he": "מכשירים מקוונים"
+    },
+    "离线设备": {
+      "zh-Hans": "离线设备",
+      "en": "Offline devices",
+      "ru": "Устройства не в сети",
+      "zh-Hant": "離線裝置",
+      "ja": "オフラインのデバイス",
+      "ko": "오프라인 장치",
+      "de": "Geräte offline",
+      "fr": "Appareils hors ligne",
+      "es": "Dispositivos sin conexión",
+      "pt-BR": "Dispositivos off-line",
+      "tr": "Çevrimdışı cihazlar",
+      "he": "מכשירים לא מקוונים"
+    },
+    "IP 直连设备": {
+      "zh-Hans": "IP 直连设备",
+      "en": "Direct IP devices",
+      "ru": "Устройства по прямому IP",
+      "zh-Hant": "IP 直連裝置",
+      "ja": "IP 直接接続のデバイス",
+      "ko": "IP 직접 연결 장치",
+      "de": "Geräte per direkter IP",
+      "fr": "Appareils en IP directe",
+      "es": "Dispositivos por IP directa",
+      "pt-BR": "Dispositivos por IP direta",
+      "tr": "Doğrudan IP cihazları",
+      "he": "מכשירים בחיבור IP ישיר"
     },
     "有远程会话或密码修改正在进行，暂时不能更改连接设置。": {
       "zh-Hans": "有远程会话或密码修改正在进行，暂时不能更改连接设置。",
@@ -14896,6 +14994,20 @@
       "tr": "Kontrol bittikten sonra masaüstünü kilitle",
       "he": "נעילת שולחן העבודה בסיום השליטה"
     },
+    "操作": {
+      "zh-Hans": "操作",
+      "en": "Controls",
+      "ru": "Управление",
+      "zh-Hant": "操作",
+      "ja": "操作",
+      "ko": "조작",
+      "de": "Steuerung",
+      "fr": "Commandes",
+      "es": "Controles",
+      "pt-BR": "Controles",
+      "tr": "Kontroller",
+      "he": "פקדים"
+    },
     "断开前请求 Windows 电脑锁屏": {
       "zh-Hans": "断开前请求 Windows 电脑锁屏",
       "en": "Asks the Windows computer to lock before disconnecting",
@@ -15467,7 +15579,12 @@
     "远端 IP 或域名",
     "输入 IP 或域名，可指定端口",
     "请输入有效的 IP 或域名",
-    "请检查同一局域网、本地名称解析和本地网络权限"
+    "请检查同一局域网、本地名称解析和本地网络权限",
+    "开",
+    "关",
+    "进入桌面",
+    "设备信息",
+    "系统"
   ],
   "platforms": {
     "desktop": [
@@ -16096,7 +16213,12 @@
       "远端 IP 或域名",
       "输入 IP 或域名，可指定端口",
       "请输入有效的 IP 或域名",
-      "请检查同一局域网、本地名称解析和本地网络权限"
+      "请检查同一局域网、本地名称解析和本地网络权限",
+      "开",
+      "关",
+      "进入桌面",
+      "设备信息",
+      "系统"
     ],
     "android": [
       "我的账号",
@@ -16553,7 +16675,10 @@
       "远端 IP 或域名",
       "输入 IP 或域名，可指定端口",
       "请输入有效的 IP 或域名",
-      "请检查同一局域网、本地名称解析和本地网络权限"
+      "请检查同一局域网、本地名称解析和本地网络权限",
+      "在线设备",
+      "离线设备",
+      "IP 直连设备"
     ],
     "ios": [
       "我的账号",
@@ -16995,6 +17120,7 @@
       "连接后自动开启隐私屏",
       "结束控制后锁定桌面",
       "断开前请求 Windows 电脑锁屏",
+      "操作",
       "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。"
     ],
     "harmony": [

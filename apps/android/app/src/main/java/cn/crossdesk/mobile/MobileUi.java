@@ -9,8 +9,8 @@ import android.widget.*;
 
 /** Shared visual tokens matching the SwiftUI mobile screens. Values are in dp/sp. */
 final class MobileUi {
-    static final int BACKGROUND=0xFFF2F2F7, INK=0xFF1C1C1E, SECONDARY=0xFF737378,
-            LINE=0xFFE2E2E7, BLUE=0xFF2E7ADB, RED=0xFFFF3B30, GREEN=0xFF248A3D;
+    static final int BACKGROUND=0xFFEEF2F7, INK=0xFF1C1C1E, SECONDARY=0xFF737378,
+            LINE=0xFFE2E2E7, BLUE=0xFF3A7BFC, RED=0xFFFF3B30, GREEN=0xFF248A3D;
     // Match the iOS 26 Form sections and segmented Picker dimensions.
     static final int SETTINGS_CARD_RADIUS=26, SEGMENT_HEIGHT=32, SEGMENT_INSET=2;
     final Context context;
@@ -53,7 +53,7 @@ final class MobileUi {
     TextView primary(String title,Runnable click) {
         TextView v=action(title,Color.WHITE,click);
         v.setMaxLines(2);v.setAutoSizeTextTypeUniformWithConfiguration(11,16,1,android.util.TypedValue.COMPLEX_UNIT_SP);
-        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{BLUE,0xFF1F61C7});gradient.setCornerRadius(dp(12));v.setBackground(gradient);return v;
+        GradientDrawable gradient=new GradientDrawable(GradientDrawable.Orientation.TL_BR,new int[]{BLUE,0xFF2B63E0});gradient.setCornerRadius(dp(12));v.setBackground(gradient);return v;
     }
     View iconButton(String icon,String label,Runnable click) {
         FrameLayout box=new FrameLayout(context);box.setBackground(background(Color.WHITE,10));
@@ -94,13 +94,42 @@ final class MobileUi {
         @SuppressWarnings("deprecation")
         @Override public int getOpacity() { return PixelFormat.TRANSLUCENT; }
     }
+    /** Rounded-square operating-system glyph drawn in code (no brand artwork). */
+    @android.annotation.SuppressLint("ViewConstructor")
+    static final class PlatformBadge extends View {
+        private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path prompt=new Path();
+        private final String platform;
+        PlatformBadge(Context context,String platform,boolean active){
+            super(context);this.platform=platform;paint.setColor(active?BLUE:0xFFC3C9D3);
+            setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);
+        }
+        @Override protected void onDraw(Canvas c){
+            float s=getWidth()/24f;c.save();c.scale(s,s);
+            paint.setStyle(Paint.Style.FILL);c.drawRoundRect(1,1,23,23,5,5,paint);
+            paint.setColor(Color.WHITE);
+            if(platform.equals("windows")){
+                c.drawRoundRect(5.5f,5.5f,11.2f,11.2f,1.2f,1.2f,paint);c.drawRoundRect(12.8f,5.5f,18.5f,11.2f,1.2f,1.2f,paint);
+                c.drawRoundRect(5.5f,12.8f,11.2f,18.5f,1.2f,1.2f,paint);c.drawRoundRect(12.8f,12.8f,18.5f,18.5f,1.2f,1.2f,paint);
+            }else{
+                paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.8f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+                if(platform.equals("linux")){prompt.rewind();prompt.moveTo(6,8);prompt.lineTo(11,12);prompt.lineTo(6,16);c.drawPath(prompt,paint);c.drawLine(13,16.5f,18,16.5f,paint);}
+                else{c.drawRoundRect(5,6,19,15,1.8f,1.8f,paint);c.drawLine(9.5f,18.5f,14.5f,18.5f,paint);}
+            }
+            c.restore();
+        }
+    }
     @android.annotation.SuppressLint("ViewConstructor") // Programmatic icon primitive, not inflated from XML.
     static final class Icon extends View {
         private final Paint paint=new Paint(Paint.ANTI_ALIAS_FLAG); private String name;
         Icon(Context context,String name,int color){super(context);this.name=name;paint.setColor(color);setImportantForAccessibility(IMPORTANT_FOR_ACCESSIBILITY_NO);}
         void setName(String value){if(name.equals(value))return;name=value;invalidate();}
+        void setColor(int color){if(paint.getColor()==color)return;paint.setColor(color);invalidate();}
         @Override protected void onDraw(Canvas c){
-            c.save();c.scale(getWidth()/24f,getHeight()/24f);paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
+            c.save();c.scale(getWidth()/24f,getHeight()/24f);
+            // Directional glyphs follow the layout direction.
+            if((name.equals("chevron")||name.equals("back"))&&getLayoutDirection()==LAYOUT_DIRECTION_RTL)c.scale(-1,1,12,12);
+            paint.setStyle(Paint.Style.STROKE);paint.setStrokeWidth(1.7f);paint.setStrokeCap(Paint.Cap.ROUND);paint.setStrokeJoin(Paint.Join.ROUND);
             switch(name){
                 case "settings":
                     Path gear=new Path();
@@ -148,6 +177,18 @@ final class MobileUi {
                     hiddenEye.cubicTo(7,20,13,21,18,17);
                     hiddenEye.moveTo(10,10);hiddenEye.cubicTo(8,13,11,16,14,14);
                     c.drawPath(hiddenEye,paint);path(c,3,3,21,21);break;
+                case "chevron":path(c,9,5,16,12,9,19);break;
+                case "chevron_up":path(c,5,15,12,8,19,15);break;
+                case "chevron_down":path(c,5,9,12,16,19,9);break;
+                case "check":path(c,5,12.5f,10,17.5f,19,7.5f);break;
+                case "devices":c.drawRoundRect(2,4,17,15,2,2,paint);path(c,7,19,12,19);path(c,9.5f,15,9.5f,19);c.drawRoundRect(15,9,22,20,2,2,paint);break;
+                case "remote":path(c,5,3,5,18,9,14.5f,12,21,14.5f,20,11.8f,13.5f,17.5f,13,5,3);break;
+                case "person":c.drawCircle(12,8,4,paint);c.drawArc(4,13,20,31,180,180,false,paint);break;
+                case "toggles":c.drawRoundRect(3,4,21,10,3,3,paint);c.drawRoundRect(3,14,21,20,3,3,paint);c.drawCircle(16.5f,7,1,paint);c.drawCircle(7.5f,17,1,paint);break;
+                case "exit":path(c,10,3,5,3,5,21,10,21);path(c,9,12,20,12);path(c,16,8,20,12,16,16);break;
+                case "audio_off":path(c,3,9,7,9,12,4,12,20,7,15,3,15,3,9);path(c,16,9,22,15);path(c,22,9,16,15);break;
+                case "shield":path(c,12,2,20,5,20,12,12,22,4,12,4,5,12,2);path(c,13,7,9.5f,13,13.5f,13,11,18);break;
+                case "traffic":c.drawCircle(12,12,10,paint);path(c,9,17,9,8);path(c,6,11,9,8,12,11);path(c,15,7,15,16);path(c,12,13,15,16,18,13);break;
                 default:c.drawCircle(12,12,9,paint);path(c,12,10,12,17);c.drawPoint(12,6,paint);
             }c.restore();
         }

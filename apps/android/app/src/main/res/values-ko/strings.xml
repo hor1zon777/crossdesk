@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"IP 또는 호스트 이름과 선택적으로 포트를 입력하세요"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"유효한 IP 또는 호스트 이름을 입력하세요"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"같은 LAN, 로컬 이름 확인 및 네트워크 권한을 확인하세요"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"온라인 장치"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"오프라인 장치"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"IP 직접 연결 장치"</string>
 </resources>

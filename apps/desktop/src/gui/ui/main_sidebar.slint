@@ -19,6 +19,85 @@ export enum MainPage {
     account,
 }
 
+// 分组标题：线性图标 + 标题 + 右侧折叠箭头（展开时朝上）。
+component SidebarSectionHeader inherits Rectangle {
+    in property <string> title;
+    in property <image> icon-image;
+    in property <int> count: 0;
+    in-out property <bool> open: true;
+
+    height: 40px;
+    accessible-role: button;
+    accessible-label: root.title;
+    accessible-expandable: true;
+    accessible-expanded: root.open;
+    accessible-action-default => { root.open = !root.open; }
+
+    Rectangle {
+        x: 6px;
+        y: 2px;
+        width: max(0px, parent.width - 12px);
+        height: parent.height - 4px;
+        border-radius: UuTheme.radius-control;
+        background: header-touch.pressed ? UuTheme.pressed-fill
+            : header-touch.has-hover ? UuTheme.hover-fill : transparent;
+        animate background { duration: 120ms; easing: ease-out-quad; }
+    }
+
+    HorizontalLayout {
+        padding-left: 16px;
+        padding-right: 16px;
+        spacing: 10px;
+        VerticalLayout {
+            alignment: center;
+            Image {
+                width: 18px;
+                height: 18px;
+                source: root.icon-image;
+                image-fit: contain;
+                accessible-role: none;
+            }
+        }
+        Text {
+            horizontal-stretch: 1;
+            text: root.title;
+            font-size: 13px;
+            color: UuTheme.text-heading;
+            overflow: elide;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        if root.count > 0: Text {
+            text: "" + root.count;
+            font-family: UuTheme.font-numeric;
+            font-size: 11px;
+            font-weight: 600;
+            color: UuTheme.text-muted;
+            vertical-alignment: center;
+            accessible-role: none;
+        }
+        Text {
+            width: 12px;
+            text: FontAwesomeIcons.angle-down;
+            font-family: "Font Awesome 6 Free";
+            font-weight: 900;
+            font-size: 10px;
+            color: header-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            transform-rotation: root.open ? 180deg : 0deg;
+            animate transform-rotation { duration: 180ms; easing: ease-out-quad; }
+            animate color { duration: 120ms; easing: ease-out-quad; }
+            accessible-role: none;
+        }
+    }
+
+    header-touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.open = !root.open; }
+    }
+}
+
 // Collapsible 240px UU Fluent Left Sidebar with device tree, dynamic Controlled/Offline banner,
 // and bottom-pinned Settings entry.
 export component MainSidebar inherits Rectangle {
@@ -68,22 +147,13 @@ export component MainSidebar inherits Rectangle {
         : UiStrings.signal-disconnected;
 
     width: UuTheme.sidebar-width;
-    background: UuTheme.window-canvas;
-
-    // Right 1px divider separating the 240px sidebar from the 680px workspace.
-    SurfaceSeparator {
-        x: parent.width - 1px;
-        y: 0px;
-        width: 1px;
-        height: parent.height;
-        vertical: true;
-        outline-color: UuTheme.border-solid;
-    }
+    // 与标题栏同色；右侧分隔由内容面板的圆角描边提供。
+    background: UuTheme.titlebar-bg;
 
     VerticalLayout {
         x: 0px;
         y: 0px;
-        width: parent.width - 1px;
+        width: parent.width;
         height: parent.height;
         padding: 0px;
         spacing: 0px;
@@ -108,49 +178,10 @@ export component MainSidebar inherits Rectangle {
                     alignment: start;
 
                 // Section 1: Remote Control / Quick Connect
-                Rectangle {
-                    height: 30px;
-                    background: sec1-touch.pressed ? UuTheme.pressed-fill
-                        : sec1-touch.has-hover ? UuTheme.hover-fill : transparent;
-                    animate background { duration: 120ms; easing: ease-out-quad; }
-                    accessible-role: button;
-                    accessible-label: UiStrings.remote-desktop;
-                    accessible-expandable: true;
-                    accessible-expanded: root.remote-section-open;
-                    accessible-action-default => { root.remote-section-open = !root.remote-section-open; }
-
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 12px;
-                        spacing: 6px;
-                        Text {
-                            width: 12px;
-                            text: root.remote-section-open ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right;
-                            font-family: "Font Awesome 6 Free";
-                            font-weight: 900;
-                            font-size: 10px;
-                            color: sec1-touch.has-hover ? UuTheme.text-heading : UuTheme.text-tertiary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            animate color { duration: 120ms; easing: ease-out-quad; }
-                            accessible-role: none;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: UiStrings.remote-desktop;
-                            font-size: UuTheme.font-caption;
-                            font-weight: 500;
-                            color: sec1-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
-                            overflow: elide;
-                            vertical-alignment: center;
-                            animate color { duration: 120ms; easing: ease-out-quad; }
-                            accessible-role: none;
-                        }
-                    }
-                    sec1-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.remote-section-open = !root.remote-section-open; }
-                    }
+                SidebarSectionHeader {
+                    title: UiStrings.remote-desktop;
+                    icon-image: UuIcons.nav-remote-assist;
+                    open <=> root.remote-section-open;
                 }
 
                 Rectangle {
@@ -168,14 +199,15 @@ export component MainSidebar inherits Rectangle {
                         spacing: 2px;
                         UuSidebarItem {
                             label: UiStrings.connect;
-                            icon-image: root.active-page == MainPage.remote-assist
-                                ? UuIcons.nav-remote-assist-active : UuIcons.nav-remote-assist;
+                            indent: 24px;
+                            icon-image: UuIcons.nav-connect-fill;
                             active: root.active-page == MainPage.remote-assist;
                             clicked => { root.navigate(MainPage.remote-assist); }
                         }
                         UuSidebarItem {
                             label: GalleryStrings.texts[54];
-                            icon-image: UuIcons.nav-deskhub;
+                            indent: 24px;
+                            icon-image: UuIcons.nav-deskhub-fill;
                             active: false;
                             clicked => { root.open-gallery(); }
                         }
@@ -185,58 +217,11 @@ export component MainSidebar inherits Rectangle {
                 Rectangle { height: 6px; }
 
                 // Section 2: Recent Connections / Devices
-                Rectangle {
-                    height: 30px;
-                    background: sec2-touch.pressed ? UuTheme.pressed-fill
-                        : sec2-touch.has-hover ? UuTheme.hover-fill : transparent;
-                    animate background { duration: 120ms; easing: ease-out-quad; }
-                    accessible-role: button;
-                    accessible-label: UiStrings.recent-connections;
-                    accessible-expandable: true;
-                    accessible-expanded: root.devices-section-open;
-                    accessible-action-default => { root.devices-section-open = !root.devices-section-open; }
-
-                    HorizontalLayout {
-                        padding-left: 14px;
-                        padding-right: 14px;
-                        spacing: 6px;
-                        Text {
-                            width: 12px;
-                            text: root.devices-section-open ? FontAwesomeIcons.angle-down : FontAwesomeIcons.angle-right;
-                            font-family: "Font Awesome 6 Free";
-                            font-weight: 900;
-                            font-size: 10px;
-                            color: sec2-touch.has-hover ? UuTheme.text-heading : UuTheme.text-tertiary;
-                            horizontal-alignment: center;
-                            vertical-alignment: center;
-                            animate color { duration: 120ms; easing: ease-out-quad; }
-                            accessible-role: none;
-                        }
-                        Text {
-                            horizontal-stretch: 1;
-                            text: UiStrings.recent-connections;
-                            font-size: UuTheme.font-caption;
-                            font-weight: 500;
-                            color: sec2-touch.has-hover ? UuTheme.text-heading : UuTheme.text-secondary;
-                            overflow: elide;
-                            vertical-alignment: center;
-                            animate color { duration: 120ms; easing: ease-out-quad; }
-                            accessible-role: none;
-                        }
-                        if root.recent-connections.length > 0: Text {
-                            text: "" + root.recent-connections.length;
-                            font-family: UuTheme.font-numeric;
-                            font-size: 11px;
-                            font-weight: 600;
-                            color: UuTheme.text-muted;
-                            vertical-alignment: center;
-                            accessible-role: none;
-                        }
-                    }
-                    sec2-touch := TouchArea {
-                        mouse-cursor: pointer;
-                        clicked => { root.devices-section-open = !root.devices-section-open; }
-                    }
+                SidebarSectionHeader {
+                    title: UiStrings.recent-connections;
+                    icon-image: UuIcons.nav-recent;
+                    count: root.recent-connections.length;
+                    open <=> root.devices-section-open;
                 }
 
                 Rectangle {
@@ -255,8 +240,8 @@ export component MainSidebar inherits Rectangle {
 
                         UuSidebarItem {
                             label: GalleryStrings.texts[57];
-                            icon-image: root.active-page == MainPage.all-devices
-                                ? UuIcons.nav-all-devices-active : UuIcons.nav-all-devices;
+                            indent: 24px;
+                            icon-image: UuIcons.nav-all-devices-fill;
                             active: root.active-page == MainPage.all-devices;
                             clicked => { root.navigate(MainPage.all-devices); }
                         }
@@ -266,6 +251,8 @@ export component MainSidebar inherits Rectangle {
                             label: conn.display-name != "" ? conn.display-name : conn.remote-id;
                             icon-image: UuIcons.os-icon-20(conn.platform, self.available);
                             active: root.active-page == MainPage.device-detail && root.selected-device-id == conn.remote-id;
+                            indent: 8px;
+                            dot-leading: true;
                             online: self.available;
                             show-online-dot: true;
                             connected: conn.connected;

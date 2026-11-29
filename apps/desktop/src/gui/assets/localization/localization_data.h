@@ -639,6 +639,11 @@ inline constexpr TranslationRow kTranslationRows[] = {
   {"输入 IP 或域名，可指定端口", {"输入 IP 或域名，可指定端口", "Enter an IP or hostname, optionally with a port", "Введите IP или имя узла, при желании с портом", "輸入 IP 或網域名稱，可指定連接埠", "IP またはホスト名を入力し、必要に応じてポートを指定してください", "IP 또는 호스트 이름과 선택적으로 포트를 입력하세요", "IP oder Hostnamen eingeben, optional mit Port", "Saisissez une IP ou un nom d’hôte avec un port facultatif", "Introduzca una IP o nombre de host y un puerto opcional", "Digite um IP ou nome do host e uma porta opcional", "IP veya ana makine adı ve isteğe bağlı bağlantı noktası girin", "הזינו כתובת IP או שם מארח. אפשר גם לציין פורט"}},
   {"请输入有效的 IP 或域名", {"请输入有效的 IP 或域名", "Enter a valid IP or hostname", "Введите корректный IP или имя узла", "請輸入有效的 IP 或網域名稱", "有効な IP またはホスト名を入力してください", "유효한 IP 또는 호스트 이름을 입력하세요", "Gültige IP oder gültigen Hostnamen eingeben", "Saisissez une IP ou un nom d’hôte valide", "Introduzca una IP o un nombre de host válido", "Digite um IP ou nome do host válido", "Geçerli bir IP veya ana makine adı girin", "הזינו כתובת IP או שם מארח תקינים"}},
   {"请检查同一局域网、本地名称解析和本地网络权限", {"请检查同一局域网、本地名称解析和本地网络权限", "Check the local network, local name resolution and network permissions", "Проверьте локальную сеть, разрешение локальных имён и права доступа", "請檢查區域網路、本機名稱解析與網路權限", "同じ LAN、ローカル名前解決、ネットワーク権限を確認してください", "같은 LAN, 로컬 이름 확인 및 네트워크 권한을 확인하세요", "Lokales Netz, lokale Namensauflösung und Netzwerkrechte prüfen", "Vérifiez le réseau local, la résolution locale et les autorisations réseau", "Compruebe la red local, la resolución de nombres y los permisos de red", "Verifique a rede local, a resolução de nomes e as permissões de rede", "Yerel ağı, yerel ad çözümlemesini ve ağ izinlerini denetleyin", "ודאו שהמכשירים מחוברים לאותה רשת מקומית ובדקו את פענוח השמות ואת הרשאות הגישה לרשת המקומית"}},
+  {"开", {"开", "On", "Вкл.", "開", "オン", "켬", "Ein", "Activé", "Activado", "Ligado", "Açık", "פועל"}},
+  {"关", {"关", "Off", "Выкл.", "關", "オフ", "끔", "Aus", "Désactivé", "Desactivado", "Desligado", "Kapalı", "כבוי"}},
+  {"进入桌面", {"进入桌面", "Open desktop", "Открыть рабочий стол", "進入桌面", "デスクトップを開く", "데스크톱 열기", "Desktop öffnen", "Ouvrir le bureau", "Abrir escritorio", "Abrir área de trabalho", "Masaüstünü aç", "פתיחת שולחן העבודה"}},
+  {"设备信息", {"设备信息", "Device info", "Сведения об устройстве", "裝置資訊", "デバイス情報", "기기 정보", "Geräteinformationen", "Informations sur l'appareil", "Información del dispositivo", "Informações do dispositivo", "Cihaz bilgileri", "פרטי המכשיר"}},
+  {"系统", {"系统", "System", "Система", "系統", "システム", "시스템", "System", "Système", "Sistema", "Sistema", "Sistem", "מערכת"}},
 };
 
 struct NamedTranslation { const char* name; const char* literal; };
@@ -1185,6 +1190,11 @@ inline constexpr const char* kSlintLiterals[] = {
   "输入 IP 或域名，可指定端口",
   "请输入有效的 IP 或域名",
   "请检查同一局域网、本地名称解析和本地网络权限",
+  "开",
+  "关",
+  "进入桌面",
+  "设备信息",
+  "系统",
 };
 }  // namespace detail
 

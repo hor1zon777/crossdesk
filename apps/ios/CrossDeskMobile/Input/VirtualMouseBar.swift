@@ -27,9 +27,11 @@ struct VirtualMouseBar: View {
             VirtualMouseKeys(input: input)
         }
         .frame(width: Self.size.width, height: Self.size.height)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: 18))
-        .overlay(RoundedRectangle(cornerRadius: 18)
-            .strokeBorder(Color(red: 212 / 255, green: 218 / 255, blue: 226 / 255), lineWidth: 0.5)
+        // 深色半透明底：与会话页的深色操作面板、工具栏风格一致。
+        .background(Color(red: 0x24 / 255, green: 0x27 / 255, blue: 0x2C / 255).opacity(0.94),
+                    in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: 22, style: .continuous)
+            .strokeBorder(Color.white.opacity(0.14), lineWidth: 0.5)
             .allowsHitTesting(false))
         .position(translated(by: translation))
     }

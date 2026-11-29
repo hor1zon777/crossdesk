@@ -1233,7 +1233,9 @@ export component MainWindow inherits Window {
                 }
             }
 
+            // 非桌面墙模式下由内容面板的圆角描边承担分隔，标题栏与侧栏连成一体。
             SurfaceSeparator {
+                visible: root.gallery-mode;
                 y: parent.height - 1px;
                 width: parent.width;
                 height: 1px;
@@ -1424,7 +1426,7 @@ export component MainWindow inherits Window {
                 y: root.show-inline-utility-bar ? 40px : 0px;
                 width: parent.width;
                 height: parent.height - self.y;
-                background: UuTheme.window-canvas;
+                background: UuTheme.titlebar-bg;
 
                 HorizontalLayout {
                     padding: 0px;
@@ -1477,6 +1479,8 @@ export component MainWindow inherits Window {
                     workspace := Rectangle {
                         horizontal-stretch: 1;
                         background: UuTheme.window-canvas;
+                        // 内容区是嵌在标题栏与侧栏之间的左上圆角面板。
+                        border-top-left-radius: UuTheme.radius-workspace;
                         clip: true;
 
                         // Fluent entrance transition host (12px -> 0px upward glide + 0.35 -> 1.0 fade on page switch)
@@ -1851,6 +1855,18 @@ export component MainWindow inherits Window {
                             export-logs => { root.export-diagnostic-logs(); }
                             close => { root.feedback-open = false; }
                         }
+                        }
+
+                        // 只露出左边与上边的细描边：右、下两边超出裁剪区域。
+                        Rectangle {
+                            x: 0px;
+                            y: 0px;
+                            width: parent.width + 2px;
+                            height: parent.height + 2px;
+                            border-width: 1px;
+                            border-color: UuTheme.border-solid;
+                            border-top-left-radius: UuTheme.radius-workspace;
+                            accessible-role: none;
                         }
                     }
                 }

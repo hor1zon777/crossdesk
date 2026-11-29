@@ -11,6 +11,8 @@ export component GalleryMenuButton inherits Rectangle {
     in property <bool> enabled: true;
     in property <bool> opens-up: false;
     in property <bool> compact-trigger: false;
+    // 无边框的竖排“⋮”触发器（用于页面标题旁），仅在悬停/展开时显示底色。
+    in property <bool> quiet-trigger: false;
     in property <bool> compact-menu: false;
     in property <length> menu-width: 200px;
     in property <length> horizontal-padding: 12px;
@@ -97,17 +99,21 @@ export component GalleryMenuButton inherits Rectangle {
             animate color { duration: 120ms; easing: ease-out-quad; }
         }
         if root.compact-trigger: FlatSurface {
-            background: more-touch.pressed || popup.is-open ? UuTheme.brand-light
-                : more-touch.has-hover ? ButtonStyle.hover : UuTheme.surface;
+            background: more-touch.pressed || popup.is-open ? (root.quiet-trigger ? UuTheme.pressed-fill : UuTheme.brand-light)
+                : more-touch.has-hover ? (root.quiet-trigger ? UuTheme.hover-fill : ButtonStyle.hover)
+                : root.quiet-trigger ? transparent : UuTheme.surface;
             border-radius: UiRadius.control;
+            outline-enabled: !root.quiet-trigger || trigger-focus.has-focus;
             outline-color: trigger-focus.has-focus || popup.is-open ? UuTheme.brand-hover-solid
                 : more-touch.has-hover ? ButtonStyle.hover-border : UuTheme.border-solid;
-            fluent-bevel: root.enabled && !popup.is-open && !trigger-focus.has-focus;
+            fluent-bevel: !root.quiet-trigger && root.enabled && !popup.is-open && !trigger-focus.has-focus;
             animate background, outline-color { duration: 120ms; easing: ease-out-quad; }
             for dot in 3: Rectangle {
-                x: parent.width / 2 - 6px + dot * 5px;
-                y: (parent.height - self.height) / 2;
-                width: 2.5px; height: 2.5px; border-radius: 1.25px;
+                x: root.quiet-trigger ? (parent.width - self.width) / 2 : parent.width / 2 - 6px + dot * 5px;
+                y: root.quiet-trigger ? parent.height / 2 - 7px + dot * 6px : (parent.height - self.height) / 2;
+                width: root.quiet-trigger ? 3.5px : 2.5px;
+                height: self.width;
+                border-radius: self.width / 2;
                 background: popup.is-open ? UuTheme.brand : UuTheme.text-heading;
                 animate background { duration: 120ms; easing: ease-out-quad; }
             }

@@ -73,6 +73,11 @@ struct RemoteSessionView: View {
     @State private var statusMenuVisible = false
     @State private var statusOrbCenter: CGPoint?
     @GestureState private var statusOrbDragTranslation = CGSize.zero
+    @Environment(\.layoutDirection) private var layoutDirection
+    @State private var toastMessage: String?
+    @State private var toastToken = 0
+    // 统计信息里的连接时长从会话页出现时开始计时。
+    @State private var sessionStartedAt = Date()
 
     var body: some View {
         let isPhone = UIDevice.current.userInterfaceIdiom == .phone
@@ -261,6 +266,13 @@ struct RemoteSessionView: View {
             cursorPosition = nil
             statusMenuVisible = false
             statusOrbCenter = nil
+            toastMessage = nil
+        }
+        .onValueChange(of: session.controlStatus) { message in
+            showToast(message)
+        }
+        .onValueChange(of: session.clipboardStatus) { message in
+            showToast(message)
         }
         .onValueChange(of: session.selectedDisplay) { _ in
             systemKeyboardContext.remoteFocusWillChange()
@@ -400,7 +412,7 @@ struct RemoteSessionView: View {
                         } label: {
                             Text(NSLocalizedString("取消", comment: ""))
                                 .font(.body)
-                                .foregroundStyle(Color.accentColor)
+                                .foregroundStyle(MobileTheme.brand)
                                 .frame(maxWidth: .infinity)
                                 .frame(height: 46)
                                 .contentShape(Rectangle())
@@ -424,15 +436,15 @@ struct RemoteSessionView: View {
                     }
                 }
                 .background(
-                    Color(.systemBackground),
+                    SessionTheme.panelTop,
                     in: RoundedRectangle(cornerRadius: 16,
                                          style: .continuous)
                 )
                 .clipShape(RoundedRectangle(cornerRadius: 16,
                                             style: .continuous))
                 .shadow(color: .black.opacity(0.2), radius: 18, y: 7)
-                // 与浮动控制栏保持一致的浅色外观。
-                .environment(\.colorScheme, .light)
+                // 与操作面板保持一致的深色外观。
+                .environment(\.colorScheme, .dark)
                 .frame(width: min(300, max(240, proxy.size.width - 32)))
                 .position(x: proxy.size.width / 2,
                           y: proxy.size.height / 2)
@@ -448,118 +460,230 @@ struct RemoteSessionView: View {
         // positions and drag bounds clear the Dynamic Island in either orientation.
         GeometryReader { proxy in
             let containerSize = proxy.size
+            // 竖屏且没有展开键盘面板时，底部显示工具栏、操作面板停靠在工具栏上方；
+            // 横屏或键盘面板展开时，沿用悬浮球 + 浮动菜单。
+            let isPortraitLayout = containerSize.height > containerSize.width
+            let toolbarVisible = isPortraitLayout && !keyboardInputVisible
+            let toolbarHeight: CGFloat = toolbarVisible ? SessionTheme.toolbarHeight : 0
             let restingOrbCenter = boundedOrbCenter(in: containerSize)
             let orbCenter = constrainedOrbCenter(
                 CGPoint(x: restingOrbCenter.x + statusOrbDragTranslation.width,
                         y: restingOrbCenter.y + statusOrbDragTranslation.height),
                 in: containerSize
             )
-            let menuColumns = containerSize.height < 400 && containerSize.width >= 400 ? 4 : 3
-            let panelWidth = min(max(1, containerSize.width - 16), menuColumns == 4
-                                 ? 380 : min(340, max(280, containerSize.width - 160)))
+            let panelWidth = min(max(1, containerSize.width - 16),
+                                 containerSize.height < 400 ? 400 : 360)
 
             ZStack(alignment: .topLeading) {
                 if statusMenuVisible {
                     Color.clear
                         .contentShape(Rectangle())
                         .onTapGesture {
-                            withAnimation(.easeOut(duration: 0.14)) {
-                                statusMenuVisible = false
-                            }
+                            closeOperationsMenu()
                         }
                 }
+
+                statusInfoOverlay(containerSize: containerSize, showsStats: isPortraitLayout)
+
                 if virtualMouseVisible, session.pixelBuffer != nil {
                     VirtualMouseBar(input: mouseInput,
-                                    center: boundedMouseCenter(virtualMouseCenter, in: containerSize),
-                                    constrain: { boundedMouseCenter($0, in: containerSize) },
+                                    center: boundedMouseCenter(virtualMouseCenter, in: containerSize,
+                                                               bottomReserved: toolbarHeight),
+                                    constrain: { boundedMouseCenter($0, in: containerSize,
+                                                                    bottomReserved: toolbarHeight) },
                                     moved: { self.virtualMouseCenter = $0 })
                 }
 
-                FloatingMenuLayout(orbCenter: orbCenter, panelWidth: panelWidth) {
-                    if statusMenuVisible {
-                        FloatingSessionMenu(
-                            session: session,
-                            columnCount: menuColumns,
-                            virtualMouseVisible: virtualMouseVisible,
-                            toggleMouse: {
-                                mouseInput.releaseAll()
-                                virtualMouseVisible.toggle()
-                                statusMenuVisible = false
-                            },
-                            releaseMouse: mouseInput.releaseAll,
-                            showKeyboard: {
-                                statusMenuVisible = false
-                                keyboardInputVisible.toggle()
-                            },
-                            chooseFile: {
-                                statusMenuVisible = false
-                                keyboardInputVisible = false
-                                showingFileImporter = true
-                            },
-                            close: {
-                                withAnimation(.easeOut(duration: 0.14)) {
-                                    statusMenuVisible = false
-                                }
-                            },
-                            disconnect: {
-                                mouseInput.releaseAll()
-                                statusMenuVisible = false
-                                keyboardInputVisible = false
-                                withAnimation(.easeOut(duration: 0.18)) {
-                                    disconnectConfirmationVisible = true
-                                }
-                            }
-                        )
-                        .transition(.scale(scale: 0.94, anchor: .topTrailing)
-                            .combined(with: .opacity))
-                    }
-                }
-                .frame(width: containerSize.width, height: containerSize.height)
-                .allowsHitTesting(statusMenuVisible)
+                if toolbarVisible {
+                    dockedOperationsPanel(containerSize: containerSize, toolbarHeight: toolbarHeight)
 
-                CrossDeskStatusOrb(isExpanded: statusMenuVisible)
-                    .frame(width: 54, height: 54)
-                    .contentShape(Circle())
-                    .position(orbCenter)
-                    .onTapGesture {
-                        mouseInput.releaseAll()
-                        withAnimation(.spring(response: 0.24,
-                                              dampingFraction: 0.84)) {
-                            statusMenuVisible.toggle()
+                    SessionBottomToolbar(virtualMouseVisible: virtualMouseVisible,
+                                         operationsOpen: statusMenuVisible,
+                                         toggleMouse: toggleVirtualMouse,
+                                         showShortcuts: showShortcutPanel,
+                                         showKeyboard: showKeyboardPanel,
+                                         toggleOperations: toggleOperationsMenu)
+                        .frame(width: containerSize.width, height: toolbarHeight)
+                        .position(x: containerSize.width / 2,
+                                  y: containerSize.height - toolbarHeight / 2)
+                } else {
+                    FloatingMenuLayout(orbCenter: orbCenter, panelWidth: panelWidth) {
+                        if statusMenuVisible {
+                            operationsMenu(docked: false)
+                                .transition(.scale(scale: 0.94, anchor: .topTrailing)
+                                    .combined(with: .opacity))
                         }
                     }
-                    .gesture(
-                        DragGesture(minimumDistance: 1)
-                            .updating($statusOrbDragTranslation) { value, state, _ in
-                                state = value.translation
-                            }
-                            .onChanged { _ in
-                                mouseInput.releaseAll()
-                                if statusMenuVisible {
-                                    statusMenuVisible = false
-                                }
-                            }
-                            .onEnded { value in
-                                statusOrbCenter = constrainedOrbCenter(
-                                    CGPoint(x: restingOrbCenter.x + value.translation.width,
-                                            y: restingOrbCenter.y + value.translation.height),
-                                    in: containerSize
-                                )
-                            }
-                    )
+                    .frame(width: containerSize.width, height: containerSize.height)
+                    .allowsHitTesting(statusMenuVisible)
+
+                    statusOrbView(orbCenter: orbCenter,
+                                  restingOrbCenter: restingOrbCenter,
+                                  containerSize: containerSize)
+                }
             }
             .frame(width: containerSize.width, height: containerSize.height)
             .onValueChange(of: containerSize) { _ in mouseInput.releaseAll() }
         }
     }
 
-    private func boundedMouseCenter(_ preferred: CGPoint?, in size: CGSize) -> CGPoint {
+    private func operationsMenu(docked: Bool) -> some View {
+        FloatingSessionMenu(
+            session: session,
+            docked: docked,
+            virtualMouseVisible: virtualMouseVisible,
+            toggleMouse: toggleVirtualMouse,
+            releaseMouse: mouseInput.releaseAll,
+            showKeyboard: showKeyboardPanel,
+            chooseFile: {
+                statusMenuVisible = false
+                keyboardInputVisible = false
+                showingFileImporter = true
+            },
+            close: closeOperationsMenu,
+            disconnect: {
+                mouseInput.releaseAll()
+                statusMenuVisible = false
+                keyboardInputVisible = false
+                withAnimation(.easeOut(duration: 0.18)) {
+                    disconnectConfirmationVisible = true
+                }
+            }
+        )
+    }
+
+    /// 竖屏：操作面板停靠在底部工具栏上方，最高占屏幕约 62%，内容多时在面板内滚动。
+    private func dockedOperationsPanel(containerSize: CGSize, toolbarHeight: CGFloat) -> some View {
+        VStack(spacing: 0) {
+            Spacer(minLength: 0)
+            if statusMenuVisible {
+                operationsMenu(docked: true)
+                    .frame(maxHeight: containerSize.height * 0.62)
+                    .padding(.horizontal, 8)
+                    .padding(.bottom, 8)
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+            Color.clear.frame(height: toolbarHeight)
+        }
+        .frame(width: containerSize.width, height: containerSize.height)
+    }
+
+    private func statusOrbView(orbCenter: CGPoint,
+                               restingOrbCenter: CGPoint,
+                               containerSize: CGSize) -> some View {
+        CrossDeskStatusOrb(isExpanded: statusMenuVisible)
+            .frame(width: 54, height: 54)
+            .contentShape(Circle())
+            .position(orbCenter)
+            .onTapGesture {
+                toggleOperationsMenu()
+            }
+            .gesture(
+                DragGesture(minimumDistance: 1)
+                    .updating($statusOrbDragTranslation) { value, state, _ in
+                        state = value.translation
+                    }
+                    .onChanged { _ in
+                        mouseInput.releaseAll()
+                        if statusMenuVisible {
+                            statusMenuVisible = false
+                        }
+                    }
+                    .onEnded { value in
+                        statusOrbCenter = constrainedOrbCenter(
+                            CGPoint(x: restingOrbCenter.x + value.translation.width,
+                                    y: restingOrbCenter.y + value.translation.height),
+                            in: containerSize
+                        )
+                    }
+            )
+    }
+
+    /// 左上角的统计信息（竖屏）与其下方的提示 toast。
+    private func statusInfoOverlay(containerSize: CGSize, showsStats: Bool) -> some View {
+        VStack(spacing: 12) {
+            if showsStats {
+                HStack(spacing: 0) {
+                    SessionStatsOverlay(session: session, startedAt: sessionStartedAt)
+                        .allowsHitTesting(false)
+                    Spacer(minLength: 0)
+                }
+            }
+            if let toastMessage {
+                SessionToast(message: toastMessage, dismiss: dismissToast)
+                    .environment(\.layoutDirection, layoutDirection)
+                    .transition(.opacity.combined(with: .scale(scale: 0.96)))
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(.horizontal, 16)
+        .padding(.top, 8)
+        .frame(width: containerSize.width, height: containerSize.height)
+        // 统计信息始终靠物理左侧显示，避免与右上角的悬浮球重叠。
+        .environment(\.layoutDirection, .leftToRight)
+    }
+
+    private func toggleOperationsMenu() {
+        mouseInput.releaseAll()
+        withAnimation(.spring(response: 0.24, dampingFraction: 0.84)) {
+            statusMenuVisible.toggle()
+        }
+    }
+
+    private func closeOperationsMenu() {
+        withAnimation(.easeOut(duration: 0.14)) {
+            statusMenuVisible = false
+        }
+    }
+
+    private func toggleVirtualMouse() {
+        mouseInput.releaseAll()
+        virtualMouseVisible.toggle()
+        statusMenuVisible = false
+    }
+
+    private func showKeyboardPanel() {
+        statusMenuVisible = false
+        keyboardInputVisible.toggle()
+    }
+
+    /// 打开键盘区的快捷键面板（与键盘上的“更多”切换到的是同一个面板）。
+    private func showShortcutPanel() {
+        mouseInput.releaseAll()
+        statusMenuVisible = false
+        previousKeyboardMode = .shortcuts
+        keyboardMode = .shortcuts
+        keyboardInputVisible = true
+    }
+
+    private func showToast(_ message: String) {
+        guard !message.isEmpty, !statusMenuVisible else { return }
+        toastToken &+= 1
+        let token = toastToken
+        withAnimation(.easeOut(duration: 0.2)) {
+            toastMessage = message
+        }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 4) {
+            if toastToken == token {
+                dismissToast()
+            }
+        }
+    }
+
+    private func dismissToast() {
+        withAnimation(.easeOut(duration: 0.2)) {
+            toastMessage = nil
+        }
+    }
+
+    private func boundedMouseCenter(_ preferred: CGPoint?, in size: CGSize,
+                                    bottomReserved: CGFloat = 0) -> CGPoint {
         let halfWidth = VirtualMouseBar.size.width / 2
         let halfHeight = VirtualMouseBar.size.height / 2
         let point = preferred ?? CGPoint(x: size.width - halfWidth - 16,
-                                         y: size.height - halfHeight - 24)
+                                         y: size.height - halfHeight - 24 - bottomReserved)
         let x = min(max(point.x, halfWidth + 8), max(halfWidth + 8, size.width - halfWidth - 8))
-        let maxY = max(halfHeight + 8, size.height - halfHeight - 8)
+        let maxY = max(halfHeight + 8, size.height - halfHeight - 8 - bottomReserved)
         var y = min(max(point.y, halfHeight + 8), maxY)
         if keyboardInputVisible && keyboardMode != .system {
             let keyboardSize = keyboardPanelSize(in: size)
@@ -1173,8 +1297,259 @@ private struct FloatingMenuLayout: Layout {
     }
 }
 
+/// 会话页的深色配色：操作面板、工具栏、功能块和分段控件共用。
+private enum SessionTheme {
+    static let panelTop = Color(red: 0x2C / 255, green: 0x30 / 255, blue: 0x38 / 255)
+    static let panelBottom = Color(red: 0x1D / 255, green: 0x26 / 255, blue: 0x36 / 255)
+    static let tile = Color(red: 0x4A / 255, green: 0x4E / 255, blue: 0x55 / 255)
+    static let card = Color(red: 0x3C / 255, green: 0x40 / 255, blue: 0x47 / 255)
+    static let track = Color(red: 0x2A / 255, green: 0x2D / 255, blue: 0x33 / 255)
+    static let warning = Color(red: 1, green: 0x8A / 255, blue: 0)
+    static let danger = Color(red: 1, green: 0.38, blue: 0.35)
+    static let secondaryText = Color.white.opacity(0.6)
+    static let toolbarHeight: CGFloat = 60
+}
+
+private enum SessionSymbol {
+    /// 系统没有该符号时退回备用符号，避免出现空白图标。
+    static func available(_ name: String, fallback: String) -> String {
+        UIImage(systemName: name) == nil ? fallback : name
+    }
+
+    static var operations: String {
+        available("switch.2", fallback: "slider.horizontal.3")
+    }
+}
+
+/// 竖屏时会话页底部的黑色工具栏：4 个“图标 + 文字”入口，均为已有功能的快捷入口。
+private struct SessionBottomToolbar: View {
+    let virtualMouseVisible: Bool
+    let operationsOpen: Bool
+    let toggleMouse: () -> Void
+    let showShortcuts: () -> Void
+    let showKeyboard: () -> Void
+    let toggleOperations: () -> Void
+
+    var body: some View {
+        HStack(spacing: 0) {
+            item(symbol: "computermouse",
+                 title: virtualMouseVisible ? NSLocalizedString("收起鼠标", comment: "") : NSLocalizedString("虚拟鼠标", comment: ""),
+                 active: virtualMouseVisible,
+                 action: toggleMouse)
+            item(symbol: "command",
+                 title: NSLocalizedString("快捷键", comment: ""),
+                 active: false,
+                 action: showShortcuts)
+            item(symbol: "keyboard",
+                 title: NSLocalizedString("键盘", comment: ""),
+                 active: false,
+                 action: showKeyboard)
+            item(symbol: SessionSymbol.operations,
+                 title: NSLocalizedString("操作", comment: ""),
+                 active: operationsOpen,
+                 action: toggleOperations)
+        }
+        .frame(maxHeight: .infinity)
+        .background(Color.black)
+    }
+
+    private func item(symbol: String, title: String, active: Bool,
+                      action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            VStack(spacing: 4) {
+                Image(systemName: symbol)
+                    .font(.system(size: 22, weight: .regular))
+                    .frame(height: 26)
+                Text(title)
+                    .font(.system(size: 13, weight: .medium))
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+            }
+            .foregroundStyle(active ? MobileTheme.brand : Color.white.opacity(0.85))
+            .padding(.horizontal, 4)
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(active ? .isSelected : [])
+    }
+}
+
+/// 竖屏时左上角的等宽白字统计信息（时长、连接方式、帧率、码率、延时、丢包、分辨率）。
+private struct SessionStatsOverlay: View {
+    // 不观察 session：统计值每秒采样一次，避免跟着每一帧视频重绘。
+    let session: RemoteSessionModel
+    let startedAt: Date
+    @State private var snapshot: RemoteNetworkSnapshot
+    @State private var frameSize: CGSize
+    @State private var elapsed: TimeInterval = 0
+
+    init(session: RemoteSessionModel, startedAt: Date) {
+        self.session = session
+        self.startedAt = startedAt
+        _snapshot = State(initialValue: session.networkSnapshot)
+        _frameSize = State(initialValue: session.frameSize)
+    }
+
+    private var lines: [String] {
+        let total = snapshot.report?.total
+        return [
+            Self.clock(elapsed),
+            snapshot.connectionMode,
+            "\(snapshot.framesPerSecond) fps",
+            RemoteNetworkSnapshot.bitrate(total?.inboundBitrate),
+            RemoteNetworkSnapshot.latency(snapshot.rttMilliseconds),
+            RemoteNetworkSnapshot.latency(snapshot.videoLatencyMilliseconds) + " frm.",
+            RemoteNetworkSnapshot.lossRate(total?.lossRate) + " loss",
+            frameSize.height > 0 ? "\(Int(frameSize.height))P" : "—"
+        ]
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 2) {
+            ForEach(Array(lines.enumerated()), id: \.offset) { _, line in
+                Text(verbatim: line)
+            }
+        }
+        .font(.system(size: 13, design: .monospaced))
+        .foregroundStyle(Color.white.opacity(0.9))
+        .shadow(color: .black.opacity(0.6), radius: 1)
+        .accessibilityHidden(true)
+        .task {
+            while !Task.isCancelled {
+                snapshot = session.networkSnapshot
+                frameSize = session.frameSize
+                elapsed = max(0, Date().timeIntervalSince(startedAt))
+                do {
+                    try await Task.sleep(nanoseconds: 1_000_000_000)
+                } catch {
+                    return
+                }
+            }
+        }
+    }
+
+    private static func clock(_ interval: TimeInterval) -> String {
+        let total = Int(interval)
+        return String(format: "%02d:%02d:%02d", total / 3600, (total / 60) % 60, total % 60)
+    }
+}
+
+/// 深色毛玻璃胶囊提示：带细描边和关闭按钮。
+private struct SessionToast: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
+        HStack(spacing: 6) {
+            Text(verbatim: message)
+                .font(.system(size: 15, weight: .medium))
+                .foregroundStyle(.white)
+                .multilineTextAlignment(.leading)
+                .fixedSize(horizontal: false, vertical: true)
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .font(.system(size: 13, weight: .semibold))
+                    .foregroundStyle(Color.white.opacity(0.8))
+                    .frame(width: 32, height: 32)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(NSLocalizedString("关闭", comment: ""))
+        }
+        .padding(.leading, 18)
+        .padding(.trailing, 6)
+        .padding(.vertical, 6)
+        .background {
+            ZStack {
+                shape.fill(Material.ultraThinMaterial)
+                shape.fill(Color.black.opacity(0.45))
+            }
+        }
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.2), lineWidth: 0.8)
+        }
+        .environment(\.colorScheme, .dark)
+        .frame(maxWidth: 420)
+    }
+}
+
+/// 深色轨道 + 蓝底选中段的分段控件。
+private struct SessionSegmentedControl<Value: Hashable>: View {
+    let options: [String]
+    let values: [Value]
+    @Binding var selection: Value
+
+    var body: some View {
+        HStack(spacing: 4) {
+            ForEach(options.indices, id: \.self) { index in
+                segment(index)
+            }
+        }
+        .padding(4)
+        .background(SessionTheme.track,
+                    in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+    }
+
+    private func segment(_ index: Int) -> some View {
+        let selected = values[index] == selection
+        return Button {
+            selection = values[index]
+        } label: {
+            Text(options[index])
+                .font(.system(size: 15, weight: selected ? .semibold : .regular))
+                .foregroundStyle(selected ? Color.white : SessionTheme.secondaryText)
+                .lineLimit(1)
+                .minimumScaleFactor(0.7)
+                .frame(maxWidth: .infinity, minHeight: 40)
+                .background(selected ? MobileTheme.brand : Color.clear,
+                            in: RoundedRectangle(cornerRadius: 9, style: .continuous))
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityAddTraits(selected ? .isSelected : [])
+    }
+}
+
+/// 菜单列表中的一行：图标 + 文字 + 可选数值 + chevron。
+private struct SessionMenuRow: View {
+    let symbol: String
+    let title: String
+    var value: String? = nil
+    var trailingSymbol = "chevron.forward"
+    var tint = Color.white
+
+    var body: some View {
+        HStack(spacing: 14) {
+            Image(systemName: symbol)
+                .font(.system(size: 20))
+                .frame(width: 28)
+            Text(title)
+                .font(.system(size: 17))
+                .lineLimit(1)
+            Spacer(minLength: 8)
+            if let value {
+                Text(verbatim: value)
+                    .font(.system(size: 15))
+                    .foregroundStyle(SessionTheme.secondaryText)
+                    .lineLimit(1)
+            }
+            Image(systemName: trailingSymbol)
+                .font(.system(size: 14, weight: .semibold))
+                .foregroundStyle(Color.white.opacity(0.45))
+        }
+        .foregroundStyle(tint)
+        .padding(.horizontal, 14)
+        .frame(minHeight: 52)
+        .contentShape(Rectangle())
+    }
+}
+
+/// 竖屏时停靠在工具栏上方的“操作”面板；横屏或键盘展开时作为悬浮球旁的浮动菜单。
 private struct FloatingSessionMenu: View {
     @ObservedObject var session: RemoteSessionModel
+    let docked: Bool
     let virtualMouseVisible: Bool
     let toggleMouse: () -> Void
     let releaseMouse: () -> Void
@@ -1188,13 +1563,8 @@ private struct FloatingSessionMenu: View {
     let close: () -> Void
     let disconnect: () -> Void
 
-    let columnCount: Int
-    private var columns: [GridItem] {
-        Array(repeating: GridItem(.flexible(), spacing: 7), count: columnCount)
-    }
-
     init(session: RemoteSessionModel,
-         columnCount: Int,
+         docked: Bool,
          virtualMouseVisible: Bool,
          toggleMouse: @escaping () -> Void,
          releaseMouse: @escaping () -> Void,
@@ -1203,7 +1573,7 @@ private struct FloatingSessionMenu: View {
          close: @escaping () -> Void,
          disconnect: @escaping () -> Void) {
         self.session = session
-        self.columnCount = columnCount
+        self.docked = docked
         self.virtualMouseVisible = virtualMouseVisible
         self.toggleMouse = toggleMouse
         self.releaseMouse = releaseMouse
@@ -1218,21 +1588,27 @@ private struct FloatingSessionMenu: View {
     }
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 22, style: .continuous)
         // Prefer the full natural-height panel. Only use a scrolling body when
         // the available safe-area height cannot contain all of its content.
         ViewThatFits(in: .vertical) {
             panel(scrolls: false).fixedSize(horizontal: false, vertical: true)
             panel(scrolls: true)
         }
-        .padding(12)
-        .background(Color.white,
-                    in: RoundedRectangle(cornerRadius: 18, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: 18, style: .continuous)
-                .stroke(Color(.separator).opacity(0.24), lineWidth: 1)
+        .padding(14)
+        .background {
+            ZStack {
+                shape.fill(Material.ultraThinMaterial)
+                shape.fill(LinearGradient(colors: [SessionTheme.panelTop.opacity(0.94),
+                                                   SessionTheme.panelBottom.opacity(0.96)],
+                                          startPoint: .top, endPoint: .bottom))
+            }
         }
-        .shadow(color: .black.opacity(0.34), radius: 18, y: 7)
-        .environment(\.colorScheme, .light)
+        .overlay {
+            shape.strokeBorder(Color.white.opacity(0.12), lineWidth: 0.8)
+        }
+        .shadow(color: .black.opacity(0.4), radius: 18, y: 7)
+        .environment(\.colorScheme, .dark)
         .task(id: session.selectedDisplay) {
             // This task survives ordinary video-frame redraws and is cancelled
             // when the menu closes. Rendering only reads the sampled values.
@@ -1252,53 +1628,93 @@ private struct FloatingSessionMenu: View {
     }
 
     private func panel(scrolls: Bool) -> some View {
-        VStack(spacing: 9) {
+        VStack(spacing: 14) {
             menuHeader
             if scrolls {
                 ScrollView { menuContent }
             } else {
                 menuContent
             }
-            disconnectButton
         }
     }
 
+    private var connectionSummary: String {
+        let parts = [displayedNetworkSnapshot.connectionMode,
+                     RemoteNetworkSnapshot.latency(displayedNetworkSnapshot.rttMilliseconds)]
+            .filter { $0 != "—" }
+        return parts.isEmpty ? "—" : parts.joined(separator: " · ")
+    }
+
+    private var closeButton: some View {
+        Button(action: close) {
+            Image(systemName: "xmark.circle.fill")
+                .font(.title3)
+                .foregroundStyle(Color.white.opacity(0.5))
+                .frame(width: 32, height: 32)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(NSLocalizedString("关闭控制栏", comment: ""))
+    }
+
     @ViewBuilder private var menuHeader: some View {
-        HStack(spacing: 8) {
-            if page != .controls {
+        if page == .controls {
+            // 顶部信息行：左侧图标 + 连接状态，右侧连接方式与延时；隐私屏需要关注时显示橙色警告行。
+            let privacyFeedback = session.privacyScreen.feedback(at: session.privacyClock)
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(spacing: 10) {
+                    Image(systemName: "arrow.up.arrow.down.circle.fill")
+                        .font(.system(size: 22))
+                        .foregroundStyle(Color.white.opacity(0.45))
+                    Circle()
+                        .fill(session.isConnected ? Color.green : SessionTheme.warning)
+                        .frame(width: 8, height: 8)
+                    Text(session.connectionStatus)
+                        .font(.system(size: 17))
+                        .foregroundStyle(SessionTheme.secondaryText)
+                        .lineLimit(1)
+                    Spacer(minLength: 8)
+                    Text(verbatim: connectionSummary)
+                        .font(.system(size: 15))
+                        .foregroundStyle(SessionTheme.secondaryText)
+                        .lineLimit(1)
+                        .minimumScaleFactor(0.7)
+                    closeButton
+                }
+                if !privacyFeedback.isEmpty {
+                    HStack(spacing: 10) {
+                        Image(systemName: "exclamationmark.shield.fill")
+                            .font(.system(size: 20))
+                            .frame(width: 22)
+                        Text(verbatim: privacyFeedback)
+                            .font(.system(size: 15))
+                            .fixedSize(horizontal: false, vertical: true)
+                        Spacer(minLength: 0)
+                    }
+                    .foregroundStyle(SessionTheme.warning)
+                }
+            }
+        } else {
+            HStack(spacing: 8) {
                 Button {
                     page = .controls
                 } label: {
-                    Image(systemName: "chevron.left")
+                    Image(systemName: "chevron.backward")
                         .frame(width: 28, height: 32)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(NSLocalizedString("返回控制栏", comment: ""))
                 Text(page == .videoSettings ? NSLocalizedString("画面设置", comment: "") : NSLocalizedString("网络状态", comment: ""))
-                    .font(.subheadline.weight(.semibold))
-            } else {
-                Circle()
-                    .fill(session.isConnected ? Color.green : Color.orange)
-                    .frame(width: 9, height: 9)
-                Text(session.connectionStatus)
-                    .font(.subheadline.weight(.semibold))
-                    .lineLimit(1)
+                    .font(.system(size: 17, weight: .semibold))
+                Spacer()
+                closeButton
             }
-            Spacer()
-            Button(action: close) {
-                Image(systemName: "xmark.circle.fill")
-                    .font(.title3)
-                    .foregroundStyle(.secondary)
+            if page == .videoSettings, !session.videoSettingsFeedback.isEmpty {
+                Text(session.videoSettingsFeedback)
+                    .font(.caption)
+                    .foregroundStyle(SessionTheme.secondaryText)
+                    .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel(NSLocalizedString("关闭控制栏", comment: ""))
-        }
-
-        if page == .videoSettings, !session.videoSettingsFeedback.isEmpty {
-            Text(session.videoSettingsFeedback)
-                .font(.caption)
-                .foregroundStyle(.secondary)
-                .frame(maxWidth: .infinity, alignment: .leading)
         }
     }
 
@@ -1310,145 +1726,206 @@ private struct FloatingSessionMenu: View {
                                       frameSize: displayedFrameSize,
                                       endpointsExpanded: $endpointsExpanded)
         } else {
-            VStack(spacing: 10) {
-                controlSection(NSLocalizedString("输入控制", comment: "")) {
+            VStack(alignment: .leading, spacing: 18) {
+                quickTiles
+                menuSection(NSLocalizedString("输入控制", comment: "")) { inputControls }
+                menuSection(NSLocalizedString("画面与声音", comment: "")) { displayRows }
+                statusMessages
+            }
+        }
+    }
+
+    /// 横向可滚动的方形功能块：灰底，开启的状态为蓝底。
+    private var quickTiles: some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                FloatingControlButton(title: NSLocalizedString("断开连接", comment: ""),
+                                      symbol: "rectangle.portrait.and.arrow.right",
+                                      tint: SessionTheme.danger,
+                                      action: disconnect)
+                if !docked {
+                    // 竖屏时键盘在底部工具栏；横屏没有工具栏，仍从这里打开。
                     FloatingControlButton(title: NSLocalizedString("键盘", comment: ""), symbol: "keyboard",
                                           action: showKeyboard)
-                    FloatingControlButton(title: virtualMouseVisible ? NSLocalizedString("收起鼠标", comment: "") : NSLocalizedString("虚拟鼠标", comment: ""),
-                                          symbol: "computermouse",
-                                          selected: virtualMouseVisible,
-                                          action: toggleMouse)
-                    FloatingControlButton(
-                        title: session.mouseControlMode == .relative ? NSLocalizedString("相对鼠标", comment: "") : NSLocalizedString("绝对鼠标", comment: ""),
-                        symbol: session.mouseControlMode == .relative ? "cursorarrow.motionlines" : "hand.point.up.left",
-                        action: {
-                            session.mouseControlMode = session.mouseControlMode == .relative
-                                ? .absolute : .relative
-                        }
-                    )
                 }
+                FloatingControlButton(
+                    title: session.audioEnabled ? NSLocalizedString("声音", comment: "") : NSLocalizedString("静音", comment: ""),
+                    symbol: session.audioEnabled ? "speaker.wave.2" : "speaker.slash",
+                    selected: session.audioEnabled,
+                    action: session.toggleAudio
+                )
+                if session.privacyScreen.desktopAvailable {
+                    let privacyEnabled = session.privacyScreen.enabled(at: session.privacyClock)
+                    let privacyTogglable = session.isConnected && session.privacyScreen.canToggle(at: session.privacyClock)
+                    FloatingControlButton(
+                        title: session.privacyScreen.buttonTitle(at: session.privacyClock),
+                        symbol: privacyEnabled ? "eye.slash" : "eye",
+                        selected: privacyEnabled,
+                        action: session.togglePrivacyScreen
+                    )
+                    .disabled(!privacyTogglable)
+                    .opacity(privacyTogglable ? 1 : 0.45)
+                    .accessibilityLabel(NSLocalizedString("隐私屏", comment: ""))
+                    .accessibilityValue(session.privacyScreen.status(at: session.privacyClock))
+                    .accessibilityHint(session.privacyScreen.active ? NSLocalizedString("关闭隐私屏", comment: "") : NSLocalizedString("开启隐私屏", comment: ""))
+                }
+                FloatingControlButton(title: NSLocalizedString("剪贴板", comment: ""), symbol: "doc.on.clipboard",
+                                      action: session.sendClipboard)
+                FloatingControlButton(title: NSLocalizedString("发送文件", comment: ""),
+                                      symbol: "folder.badge.plus",
+                                      action: chooseFile)
+                if session.remotePlatform == .windows {
+                    FloatingControlButton(title: "Ctrl+Alt+Del",
+                                          symbol: "lock.trianglebadge.exclamationmark",
+                                          action: session.sendSecureAttention)
+                }
+            }
+        }
+    }
 
-                controlSection(NSLocalizedString("画面与声音", comment: "")) {
-                    Menu {
-                        ForEach(Array(session.displays.enumerated()), id: \.offset) { index, name in
-                            Button {
-                                releaseMouse()
-                                session.selectDisplay(index)
-                            } label: {
-                                if index == session.selectedDisplay {
-                                    Label(name, systemImage: "checkmark")
-                                } else {
-                                    Text(name)
-                                }
-                            }
-                        }
+    /// 开关卡片 + 分段控件：虚拟鼠标显示与鼠标控制方式。
+    private var inputControls: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Toggle(isOn: Binding(get: { virtualMouseVisible },
+                                 set: { _ in toggleMouse() })) {
+                HStack(spacing: 12) {
+                    Image(systemName: "computermouse")
+                        .font(.system(size: 20))
+                        .frame(width: 28)
+                    Text(NSLocalizedString("虚拟鼠标", comment: ""))
+                        .font(.system(size: 17))
+                }
+            }
+            .tint(MobileTheme.brand)
+            .padding(.horizontal, 14)
+            .frame(minHeight: 52)
+            .background(SessionTheme.card,
+                        in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+
+            SessionSegmentedControl(options: MouseControlMode.allCases.map(\.title),
+                                    values: MouseControlMode.allCases,
+                                    selection: $session.mouseControlMode)
+            Text(session.mouseControlMode.detail)
+                .font(.caption)
+                .foregroundStyle(SessionTheme.secondaryText)
+                .fixedSize(horizontal: false, vertical: true)
+                .padding(.horizontal, 2)
+        }
+    }
+
+    private var currentDisplayName: String {
+        session.displays.indices.contains(session.selectedDisplay)
+            ? session.displays[session.selectedDisplay] : ""
+    }
+
+    /// 圆角卡片列表：显示器选择、画面设置、网络状态。
+    private var displayRows: some View {
+        menuCard {
+            Menu {
+                ForEach(Array(session.displays.enumerated()), id: \.offset) { index, name in
+                    Button {
+                        releaseMouse()
+                        session.selectDisplay(index)
                     } label: {
-                        FloatingControlLabel(title: NSLocalizedString("显示器", comment: ""), symbol: "display")
-                    }
-                    .buttonStyle(.plain)
-
-                    FloatingControlButton(title: NSLocalizedString("画面设置", comment: ""), symbol: "slider.horizontal.3") {
-                        page = .videoSettings
-                    }
-                    FloatingControlButton(
-                        title: session.audioEnabled ? NSLocalizedString("声音", comment: "") : NSLocalizedString("静音", comment: ""),
-                        symbol: session.audioEnabled ? "speaker.wave.2" : "speaker.slash",
-                        action: session.toggleAudio
-                    )
-                    FloatingControlButton(title: NSLocalizedString("网络状态", comment: ""), symbol: "chart.bar.xaxis") {
-                        endpointsExpanded = false
-                        page = .networkStats
-                    }
-                }
-
-                controlSection(NSLocalizedString("传输与安全", comment: "")) {
-                    FloatingControlButton(title: NSLocalizedString("剪贴板", comment: ""), symbol: "doc.on.clipboard",
-                                          action: session.sendClipboard)
-                    FloatingControlButton(title: NSLocalizedString("发送文件", comment: ""),
-                                          symbol: "folder.badge.plus",
-                                          action: chooseFile)
-                    if session.privacyScreen.desktopAvailable {
-                        let privacyEnabled = session.privacyScreen.enabled(at: session.privacyClock)
-                        let privacyTogglable = session.isConnected && session.privacyScreen.canToggle(at: session.privacyClock)
-                        FloatingControlButton(
-                            title: session.privacyScreen.buttonTitle(at: session.privacyClock),
-                            symbol: privacyEnabled ? "eye.slash" : "eye",
-                            selected: privacyEnabled,
-                            action: session.togglePrivacyScreen
-                        )
-                        .disabled(!privacyTogglable)
-                        .opacity(privacyTogglable ? 1 : 0.45)
-                        .accessibilityLabel(NSLocalizedString("隐私屏", comment: ""))
-                        .accessibilityValue(session.privacyScreen.status(at: session.privacyClock))
-                        .accessibilityHint(session.privacyScreen.active ? NSLocalizedString("关闭隐私屏", comment: "") : NSLocalizedString("开启隐私屏", comment: ""))
-                    }
-                    if session.remotePlatform == .windows {
-                        FloatingControlButton(title: "Ctrl+Alt+Del",
-                                              symbol: "lock.trianglebadge.exclamationmark",
-                                              action: session.sendSecureAttention)
-                    }
-                }
-
-                let privacyFeedback = session.privacyScreen.feedback(at: session.privacyClock)
-                let messages = [privacyFeedback, session.controlStatus, session.clipboardStatus]
-                    .filter { !$0.isEmpty }
-                if !messages.isEmpty {
-                    VStack(alignment: .leading, spacing: 3) {
-                        ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
-                            Text(message)
-                                .font(.caption2)
-                                .foregroundStyle(.secondary)
-                                .fixedSize(horizontal: false, vertical: true)
+                        if index == session.selectedDisplay {
+                            Label(name, systemImage: "checkmark")
+                        } else {
+                            Text(name)
                         }
                     }
-                    .frame(maxWidth: .infinity, alignment: .leading)
                 }
+            } label: {
+                SessionMenuRow(symbol: "display",
+                               title: NSLocalizedString("显示器", comment: ""),
+                               value: currentDisplayName,
+                               trailingSymbol: "chevron.up.chevron.down")
+            }
+            .buttonStyle(.plain)
 
-                if !session.transferStatus.isEmpty {
-                    HStack(spacing: 8) {
-                        Text(session.transferStatus)
-                            .font(.caption2)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                        Spacer(minLength: 0)
-                        if session.transferProgress > 0 && session.transferProgress < 1 {
-                            ProgressView(value: session.transferProgress)
-                                .frame(width: 60)
-                        }
-                        if let file = session.receivedFileURL {
-                            ShareLink(item: file) {
-                                Image(systemName: "square.and.arrow.up")
-                            }
-                        }
+            menuDivider
+
+            Button {
+                page = .videoSettings
+            } label: {
+                SessionMenuRow(symbol: "slider.horizontal.3",
+                               title: NSLocalizedString("画面设置", comment: ""))
+            }
+            .buttonStyle(.plain)
+
+            menuDivider
+
+            Button {
+                endpointsExpanded = false
+                page = .networkStats
+            } label: {
+                SessionMenuRow(symbol: "chart.bar.xaxis",
+                               title: NSLocalizedString("网络状态", comment: ""))
+            }
+            .buttonStyle(.plain)
+        }
+    }
+
+    @ViewBuilder private var statusMessages: some View {
+        let messages = [session.controlStatus, session.clipboardStatus]
+            .filter { !$0.isEmpty }
+        if !messages.isEmpty {
+            VStack(alignment: .leading, spacing: 3) {
+                ForEach(Array(messages.enumerated()), id: \.offset) { _, message in
+                    Text(message)
+                        .font(.caption2)
+                        .foregroundStyle(SessionTheme.secondaryText)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+            }
+            .frame(maxWidth: .infinity, alignment: .leading)
+        }
+
+        if !session.transferStatus.isEmpty {
+            HStack(spacing: 8) {
+                Text(session.transferStatus)
+                    .font(.caption2)
+                    .foregroundStyle(SessionTheme.secondaryText)
+                    .lineLimit(1)
+                Spacer(minLength: 0)
+                if session.transferProgress > 0 && session.transferProgress < 1 {
+                    ProgressView(value: session.transferProgress)
+                        .frame(width: 60)
+                }
+                if let file = session.receivedFileURL {
+                    ShareLink(item: file) {
+                        Image(systemName: "square.and.arrow.up")
                     }
                 }
             }
         }
     }
 
-    /// 带小标题的一组控制按钮，按功能分组排版。
-    private func controlSection<Content: View>(_ title: String,
-                                               @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 5) {
-            Text(title)
-                .font(.caption2.weight(.semibold))
-                .foregroundStyle(.secondary)
-                .padding(.leading, 2)
-                .accessibilityAddTraits(.isHeader)
-            LazyVGrid(columns: columns, spacing: 7, content: content)
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
+    private var menuDivider: some View {
+        Rectangle()
+            .fill(Color.white.opacity(0.1))
+            .frame(height: 0.5)
+            .padding(.leading, 56)
     }
 
-    private var disconnectButton: some View {
-        Button(role: .destructive, action: disconnect) {
-            Text(NSLocalizedString("断开连接", comment: ""))
-                .font(.subheadline.weight(.semibold))
-                .frame(maxWidth: .infinity)
-                .frame(height: 34)
+    private func menuCard<Content: View>(@ViewBuilder content: () -> Content) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 14, style: .continuous)
+        return VStack(spacing: 0) { content() }
+            .background(SessionTheme.card, in: shape)
+            .clipShape(shape)
+    }
+
+    /// 带灰色小标题的一组内容。
+    private func menuSection<Content: View>(_ title: String,
+                                            @ViewBuilder content: () -> Content) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            Text(title)
+                .font(.system(size: 14, weight: .medium))
+                .foregroundStyle(SessionTheme.secondaryText)
+                .padding(.leading, 2)
+                .accessibilityAddTraits(.isHeader)
+            content()
         }
-        .buttonStyle(.borderedProminent)
-        .tint(.red)
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }
 
@@ -1628,8 +2105,8 @@ private struct FloatingVideoSettings: View {
                         Image(systemName: "chevron.forward")
                             .accessibilityHidden(true)
                     }
-                    .font(.subheadline).padding(8)
-                    .background(Color.secondary.opacity(0.1), in: RoundedRectangle(cornerRadius: 7))
+                    .font(.subheadline).padding(10)
+                    .background(SessionTheme.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 }
                 .disabled(!canChooseResolution)
                 if session.displayResolutions.pending {
@@ -1674,13 +2151,8 @@ private struct FloatingVideoSettings: View {
             Text(title)
                 .font(.caption)
                 .foregroundStyle(.secondary)
-            Picker(title, selection: selection) {
-                ForEach(options.indices, id: \.self) { index in
-                    Text(options[index]).tag(values[index])
-                }
-            }
-            .pickerStyle(.segmented)
-            .disabled(!session.canChangeVideoSettings)
+            SessionSegmentedControl(options: options, values: values, selection: selection)
+                .disabled(!session.canChangeVideoSettings)
         }
     }
 }
@@ -1723,46 +2195,43 @@ private struct FloatingControlButton: View {
     let title: String
     let symbol: String
     var selected = false
+    var tint: Color? = nil
     let action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            FloatingControlLabel(title: title, symbol: symbol, selected: selected)
+            FloatingControlLabel(title: title, symbol: symbol, selected: selected, tint: tint)
         }
         .buttonStyle(.plain)
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }
 
+/// 方形功能块：图标在上、文字在下；灰底，开启（selected）时为蓝底。
 private struct FloatingControlLabel: View {
     let title: String
     let symbol: String
     var selected = false
+    var tint: Color? = nil
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 11, style: .continuous)
-        VStack(spacing: 4) {
+        let shape = RoundedRectangle(cornerRadius: 16, style: .continuous)
+        VStack(spacing: 8) {
             Image(systemName: symbol)
-                .font(.system(size: 16, weight: .semibold))
+                .font(.system(size: 24, weight: .regular))
                 // 固定图标区域高度，不同宽高比的图标下文字仍能对齐。
-                .frame(height: 20)
+                .frame(height: 28)
             Text(title)
-                .font(.system(size: 10, weight: .medium))
+                .font(.system(size: 13, weight: .medium))
                 .lineLimit(2)
                 .multilineTextAlignment(.center)
-                .minimumScaleFactor(0.72)
+                .minimumScaleFactor(0.7)
         }
-        .foregroundStyle(selected ? Color.accentColor : Color.primary)
-        .padding(.horizontal, 3)
-        .frame(maxWidth: .infinity)
-        .frame(height: 54)
-        // 开启状态（如隐私屏、虚拟鼠标）用强调色高亮，一眼可辨。
-        .background(selected ? Color.accentColor.opacity(0.14) : Color.primary.opacity(0.06), in: shape)
-        .overlay {
-            if selected {
-                shape.stroke(Color.accentColor.opacity(0.5), lineWidth: 1)
-            }
-        }
+        .foregroundStyle(tint ?? Color.white)
+        .padding(.horizontal, 6)
+        .frame(width: 84, height: 84)
+        // 开启状态（如声音、隐私屏）用蓝底高亮，一眼可辨。
+        .background(selected ? MobileTheme.brand : SessionTheme.tile, in: shape)
         .contentShape(shape)
     }
 }

@@ -210,7 +210,7 @@ export component WorkbenchCard inherits FlatSurface {
     border-radius: UuTheme.radius-control;
 }
 
-// 240 × 36 UU Fluent sidebar navigation / device leaf item with #DEEAFF active pill & 3×16 #3A7BFC indicator bar.
+// 240 × 40 侧栏导航 / 设备项：选中为中性灰底 + 3×16 品牌蓝竖条，在线圆点可放在图标左侧。
 export component UuSidebarItem inherits Rectangle {
     in property <string> label;
     in property <string> sublabel: "";
@@ -219,6 +219,8 @@ export component UuSidebarItem inherits Rectangle {
     in property <bool> active: false;
     in property <bool> online: false;
     in property <bool> show-online-dot: false;
+    // 为 true 时在线圆点画在图标左侧（设备列表样式），离线时留空占位以保持对齐。
+    in property <bool> dot-leading: false;
     in property <bool> connected: false;
     in property <string> badge-text: "";
     in property <color> badge-color: UuTheme.danger;
@@ -241,7 +243,7 @@ export component UuSidebarItem inherits Rectangle {
         height: parent.height - 4px;
         border-radius: UuTheme.radius-control;
         background: root.active
-            ? (touch.pressed ? UuTheme.brand-light-pressed : touch.has-hover ? UuTheme.brand-light-hover : UuTheme.brand-light)
+            ? (touch.pressed || touch.has-hover ? UuTheme.sidebar-active-hover : UuTheme.sidebar-active)
             : touch.pressed ? UuTheme.pressed-fill
             : touch.has-hover ? UuTheme.hover-fill : transparent;
         animate background { duration: 130ms; easing: ease-out-quad; }
@@ -264,6 +266,20 @@ export component UuSidebarItem inherits Rectangle {
         padding-left: 16px + root.indent;
         padding-right: 14px;
         spacing: 10px;
+
+        if root.dot-leading: VerticalLayout {
+            alignment: center;
+            Rectangle {
+                width: 6px;
+                height: 6px;
+                border-radius: 3px;
+                background: !root.show-online-dot ? transparent
+                    : root.connected ? UuTheme.brand
+                    : root.online ? UuTheme.online-green : transparent;
+                animate background { duration: 150ms; easing: ease-out-quad; }
+                accessible-role: none;
+            }
+        }
 
         if root.icon-image.width > 0 || root.fa-icon != "": VerticalLayout {
             alignment: center;
@@ -298,8 +314,10 @@ export component UuSidebarItem inherits Rectangle {
             Text {
                 text: root.label;
                 font-size: 13px;
-                font-weight: root.active ? 600 : 400;
-                color: root.active ? UuTheme.brand-hover-solid : UuTheme.text-heading;
+                font-weight: root.active ? 500 : 400;
+                // 离线设备文字变灰，选中项保持深色（选中由灰底与竖条表达）。
+                color: root.dot-leading && !root.online && !root.connected && !root.active
+                    ? UuTheme.text-muted : UuTheme.text-heading;
                 overflow: elide;
                 animate color { duration: 130ms; easing: ease-out-quad; }
                 accessible-role: none;
@@ -313,7 +331,7 @@ export component UuSidebarItem inherits Rectangle {
             }
         }
 
-        if root.connected || root.show-online-dot: VerticalLayout {
+        if !root.dot-leading && (root.connected || root.show-online-dot): VerticalLayout {
             alignment: center;
             Rectangle {
                 width: 8px;

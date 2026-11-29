@@ -438,4 +438,5 @@
 "连接后自动开启隐私屏" = "Activer l'écran de confidentialité après la connexion";
 "结束控制后锁定桌面" = "Verrouiller le bureau après la fin du contrôle";
 "断开前请求 Windows 电脑锁屏" = "Verrouille l'ordinateur Windows avant la déconnexion";
+"操作" = "Commandes";
 "在会话中手动开关隐私屏时会同步更新此项，下次连接时自动恢复。锁定桌面仅支持 Windows 被控端；被控端开启了“连接断开后锁屏”时，断开后总会锁屏。" = "Activer ou désactiver l'écran de confidentialité pendant une session met à jour cette option, qui est rétablie à la connexion suivante. Le verrouillage du bureau n'est pris en charge que sur les hôtes Windows ; les hôtes dont l'option « Écran de verrouillage à la déconnexion » est activée se verrouillent toujours après la déconnexion.";

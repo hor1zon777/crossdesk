@@ -1,31 +1,5 @@
 import SwiftUI
 
-struct AnnouncementBadge: View {
-    @ObservedObject var inbox: AnnouncementInbox
-
-    var body: some View {
-        Image(systemName: "envelope")
-            .font(.system(size: 18, weight: .semibold))
-            .frame(width: 40, height: 40)
-            .background(Color(.secondarySystemGroupedBackground),
-                        in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-            .overlay(alignment: .topTrailing) {
-                if inbox.state.unread > 0 {
-                    Text(inbox.state.unread > 99 ? "99+" : "\(inbox.state.unread)")
-                        .font(.system(size: 10, weight: .bold))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 4)
-                        .frame(minWidth: 16, minHeight: 16)
-                        .background(.red, in: Capsule())
-                        .offset(x: 5, y: -3)
-                }
-            }
-            .accessibilityElement(children: .ignore)
-            .accessibilityLabel(NSLocalizedString("通知公告", comment: ""))
-            .accessibilityValue(inbox.state.unread > 0 ? String(format: NSLocalizedString("%1$@ 条未读", comment: ""), String(describing: inbox.state.unread)) : NSLocalizedString("无未读公告", comment: ""))
-    }
-}
-
 struct AnnouncementSelection: Hashable {
     let id: Int64
     let revision: Int64
@@ -44,6 +18,8 @@ private enum AnnouncementDate {
 struct AnnouncementInboxView: View {
     @ObservedObject var session: RemoteSessionModel
     @ObservedObject var inbox: AnnouncementInbox
+    /// 当前是否为可见的 Tab；切换到本页时刷新公告（原先是进入页面时刷新）。
+    var isActive = true
     @State private var pendingDelete: Announcement?
 
     var body: some View {
@@ -129,7 +105,8 @@ struct AnnouncementInboxView: View {
             }
         }
         .readableContentWidth()
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .scrollContentBackground(.hidden)
+        .background(MobileTheme.pageBackground.ignoresSafeArea())
         .navigationTitle(NSLocalizedString("通知公告", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .toolbar {
@@ -147,7 +124,10 @@ struct AnnouncementInboxView: View {
                 try? await Task.sleep(nanoseconds: 100_000_000)
             }
         }
-        .onAppear { session.refreshAnnouncements() }
+        .onAppear { if isActive { session.refreshAnnouncements() } }
+        .onValueChange(of: isActive) { active in
+            if active { session.refreshAnnouncements() }
+        }
         .alert(NSLocalizedString("删除公告", comment: ""), isPresented: Binding(
             get: { pendingDelete != nil },
             set: { if !$0 { pendingDelete = nil } }

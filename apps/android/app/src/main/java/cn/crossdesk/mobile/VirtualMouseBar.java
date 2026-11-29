@@ -7,53 +7,54 @@ import android.graphics.Paint;
 import android.graphics.Path;
 import android.graphics.RectF;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.InsetDrawable;
 import android.view.MotionEvent;
 import android.view.View;
 import android.view.Gravity;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
-import android.widget.TextView;
 
 /** Touch ownership continues outside the original key bounds. */
 @SuppressLint("ViewConstructor")
 final class VirtualMouseBar extends LinearLayout {
-    static final int WIDTH_DP = 140, HEIGHT_DP = 68;
+    static final int WIDTH_DP = 168, HEIGHT_DP = 72;
     final FrameLayout dragHandle;
     private final RemoteMouseInput input;
     private final MobileUi ui;
-    private final TextView[] keys = new TextView[3];
+    private final View[] keys = new View[3];
     private int generation;
 
     VirtualMouseBar(MobileUi ui, RemoteMouseInput input) {
         super(ui.context); this.ui = ui; this.input = input;
         setOrientation(VERTICAL);
-        GradientDrawable shell = ui.background(Color.WHITE, 18);
-        shell.setStroke(ui.dp(.5f), 0xFFD4DAE2);
+        // 深色半透明的圆角底座，左右为圆形鼠标键，中间是滚轮。
+        GradientDrawable shell = ui.background(0xE61E2228, 30);
+        shell.setStroke(ui.dp(.75f), 0x33FFFFFF);
         setBackground(shell);
         setMotionEventSplittingEnabled(true);
         dragHandle = new FrameLayout(ui.context);
         dragHandle.setContentDescription(L10n.tr("拖动虚拟鼠标"));
         View grip = new View(ui.context);
-        grip.setBackground(ui.background(MobileUi.SECONDARY, 2));
+        grip.setBackground(ui.background(0x66FFFFFF, 2));
         dragHandle.addView(grip, new FrameLayout.LayoutParams(ui.dp(28), ui.dp(3), Gravity.CENTER));
         addView(dragHandle, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(20)));
         LinearLayout row = ui.row();
-        row.setPadding(ui.dp(4), 0, ui.dp(4), 0);
+        row.setPadding(ui.dp(8), 0, ui.dp(8), 0);
         row.setMotionEventSplittingEnabled(true);
-        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(48)));
+        addView(row, new LayoutParams(LayoutParams.MATCH_PARENT, ui.dp(52)));
         keys[0] = key(L10n.tr("鼠标左键，按住并拖动，松开结束拖拽"), 0);
         keys[1] = key(L10n.tr("鼠标滚轮，上下滑动，可滑出按键范围"), 1);
         keys[2] = key(L10n.tr("鼠标右键，按住并拖动，松开结束拖拽"), 2);
-        for (TextView key : keys) row.addView(key, new LayoutParams(0, ui.dp(44), 1));
+        // 三个按键都保留不小于 44 × 44 dp 的触控范围；滚轮略窄，两侧圆形键各 52 dp。
+        row.addView(keys[0], new LayoutParams(ui.dp(52), ui.dp(52)));
+        row.addView(keys[1], new LayoutParams(0, ui.dp(52), 1));
+        row.addView(keys[2], new LayoutParams(ui.dp(52), ui.dp(52)));
         input.didCancel = this::resetTouches;
         setContentDescription(L10n.tr("虚拟鼠标"));
     }
 
     @SuppressLint("ClickableViewAccessibility") // Touch sends real down/up; performClick serves accessibility only.
-    private TextView key(String description, int index) {
-        TextView key = index == 1 ? new WheelKey(ui) : new TextView(ui.context);
-        key.setGravity(android.view.Gravity.CENTER);
+    private View key(String description, int index) {
+        View key = index == 1 ? new WheelKey(ui) : new MouseButton(ui, index == 0);
         key.setContentDescription(description);
         key.setClickable(true); key.setFocusable(true);
         highlight(key, index, false);
@@ -119,15 +120,9 @@ final class VirtualMouseBar extends LinearLayout {
         });
         return key;
     }
-    private void highlight(TextView key, int index, boolean pressed) {
+    private void highlight(View key, int index, boolean pressed) {
         key.setPressed(pressed);
-        key.setTextColor(pressed ? Color.WHITE : 0xB8303640);
-        // Narrow only the wheel's visible face; its 44 × 44 dp target remains.
-        GradientDrawable face = ui.background(pressed ? MobileUi.BLUE : 0xFFEDF0F4, 6);
-        float left = ui.dp(index == 0 ? 14 : 6), right = ui.dp(index == 2 ? 14 : 6);
-        face.setCornerRadii(new float[]{left,left,right,right,right,right,left,left});
-        int horizontal = ui.dp(index == 1 ? 13 : 1), vertical = ui.dp(index == 1 ? 7 : 2);
-        key.setBackground(new InsetDrawable(face, horizontal, vertical, horizontal, vertical));
+        key.invalidate();
     }
     void cancelInput() {
         input.releaseAll();
@@ -136,31 +131,71 @@ final class VirtualMouseBar extends LinearLayout {
         generation++;
         for (int i=0;i<keys.length;i++) if (keys[i] != null) highlight(keys[i], i, false);
     }
-    /** Flat, uniformly colored treads follow the finger, wrapping every 5 dp. */
-    private static final class WheelKey extends TextView {
+    /** 圆形鼠标键：灰色鼠标轮廓，对应一侧的按键区为蓝色；按下时底色提亮。 */
+    private static final class MouseButton extends View {
         private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
-        private final Path clip = new Path();
+        private final Path body = new Path();
+        private final boolean left;
+        private final float density;
+        MouseButton(MobileUi ui, boolean left) {
+            super(ui.context); this.left = left; density = getResources().getDisplayMetrics().density;
+            body.addRoundRect(new RectF(-7, -11, 7, 11), 7, 7, Path.Direction.CW);
+        }
+        @Override protected void onDraw(Canvas canvas) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, radius = Math.min(getWidth(), getHeight()) / 2f - 2 * density;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(isPressed() ? 0xFF4C525B : 0xFF2B2F36);
+            canvas.drawCircle(cx, cy, radius, paint);
+            canvas.save();
+            canvas.translate(cx, cy); canvas.scale(density, density);
+            paint.setColor(0xFFBFC4CC); canvas.drawPath(body, paint);
+            canvas.save(); canvas.clipPath(body);
+            paint.setColor(isPressed() ? 0xFF8AB0FF : MobileUi.BLUE);
+            canvas.drawRect(left ? -7 : 0, -11, left ? 0 : 7, -2, paint);
+            canvas.restore();
+            paint.setColor(0xFF2B2F36); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(1f);
+            canvas.drawLine(-7, -2, 7, -2, paint); canvas.drawLine(0, -11, 0, -2, paint);
+            canvas.restore();
+        }
+    }
+    /** 滚轮：深色轨道里的浅色滑块，等距横纹随手指循环移动（每 5 dp 一圈），蓝色箭头标示上下滚动。 */
+    private static final class WheelKey extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Path clip = new Path(), arrows = new Path();
         private final float density;
         private float phase = 2;
         WheelKey(MobileUi ui) {
             super(ui.context); density = getResources().getDisplayMetrics().density;
-            clip.addRoundRect(new RectF(0,0,12,24),2,2,Path.Direction.CW);
+            clip.addRoundRect(new RectF(0,0,22,38),7,7,Path.Direction.CW);
         }
         void advance(float distance) {
             phase = (phase + distance / density * .65f) % 5;
             invalidate();
         }
         @Override protected void onDraw(Canvas canvas) {
-            super.onDraw(canvas);
+            float w = Math.min(getWidth(), 34 * density), h = 46 * density;
+            float left = (getWidth() - w) / 2f, top = (getHeight() - h) / 2f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setColor(isPressed() ? 0xFF4C525B : 0xFF2B2F36);
+            canvas.drawRoundRect(left, top, left + w, top + h, w / 2f, w / 2f, paint);
             canvas.save();
-            canvas.translate((getWidth()-12*density)/2f, (getHeight()-24*density)/2f);
-            canvas.scale(density,density);
+            canvas.translate((getWidth() - 22 * density) / 2f, (getHeight() - 38 * density) / 2f);
+            canvas.scale(density, density);
             canvas.clipPath(clip);
-            paint.setColor(getCurrentTextColor());
-            for (int i=-1;i<=6;i++) {
+            paint.setColor(isPressed() ? 0xFFE3E6EA : 0xFFCDD1D7);
+            canvas.drawRect(0, 0, 22, 38, paint);
+            paint.setColor(0xFFB3B8C0);
+            for (int i=-1;i<=8;i++) {
                 float y=i*5+phase;
-                canvas.drawRect(0,y,12,y+1.5f,paint);
+                canvas.drawRect(0,y,22,y+1.2f,paint);
             }
+            paint.setColor(MobileUi.BLUE); paint.setStyle(Paint.Style.STROKE); paint.setStrokeWidth(2.4f);
+            paint.setStrokeCap(Paint.Cap.ROUND); paint.setStrokeJoin(Paint.Join.ROUND);
+            arrows.rewind();
+            arrows.moveTo(7.5f, 10f); arrows.lineTo(11f, 6.5f); arrows.lineTo(14.5f, 10f);
+            arrows.moveTo(7.5f, 28f); arrows.lineTo(11f, 31.5f); arrows.lineTo(14.5f, 28f);
+            canvas.drawPath(arrows, paint);
+            paint.setStyle(Paint.Style.FILL); canvas.drawCircle(11, 19, 2.4f, paint);
             canvas.restore();
         }
     }

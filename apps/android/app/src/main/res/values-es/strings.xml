@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"Introduzca una IP o nombre de host y un puerto opcional"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"Introduzca una IP o un nombre de host válido"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"Compruebe la red local, la resolución de nombres y los permisos de red"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"Dispositivos en línea"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"Dispositivos sin conexión"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"Dispositivos por IP directa"</string>
 </resources>

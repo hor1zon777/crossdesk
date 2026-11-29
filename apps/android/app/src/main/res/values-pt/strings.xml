@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"Digite um IP ou nome do host e uma porta opcional"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"Digite um IP ou nome do host válido"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"Verifique a rede local, a resolução de nomes e as permissões de rede"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"Dispositivos on-line"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"Dispositivos off-line"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"Dispositivos por IP direta"</string>
 </resources>

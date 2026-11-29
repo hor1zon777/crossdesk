@@ -8,12 +8,12 @@ import {
     SettingsSelect,
     UuSettingsCard,
     UuSegmentTabs,
+    SettingsToggle,
 } from "settings_controls.slint";
 import { FlatSurface, SurfaceSeparator } from "ui_surface.slint";
 import {
     PrimaryButton,
     SecondaryButton,
-    ToggleSwitch,
     FontAwesomeIcons,
 } from "common.slint";
 import { ScrollView } from "std-widgets.slint";
@@ -27,7 +27,7 @@ component SectionHeader inherits Rectangle {
         height: parent.height;
         text: root.title;
         font-size: UuTheme.font-caption;
-        font-weight: 600;
+        font-weight: 400;
         color: UuTheme.text-secondary;
         vertical-alignment: center;
         overflow: elide;
@@ -191,10 +191,10 @@ export component SettingsView inherits Rectangle {
                 x: root.side-margin;
                 y: root.inline-mode ? 20px : 16px;
                 width: max(0px, parent.width - 2 * root.side-margin - (root.inline-mode ? 0px : 44px));
-                height: 28px;
+                height: 30px;
                 text: UiStrings.settings;
-                font-size: UuTheme.font-hero;
-                font-weight: 600;
+                font-size: UuTheme.font-display;
+                font-weight: 700;
                 color: UuTheme.text-heading;
                 vertical-alignment: center;
                 overflow: elide;
@@ -297,9 +297,10 @@ export component SettingsView inherits Rectangle {
                         SectionHeader { title: GalleryStrings.texts[123]; }
                         if !root.autostart-system-managed: UuSettingsCard {
                             title: UiStrings.autostart;
+                            description: root.service-autostart-platform ? root.service-autostart-hint : "";
                             fa-icon: FontAwesomeIcons.circle-arrow-up;
                             enabled: root.autostart-available && !root.settings-session-active;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.autostart-enabled;
                                 enabled: root.autostart-available && !root.settings-session-active;
                             }
@@ -308,7 +309,7 @@ export component SettingsView inherits Rectangle {
                             title: UiStrings.autostart;
                             description: root.autostart-status-text;
                             fa-icon: FontAwesomeIcons.circle-arrow-up;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked: root.autostart-status == AutostartStatus.enabled;
                                 toggle-on-click: false;
                                 clicked => { root.open-autostart-guide(); }
@@ -318,21 +319,9 @@ export component SettingsView inherits Rectangle {
                             title: UiStrings.daemon;
                             fa-icon: FontAwesomeIcons.bars;
                             enabled: !root.settings-session-active;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.daemon-enabled;
                                 enabled: !root.settings-session-active;
-                            }
-                        }
-                        if root.service-autostart-platform && root.service-autostart-hint != "": Rectangle {
-                            height: hint-text.preferred-height + 8px;
-                            hint-text := Text {
-                                x: 4px;
-                                y: 4px;
-                                width: max(0px, parent.width - 8px);
-                                text: root.service-autostart-hint;
-                                font-size: UuTheme.font-caption;
-                                color: UuTheme.text-secondary;
-                                wrap: word-wrap;
                             }
                         }
                     }
@@ -343,7 +332,7 @@ export component SettingsView inherits Rectangle {
                         UuSettingsCard {
                             title: UiStrings.save-remote-previews;
                             fa-icon: FontAwesomeIcons.display;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.save-remote-previews;
                             }
                         }
@@ -372,7 +361,7 @@ export component SettingsView inherits Rectangle {
                         title: UiStrings.privacy-on-connect;
                         fa-icon: FontAwesomeIcons.user-secret;
                         enabled: root.privacy-setting-available;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.privacy-on-connect-enabled;
                             enabled: root.privacy-setting-available;
                         }
@@ -381,7 +370,7 @@ export component SettingsView inherits Rectangle {
                     if root.privacy-black-screen-available: UuSettingsCard {
                         title: UiStrings.privacy-black-screen;
                         fa-icon: FontAwesomeIcons.eye-slash;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.privacy-black-screen;
                         }
                     }
@@ -390,7 +379,7 @@ export component SettingsView inherits Rectangle {
                         title: UiStrings.privacy-local-unlock;
                         fa-icon: FontAwesomeIcons.shield-halved;
                         enabled: root.privacy-setting-available;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.privacy-local-unlock-allowed;
                             enabled: root.privacy-setting-available;
                         }
@@ -400,7 +389,7 @@ export component SettingsView inherits Rectangle {
                         title: UiStrings.lock-on-disconnect;
                         fa-icon: FontAwesomeIcons.shield-halved;
                         enabled: root.lock-on-disconnect-available;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.lock-on-disconnect-enabled;
                             enabled: root.lock-on-disconnect-available;
                         }
@@ -409,7 +398,7 @@ export component SettingsView inherits Rectangle {
                     UuSettingsCard {
                         title: TrustStrings.only;
                         fa-icon: FontAwesomeIcons.shield-halved;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.trusted-devices-only;
                         }
                     }
@@ -458,7 +447,7 @@ export component SettingsView inherits Rectangle {
                     UuSettingsCard {
                         title: GalleryStrings.texts[117];
                         fa-icon: FontAwesomeIcons.signal;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.ip-direct-enabled-draft;
                         }
                     }
@@ -467,7 +456,7 @@ export component SettingsView inherits Rectangle {
                         title: GalleryStrings.texts[206];
                         fa-icon: FontAwesomeIcons.signal;
                         enabled: root.ip-direct-enabled-draft;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.lan-listen-all-draft;
                             enabled: root.ip-direct-enabled-draft;
                         }
@@ -477,7 +466,7 @@ export component SettingsView inherits Rectangle {
                         title: UiStrings.force-relay;
                         fa-icon: FontAwesomeIcons.signal;
                         enabled: !root.settings-session-active;
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.force-relay-enabled;
                             enabled: !root.settings-session-active;
                         }
@@ -494,7 +483,7 @@ export component SettingsView inherits Rectangle {
                             enabled: !root.settings-session-active;
                             clicked => { root.open-self-hosted(); }
                         }
-                        ToggleSwitch {
+                        SettingsToggle {
                             checked <=> root.self-hosted-enabled;
                             enabled: !root.settings-session-active;
                         }
@@ -525,7 +514,7 @@ export component SettingsView inherits Rectangle {
                             title: UiStrings.desktop-rate-control;
                             description: UiStrings.desktop-rate-control-hint;
                             fa-icon: FontAwesomeIcons.compress;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.desktop-realtime-rate-control;
                             }
                         }
@@ -534,7 +523,7 @@ export component SettingsView inherits Rectangle {
                             title: UiStrings.pause-video-when-minimized;
                             description: UiStrings.pause-video-when-minimized-hint;
                             fa-icon: FontAwesomeIcons.minus;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.pause-video-when-minimized;
                             }
                         }
@@ -542,7 +531,7 @@ export component SettingsView inherits Rectangle {
                         if root.auto-virtual-display-available: UuSettingsCard {
                             title: UiStrings.auto-virtual-display;
                             fa-icon: FontAwesomeIcons.display;
-                            ToggleSwitch {
+                            SettingsToggle {
                                 checked <=> root.auto-virtual-display;
                             }
                         }

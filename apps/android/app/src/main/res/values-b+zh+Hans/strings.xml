@@ -456,4 +456,7 @@
     <string name="text_ff7241ff93bd6907" formatted="false">"输入 IP 或域名，可指定端口"</string>
     <string name="text_f36b579d49cdc4c1" formatted="false">"请输入有效的 IP 或域名"</string>
     <string name="text_8d6b894fd86867bb" formatted="false">"请检查同一局域网、本地名称解析和本地网络权限"</string>
+    <string name="text_ef611c008f803d1d" formatted="false">"在线设备"</string>
+    <string name="text_e14b0dad1dc7c875" formatted="false">"离线设备"</string>
+    <string name="text_7c01cf03f9e253b0" formatted="false">"IP 直连设备"</string>
 </resources>

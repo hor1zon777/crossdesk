@@ -1,28 +1,15 @@
 import SwiftUI
 import UIKit
 
-/// 主页工具栏上的账号入口：已登录时显示实心图标。
-struct AccountToolbarButton: View {
-    @ObservedObject var account: AccountState
-
-    var body: some View {
-        NavigationLink(value: HomeDestination.account) {
-            Image(systemName: account.loggedIn ? "person.crop.circle.fill" : "person.crop.circle")
-                .font(.system(size: 18, weight: .semibold))
-                .frame(width: 40, height: 40)
-                .background(Color(.secondarySystemGroupedBackground),
-                            in: RoundedRectangle(cornerRadius: 10, style: .continuous))
-        }
-        .foregroundStyle(.primary)
-        .accessibilityLabel(NSLocalizedString("我的账号", comment: ""))
-    }
-}
-
 /// 我的账号：登录/注册、账号设备列表（免密连接）、修改密码、退出登录、移除设备。
 struct AccountView: View {
     @ObservedObject var session: RemoteSessionModel
     @ObservedObject var account: AccountState
-    @Environment(\.dismiss) private var dismiss
+    @EnvironmentObject private var appUpdates: AppUpdateChecker
+    /// 当前是否为可见的 Tab；切换回来时刷新设备列表，切走时清理临时输入。
+    var isActive = true
+    /// 发起账号设备连接后回到“远程桌面”页（连接进度与密码弹窗都在那里）。
+    var onConnect: () -> Void = {}
 
     @State private var registering = false
     @State private var usernameInput = ""
@@ -42,17 +29,28 @@ struct AccountView: View {
             } else {
                 signInContent
             }
+            settingsEntry
         }
         .readableContentWidth()
-        .background(Color(.systemGroupedBackground).ignoresSafeArea())
+        .scrollContentBackground(.hidden)
+        .background(MobileTheme.pageBackground.ignoresSafeArea())
         .navigationTitle(NSLocalizedString("我的账号", comment: ""))
         .navigationBarTitleDisplayMode(.inline)
         .scrollDismissesKeyboard(.interactively)
-        .onAppear { account.refresh() }
+        .onAppear { if isActive { account.refresh() } }
         .onDisappear {
             account.dismissTransientMessages()
             resetPasswordChange()
             removalCandidate = nil
+        }
+        .onValueChange(of: isActive) { active in
+            if active {
+                account.refresh()
+            } else {
+                account.dismissTransientMessages()
+                resetPasswordChange()
+                removalCandidate = nil
+            }
         }
         .onValueChange(of: account.loggedIn) { _ in
             // 登录成功、退出或登录过期后，不保留任何已输入的密码。
@@ -69,6 +67,27 @@ struct AccountView: View {
             if let candidate = removalCandidate, !devices.contains(where: { $0.id == candidate }) {
                 removalCandidate = nil
             }
+        }
+    }
+
+    // MARK: - 设置入口
+
+    @ViewBuilder
+    private var settingsEntry: some View {
+        Section {
+            NavigationLink(value: HomeDestination.settings) {
+                HStack {
+                    Label(NSLocalizedString("设置", comment: ""), systemImage: "gearshape")
+                    Spacer()
+                    if appUpdates.updateAvailable {
+                        Text(NSLocalizedString("新版本", comment: "")).foregroundStyle(.secondary)
+                        UpdateDot()
+                    }
+                }
+            }
+            .accessibilityLabel(appUpdates.updateAvailable
+                                ? NSLocalizedString("设置，有新版本", comment: "")
+                                : NSLocalizedString("设置", comment: ""))
         }
     }
 
@@ -302,7 +321,7 @@ struct AccountView: View {
     // 回到主页后再发起连接：连接进度、失败提示与“需要密码”弹窗都在主页上。
     private func connect(_ device: AccountState.Device) {
         guard session.canStartConnection else { return }
-        dismiss()
+        onConnect()
         session.connectViaAccount(deviceID: device.id)
     }
 
